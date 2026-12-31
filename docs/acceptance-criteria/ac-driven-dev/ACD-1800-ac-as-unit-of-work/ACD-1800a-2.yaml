@@ -2,7 +2,7 @@ id: ACD-1800a-2
 components:
   - ac_driven_dev
   - ac_store
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "The deliverable checklist is validated against the requirement's change surface"
 component: ac-driven-dev
@@ -15,12 +15,15 @@ criteria: |
   Given a requirement whose change surface indicates it modifies code,
   When the requirement's deliverable checklist is validated against that change
     surface,
-  Then a checklist that lists a code item but no tests item is reported as
-    incomplete,
-  And the report names the missing deliverable kind (tests),
+  Then a checklist that lists a code item, on a requirement that declares no test
+    obligation for it (neither planned tests nor a recorded decision that no test
+    is needed, with its reason), is reported as incomplete,
+  And the report names the code item and its missing test obligation, and never
+    asks for a deliverable of a tests kind,
   And a checklist that includes every deliverable kind implied by the change
-    surface is reported as complete.
-depends_on: [ACD-1800a, ACD-1800a-1]
+    surface, on a requirement that declares the code item's test obligation, is
+    reported as complete.
+depends_on: [ACD-1800a, ACD-1800a-1, ACD-1800b-1a]
 doc_links:
   - path: docs/reference/ac-schema.md
     relationship: describes
@@ -28,44 +31,121 @@ doc_links:
   - path: docs/architecture/adrs/ADR-026-ac-driven-build-v2-phased-migration.md
     relationship: describes
     status: exists
+  - path: docs/reference/ac-deliverable-checklist.md
+    relationship: describes
+    status: planned
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-1800-ac-as-unit-of-work/ACD-1800b-1a.yaml
+    relationship: related
+    status: exists
+    relevance: "Owns scripts/ac_store/deliverable_signoff.py: the shared declares_test_obligation function this record reuses, the check_deliverables entry point this record's check runs from, and the only deliverables bridge into check_ac_schema.py."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/deliverable_signoff.py
+    state: to_be_created
 it_requirements:
-  - "Derive the required deliverable-kind SET from the AC's declared change surface (change_target / risk_surface + behavioural signals such as documentation_triggers); a checklist listing a code item but no tests item is reported incomplete, naming the missing kind (tests)."
-  - "A checklist that includes every deliverable kind implied by the change surface is reported complete; the report must name EACH missing kind individually, never a generic 'incomplete'."
-  - "Enforcement-point parity: implement the completeness check in scripts/ac_store/validate_ac_schema.py AND the commit gate scripts/commit_guardian/check_ac_schema.py (+ the _ac_schema_validators.py fallback, the load-bearing gate when jsonschema is absent). A rule added only to the JSON schema is a no-op gate."
-  - "Diff-scoped / grandfathered: the completeness check must NOT retroactively fail pre-existing ACs (schema_version < 2); ship advisory (warn) before required (ADR-026 rules 3-4)."
-  - "Canonical source only: scripts/ac_store/*.py + scripts/commit_guardian/*.py; never a deployed .claude/ copy or the workspace-parent build-output mirror (ADR-001 / ADR-026)."
+  - "NO TESTS KIND (user decision D3). The check never asks for, reports or accepts a deliverable of a `tests` kind; the kind values are ACD-1800a-1's shared change_target $defs entry (eleven values, diagram included, no tests), read through the schema, never a literal list in this module or its tests."
+  - "THE TEST OBLIGATION TRAVELS WITH THE CODE ITEM. A record whose deliverables[] holds an item of kind `code` is incomplete unless the record declares that item's test obligation: a non-empty test_spec, or test_required: false with a test_rationale that is present. The finding names the code item and the missing test obligation. Scope is kind `code` only, the same scope the user set for ACD-1800b-1a on 2026-12-23; schema, pipeline and config items carry no such obligation here."
+  - "ONE OWNER, NOT A COPY (user decision 'one owner, one connector', 2026-12-23). 'Declares a test obligation' is decided by declares_test_obligation(record) in scripts/ac_store/deliverable_signoff.py, which ACD-1800b-1a owns; this record calls it and never writes a second (and so never restates is_reason_present either, which that function already uses). Do not import validate_test_contract or anything else from templates/scripts/commit_guardian/: that check only fires for an approved, unbuilt leaf code AC, and the import direction is commit_guardian -> ac_store only."
+  - "COMPLETE MEANS EVERY IMPLIED KIND AND THE OBLIGATION. A checklist that lists every kind implied by the change surface, on a record that declares the code item's test obligation, is reported complete. The implied kinds come from the record's declared change surface (change_target values, already values of the shared vocabulary, plus behavioural signals such as documentation_triggers). Do not add a second path-to-kind table: if paths are ever used, the only mapping is BO-3500c-2's derive_proof_kind. Naming each missing KIND individually is ACD-1800a-2-i's rule, built on this record's function."
+  - "NO NEW MODULE, NO NEW CONNECTOR (user decision 'one owner, one connector'). The completeness check is one function, check_checklist_completeness(record), added to scripts/ac_store/deliverable_signoff.py and run from ACD-1800b-1a's check_deliverables entry point. check_deliverables is already called unconditionally by templates/scripts/commit_guardian/check_ac_schema.py through _deliverable_signoff_bridge.py and by scripts/ac_store/validate_ac_schema.py, so this record adds no bridge, no call in either gate and no deploy-map entry; check_ac_schema.py is over its file-size limit. Not in _ac_schema_validators.validate_manually, which runs only when jsonschema did not. Both gates give the same verdict for the same record."
+  - "ADVISORY AND GRANDFATHERED (user decision 'a-2 incomplete is OK', 2026-12-23). The completeness findings are advisory reports, returned by check_deliverables apart from its refusals: a code record whose tests are not declared yet is shown as incomplete and the commit still passes. A record without deliverables[] (every existing record today) is never reported, and validate_ac_schema.py over the whole store still passes. Moving to required is a later decision (ADR-026 rules 3-4)."
+  - "Canonical source only: scripts/ac_store/; never a deployed .claude/ or scripts/commit_guardian/ build-output copy, and never the workspace-parent mirror (ADR-001 / ADR-026)."
 delivers_to:
   agent: python-coder
-  contract: "Checklist-vs-change-surface completeness verdict that names each missing deliverable kind (and reports complete when every implied kind is present); consumed by the docs/diagram edge case ACD-1800a-2-i."
+  contract: "check_checklist_completeness(record) in scripts/ac_store/deliverable_signoff.py, run from check_deliverables and so reached by both commit gates as advisory reports: given an AC record it returns {complete: bool, findings: [{kind: <shared change_target value, never tests>, issue: 'missing_test_obligation' | 'missing_kind', message: str}]}. This record emits 'missing_test_obligation' for a kind-code item on a record with no declared test obligation; ACD-1800a-2-i adds the per-kind 'missing_kind' findings. A record without deliverables[] returns complete with no findings (legacy mode)."
 expects_from:
   ac_id: ACD-1800a-1
-  contract: "deliverables[] checklist field ({kind, craft}) whose kinds this validator compares against the change-surface-implied required-kind set."
+  contract: "deliverables[] checklist field on the AC record: a list of {kind, craft}, kind resolved by $ref to the shared change_target $defs enum (code|schema|ui|infrastructure|pipeline|prompt|model|config|docs|dependency|diagram, no tests), craft an id from config/agent_registry.json. This validator compares those kinds with the change-surface-implied set and checks the code item's test obligation."
 test_spec:
-  - name: test_code_surface_without_tests_item_reported_incomplete
+  - name: test_code_item_without_declared_test_obligation_reported_incomplete
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "A code change-surface requirement whose checklist lists a code item but no tests item is reported incomplete."
-  - name: test_incomplete_report_names_missing_tests_kind
+    angle: discrimination
+    description: "check_checklist_completeness on yaml.safe_dump records whose deliverables[] holds a kind code item: no test_spec and no test_required is reported incomplete; test_required false with a blank, whitespace-only or missing test_rationale is reported incomplete; a non-empty test_spec, or test_required false with a real test_rationale, is reported complete; a schema or config item with no test obligation is never reported (scope is kind code only). The verdict must come from declares_test_obligation, not a copy: monkeypatch deliverable_signoff.declares_test_obligation to return False, then True, over one record and assert the completeness verdict follows the stub both times; a restated copy of the rule ignores the stub and fails. Concern kept on record: the kind values come from the schema's shared change_target $defs, so the fixtures read them from the real config/ac_store_schema.json and never hold a literal list."
+    proves_clause: "Then a checklist that lists a code item, on a requirement that declares no test obligation for it (neither planned tests nor a recorded decision that no test is needed, with its reason), is reported as incomplete,"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+    must_catch:
+      - drop the kind is code condition
+      - drop the test obligation is declared condition
+      - a restated copy of declares_test_obligation
+      - the gate always allows
+  - name: test_incomplete_finding_names_the_code_item_and_the_missing_test_obligation
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "The incompleteness report names the missing deliverable kind (tests)."
-  - name: test_checklist_with_all_implied_kinds_reported_complete
+    angle: criterion
+    description: "For a record with a code item and no declared test obligation, check_checklist_completeness returns complete false and exactly one finding with kind code and issue missing_test_obligation, whose message names the code item and the test obligation. A record with two deliverables (code and docs) and no obligation yields the finding for the code item only, none for the docs item."
+    proves_clause: "And the report names the code item and its missing test obligation, and never asks for a deliverable of a tests kind,"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_completeness_report_never_asks_for_a_tests_kind
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "A checklist that includes every deliverable kind implied by the change surface is reported complete."
-  - name: test_grandfathered_legacy_ac_not_retroactively_failed
+    angle: failure
+    description: "Over the whole fixture matrix (code only; code and docs; no test obligation; every implied kind present; a checklist holding an invalid tests item), every finding's kind is a member of the shared change_target enum resolved from the real config/ac_store_schema.json and is never tests, and no finding message asks for a tests deliverable. A checklist that already holds an invalid tests item does not make the report accept it as a satisfied obligation: the code item is still reported."
+    proves_clause: "And the report names the code item and its missing test obligation, and never asks for a deliverable of a tests kind,"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_checklist_with_every_implied_kind_and_a_declared_test_obligation_reported_complete
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "A pre-existing schema_version < 2 AC is not retroactively failed by the completeness check."
+    angle: criterion
+    description: "A record with change_target code and docs whose deliverables[] holds a code item and a docs item, and that declares the obligation (non-empty test_spec; and, in a second fixture, test_required false with a real test_rationale), returns complete true and no findings. The same record with the test obligation removed is reported incomplete, so the complete verdict depends on the obligation and not only on the kinds."
+    proves_clause: "And a checklist that includes every deliverable kind implied by the change surface, on a requirement that declares the code item's test obligation, is reported as complete."
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_record_without_deliverables_is_grandfathered_with_no_findings
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "check_checklist_completeness over every record of the real docs/acceptance-criteria/ac-driven-dev folder (none carries deliverables[]) returns complete true with no findings for each, and the count of records examined is greater than zero so the run is not a no-op. A tmp record with a code change_target but no deliverables[] and no test_spec is likewise never reported (legacy mode)."
+    proves_clause: "Then a checklist that lists a code item, on a requirement that declares no test obligation for it (neither planned tests nor a recorded decision that no test is needed, with its reason), is reported as incomplete,"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_advisory_incomplete_report_is_shown_by_both_commit_gates_and_never_fails_them
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "templates/scripts/commit_guardian/check_ac_schema.py and scripts/ac_store/validate_ac_schema.py, each as a subprocess"
+    description: "In a tmp repo carrying a copy of the real schema, write with yaml.safe_dump a draft (not approved, so validate_test_contract stays out of it) record whose deliverables[] holds a code item and which declares no test obligation. Run the hook (HOOK_ROOT, HOOK_TEST_STAGED_FILES, HOOK_NO_GIT=1, as test_acd_200b_2.py does) and validate_ac_schema.py, each as a subprocess: both exit 0 and both print the finding message that check_checklist_completeness returns in-process for the same record. The same record with a test_spec declared exits 0 and prints no such message. Advisory means the commit still passes; the report is the only effect."
+    proves_clause: "Then a checklist that lists a code item, on a requirement that declares no test obligation for it (neither planned tests nor a recorded decision that no test is needed, with its reason), is reported as incomplete,"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/deliverable_signoff.py
+  - scripts/ac_store/validate_ac_schema.py
+  - scripts/ac_store/_done_proof_phase_helpers.py
+  - templates/scripts/commit_guardian/check_ac_schema.py
+  - templates/scripts/commit_guardian/_declared_files_bridge.py
+  - unit_tests/ac_store/test_acd_200b_2.py
 origin_agent: BrainCandy
 created: 2026-08-11
-amended_by: []
+amended_by:
+  - date: 2026-12-23
+    agent: business-analyst
+    reason: "User decision D3 (recorded on BO-3500c-2 and ACD-1800a-1): a test is never a deliverable kind; the obligation to test travels with the code deliverable. The criteria required a checklist with a code item but no tests item to be reported incomplete, naming the missing kind (tests) -- a kind the vocabulary now rejects. The behaviour this record exists for is kept (notes: 'a code requirement that omits its tests is caught'), but it is caught where D3 puts the obligation: a code item on a requirement that declares no test obligation (planned tests, or a recorded no-test decision with its reason -- the same obligation ACD-1800b-1a checks before a code sign-off) is reported incomplete, naming the code item and the missing obligation. The complete case now also requires that obligation. Naming each missing KIND individually stays with ACD-1800a-2-i. criteria only. Stale for the IT PO: it_requirements entry 1 and test_spec test_code_surface_without_tests_item_reported_incomplete / test_incomplete_report_names_missing_tests_kind still name a tests item; the predicate source should be the one ACD-1800b-1a names (is_reason_present in scripts/ac_store/_done_proof_phase_helpers.py), not a restated copy; the commit-guardian paths in it_requirements point at the build-output scripts/commit_guardian/ instead of templates/scripts/commit_guardian/."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Re-derived the IT PO fields against the BA's re-worded criteria and decisions D1, D3 and D6. criteria, readiness, work_status, depends_on and test_spec untouched. it_requirements: the tests-item rule is replaced by the code item's test obligation (test_spec, or test_required false with a present rationale), scope kind code only as the user set for ACD-1800b-1a; rationale presence comes from is_reason_present in scripts/ac_store/_done_proof_phase_helpers.py, and the whole obligation rule is defined once and shared with ACD-1800b-1a; kinds are ACD-1800a-1's shared $defs, no tests; per-kind naming handed to ACD-1800a-2-i; the check is called unconditionally from both gates (not only in validate_manually), through a bridge whose load failure is never silent; commit-guardian paths corrected to templates/scripts/commit_guardian/; AC_STORE_DEPLOY_MAP named in scripts/build_phases_ac_store.py. declared_files added (it had none). estimated_complexity M -> L (five files). delivers_to and expects_from restated. doc_links: the planned checklist page (ACD-1800a-3) and ACD-1800b-1a added. Still stale, for the test-designer: test_code_surface_without_tests_item_reported_incomplete and test_incomplete_report_names_missing_tests_kind still name a tests item; the replacements must prove the code item without a declared test obligation is reported, naming the item and the obligation, and that no finding ever names a tests kind; test_checklist_with_all_implied_kinds_reported_complete needs a declared test obligation in its fixture."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "User decisions of 2026-12-23. (1) 'One owner, one connector': the test-obligation rule is ACD-1800b-1a's declares_test_obligation(record) in scripts/ac_store/deliverable_signoff.py, reused here. No module of its own: the completeness check is check_checklist_completeness(record), added to deliverable_signoff.py and run from b-1a's check_deliverables, which b-1a's _deliverable_signoff_bridge.py and validate_ac_schema.py already call. declared_files reduced to scripts/ac_store/deliverable_signoff.py (to_be_created; ACD-1800b-1a creates it first, so after that it is only a report); the planned module, the planned bridge, check_ac_schema.py, validate_ac_schema.py and build_phases_ac_store.py are dropped, together with the load-failure and deploy-map entries that only the dropped files needed. estimated_complexity L -> M. delivers_to restated; doc_link relevance for ACD-1800b-1a restated. (2) 'a-2 incomplete is OK': the findings are advisory and existing records are grandfathered, recorded in it_requirements and notes. criteria, readiness, work_status, depends_on (the coordinator added ACD-1800b-1a) and test_spec untouched."
 superseded_by: null
 covered_by:
   - ACD-1800a-2-i
@@ -81,3 +161,16 @@ notes: |
   IT-PO enrichment (2026-08-12): AC-store validator surface (scripts/ac_store/ +
   scripts/commit_guardian/) with enforcement-point parity; aligned with sibling
   ACD-1800a-1 and edge child ACD-1800a-2-i; added ac_store to the graph components list.
+
+  2026-12-23 (IT PO). Under D3 there is no tests kind, so "a code requirement that omits
+  its tests" is caught on the code item: the record must declare its test obligation.
+  The obligation is the same one ACD-1800b-1a checks before a code sign-off, so the two
+  records share one definition of it. Commit-guardian sources live under
+  templates/scripts/commit_guardian/; scripts/commit_guardian/ is build output.
+
+  USER DECISIONS, 2026-12-23. One owner, one connector: ACD-1800b-1a owns
+  declares_test_obligation and the only deliverables bridge into check_ac_schema.py;
+  this record adds check_checklist_completeness to deliverable_signoff.py and runs it
+  from check_deliverables. 'Incomplete' is OK: a code record whose tests are not
+  declared yet is shown as incomplete, as an advisory report that never blocks a
+  commit, and existing records (none carry deliverables[]) are grandfathered.

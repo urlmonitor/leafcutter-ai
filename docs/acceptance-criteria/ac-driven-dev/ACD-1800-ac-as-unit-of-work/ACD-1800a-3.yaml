@@ -1,7 +1,7 @@
 id: ACD-1800a-3
 components:
   - ac_driven_dev
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "Reference doc describes the requirement deliverable checklist"
 component: ac-driven-dev
@@ -38,20 +38,145 @@ doc_links:
   - path: docs/architecture/adrs/ADR-026-ac-driven-build-v2-phased-migration.md
     relationship: describes
     status: exists
+  - path: docs/reference/ac-deliverable-checklist.md
+    relationship: modifies
+    status: planned
+  - path: docs/reference/README.md
+    relationship: modifies
+    status: exists
+  - path: docs/reference/document-length-standard.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/deliverable-signoff.md
+    relationship: related
+    status: planned
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+  - path: docs/reference/ac-deliverable-checklist.md
+    state: to_be_created
+  - path: docs/reference/README.md
+    state: existing
 it_requirements:
-  - "Document in docs/reference/ac-schema.md (the canonical AC-schema reference): the deliverable-checklist field, the responsible-craft attribute, how the checklist is validated against the requirement's change surface, and a worked complete-checklist example."
-  - "DEFINE NO LIST OF KINDS IN THIS SECTION (user decisions D1/D2/D3, 2026-08-31). It must POINT AT the store's existing change-target vocabulary as the source the checklist draws its kinds from, record that `diagram` is the single value added to that vocabulary, and state that a test is a proof of a code deliverable rather than a deliverable, so no `tests` kind exists. Do NOT enumerate the values in prose: cross-reference the change_target section of this same document, which is itself the reader's route to the shared enum in config/ac_store_schema.json."
-  - "THE POINTER MUST BE MECHANICAL, NOT EDITORIAL. Adding or removing a value from the change-target vocabulary must not require this section to be edited for the two to agree. A prose sentence listing the values fails that property the day the enum changes -- and it fails it silently, because a stale correct-looking list reads exactly like a current one."
-  - "This section REMAINS the single normative definition that the AC-store schema (ACD-1800a-1 / ACD-1800a-2-i) and the signoff skill mirror -- spec-parity, since a Python validator and a markdown skill cannot share a code import. What it is normative ABOUT is narrowed: it is normative for the checklist's shape, the craft attribute, the tests-are-not-a-kind rule, and the FACT that kinds come from the change-target vocabulary. It is NOT the definition of that vocabulary's values; that definition lives in config/ac_store_schema.json and this document's own change_target section."
-  - "State the value of the narrowing explicitly for the next author: the previous arrangement made this section the origin every other surface copied from, so a wrong list here would have propagated into the schema and the skill and each copy would then have been correct-by-construction against it. Pointing rather than copying removes that failure mode without weakening spec-parity -- the schema and the skill still mirror one definition."
-  - "Canonical source only: docs/reference/ac-schema.md in the package repo; never a deployed .claude/ copy or the workspace-parent build-output mirror (ADR-001)."
+  - "WHERE IT GOES: a new reference page, docs/reference/ac-deliverable-checklist.md, with one line for it in the AC Store section of docs/reference/README.md. It documents the deliverable-checklist field, the responsible-craft attribute, how the checklist is validated against the requirement's change surface (ACD-1800a-2: a code item needs its declared test obligation; ACD-1800a-2-i: each missing kind is named, and exclusion is an explicit not_applicable item), and a worked complete-checklist example. Precedent for a split-off AC-schema page: docs/reference/ac-declared-files.md."
+  - "NOTHING IS ADDED TO docs/reference/ac-schema.md. It is 774 lines, over the 300-line max_lines of the doc-length gate, which refuses any growth of an over-limit document. The new page is reached through the README index line, the generated docs/INDEX.md and its own related_docs, and it stays within the gate's limits (300 lines, 25 sections)."
+  - "DEFINE NO LIST OF KINDS (user decisions D1/D2/D3). The page points the reader DIRECTLY at the shared change_target $defs entry in config/ac_store_schema.json (created by ACD-1800a-1) as the one place the kinds are defined. It does not route the reader through ac-schema.md's change_target row; that row lists ten values inline today, and ACD-1800a-1 replaces the list with a pointer to the same $defs (user decision, 2026-12-23), so this page does not edit ac-schema.md. It records `diagram` as the single value added to that vocabulary, and states that a test is a proof of a code deliverable rather than a deliverable, so no `tests` kind exists; the code item's test obligation is the record's test_spec, or test_required false with a test_rationale."
+  - "THE POINTER MUST BE MECHANICAL, NOT EDITORIAL. Adding or removing a value from the change-target vocabulary must not require this page to be edited for the two to agree. A prose sentence listing the values fails that property the day the enum changes, and fails it silently, because a stale correct-looking list reads exactly like a current one. The worked example necessarily names a few kinds (for example code, docs, diagram); it is presented as one example, not as the list, contains no tests item, and is valid against the real schema once ACD-1800a-1 has landed."
+  - "ONE NORMATIVE DEFINITION, IN THE SCHEMA. The normative definition of the checklist's shape and of its kind values is config/ac_store_schema.json (ACD-1800a-1's deliverables[] and shared $defs), the same arrangement ACD-1800b-1a uses for the sign-off shape. This page describes that definition and points at it; the validators and the signoff skill name the schema entry, not this page. A wrong sentence here therefore cannot propagate into the schema or the skill."
+  - "STAY IN SCOPE. The per-deliverable sign-off is described on docs/reference/deliverable-signoff.md (ACD-1800b-3, planned) and the proof receipt in BO-3500c-1's proof_receipts field (user decision D6); this page links to them where relevant and does not restate their shapes."
+  - "Canonical source only: docs/reference/ in the package repo; never a deployed .claude/ copy or the workspace-parent build-output mirror (ADR-001). Frontmatter as the other reference pages carry it (title, description, type: reference, components, related_docs)."
 delivers_to: null
 expects_from:
   ac_id: ACD-1800a-1
   contract: "The implemented deliverable-checklist field ({kind, craft}), the responsible-craft attribute, and -- crucially -- the fact that the kind enum is a $ref to the SHARED change-target enum definition (eleven values: the existing ten plus `diagram`, with no `tests`) rather than a list of its own. This record documents that indirection; it does not restate the values."
 test_required: true
+test_spec:
+  - name: test_checklist_reference_describes_the_deliverable_checklist_field
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Parse docs/reference/ac-deliverable-checklist.md: its frontmatter loads with yaml and carries title, description, type reference, components and related_docs, and one section (a heading) is about the deliverables[] checklist field, with a body that names the field and its {kind, craft} items. Concern kept on record: this is a presence check on a prose surface; the accuracy of what it says is backed by the worked-example test, which runs the page's example through the real validator."
+    proves_clause: "Then it describes that a requirement carries an explicit deliverable checklist,"
+    code_file: docs/reference/ac-deliverable-checklist.md
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_checklist_reference_describes_the_craft_attribute
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A section of the page describes the craft attribute of each item and says it is an agent id from config/agent_registry.json; the page's worked example names a craft that is a real id read from that registry file."
+    proves_clause: "And it describes the responsible-craft attribute on each item,"
+    code_file: docs/reference/ac-deliverable-checklist.md
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_checklist_reference_defines_no_kind_list_of_its_own
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Resolve the shared change_target enum from the real config/ac_store_schema.json through its $ref. Outside fenced code blocks no single line of the page names more than three of the resolved values, so the page holds no enumeration of the vocabulary. Negative control in the same test: append a line that lists every resolved value to a tmp copy of the page and assert the same detector flags it, so the detector is shown to bite. The page records diagram as the one added value by naming it, without listing the others."
+    proves_clause: "And it does not define a list of deliverable kinds of its own: it names the vocabulary this store already uses to declare what a requirement changes as the one the checklist draws its kinds from, and records the single value added to that vocabulary for a diagram,"
+    code_file: docs/reference/ac-deliverable-checklist.md
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_checklist_reference_states_a_test_is_a_proof_and_no_tests_kind_exists
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The page has a statement (in one sentence) that a test is a proof of a deliverable and not a deliverable, and that no tests kind exists; backed by behaviour in the same test: validate_ac_schema.py run as a subprocess over a yaml.safe_dump record carrying a deliverables[] item of kind tests exits non-zero, so the sentence is true of the real schema. Needs ACD-1800a-1 landed."
+    proves_clause: "And it states that a test is a proof of a deliverable rather than a deliverable, and that no kind for tests exists,"
+    code_file: docs/reference/ac-deliverable-checklist.md
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_checklist_reference_explains_validation_against_the_change_surface
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A section explains how the checklist is validated against the change surface and names check_checklist_completeness, the code item's test obligation (test_spec, or test_required false with a test_rationale), the missing_kind finding and the not_applicable exclusion; the report is described as advisory and existing records as grandfathered. Concern kept on record: prose presence only, as for the first entry."
+    proves_clause: "And it explains how the checklist is validated against the requirement's change surface,"
+    code_file: docs/reference/ac-deliverable-checklist.md
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_checklist_reference_worked_example_is_valid_against_the_real_schema
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Extract the worked example (the fenced yaml block under the worked-example heading) from the page, embed it in a yaml.safe_dump record that is otherwise valid (draft readiness, test_spec declared), copy the real config/ac_store_schema.json into a tmp repo and run validate_ac_schema.py as a subprocess: exit 0. The example holds a code item and a docs item, a craft that is a registry id, and no item of kind tests. Needs ACD-1800a-1 landed."
+    proves_clause: "And it includes a worked example of a complete checklist."
+    code_file: docs/reference/ac-deliverable-checklist.md
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_checklist_reference_sends_the_reader_to_the_schema_defs_entry
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The page names config/ac_store_schema.json and the key of the shared change_target $defs entry, and that key exists in the real schema (read from it, so a rename in the schema fails here). The page does not tell the reader to look at the change_target row of ac-schema.md."
+    proves_clause: "Then it sends them to the one place that vocabulary is defined,"
+    code_file: docs/reference/ac-deliverable-checklist.md
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_checklist_reference_needs_no_edit_when_a_kind_is_added_or_removed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: "In a tmp copy of the real schema, add a new value to the shared change_target $defs enum and, separately, remove one value the page does not use: after each change the page's worked example still validates against the modified schema through validate_ac_schema.py (subprocess), and the no-list detector of the page still passes with the changed enum. A page that restated the vocabulary would now disagree with the enum."
+    proves_clause: "And a kind added to or removed from that vocabulary does not require this reference documentation to be edited for the two to agree."
+    code_file: docs/reference/ac-deliverable-checklist.md
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_reference_readme_indexes_the_checklist_page_inside_the_ac_store_table
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Parse docs/reference/README.md: under the heading 'AC Store & Knowledge Graph' a row of the table that starts at the header row links ac-deliverable-checklist.md, the row is contiguous with the header (no blank line between them; line 50 of today's README is a blank line that ends the table, so a row added after it renders outside the table), and the linked file exists. The check must read the bytes without re-encoding, since the file carries mis-encoded characters that an edit must not change."
+    proves_clause: "Then it describes that a requirement carries an explicit deliverable checklist,"
+    code_file: docs/reference/README.md
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - docs/reference/ac-deliverable-checklist.md
+  - docs/reference/README.md
+  - config/ac_store_schema.json
+  - scripts/ac_store/validate_ac_schema.py
+  - unit_tests/ac_store/test_acd_200b_2.py
+file_findings:
+  - file: docs/reference/README.md
+    verdict: describes, does not implement
+    line_range: 40-58
+    found_in: null
+    reason: The AC Store table runs from header line 42 to row line 49 and a blank line 50 ends it, so the new index row for ac-deliverable-checklist.md must go before line 50 to render inside the table, and the file holds mis-encoded characters that an edit must leave byte-identical.
+    decision: null
+file_findings_opened_files:
+  - docs/reference/README.md
 origin_agent: BrainCandy
 created: 2026-08-11
 amended_by:
@@ -68,6 +193,12 @@ amended_by:
     agent: it-po
     date: '2026-11-01'
     reason: "BO-2500a-8-iv backfill class decision of 2026-11-01, class artefact-backed: test_required false changed to true; a test is designed for this record when it is built. Criteria and readiness unchanged."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Placement decided: docs/reference/ac-schema.md is 774 lines, over the doc-length gate's 300-line limit, and may not grow, so the section moves to a new page, docs/reference/ac-deliverable-checklist.md, indexed from docs/reference/README.md (precedent ac-declared-files.md). criteria, readiness, work_status, depends_on and test_required untouched. it_requirements: placement and the no-growth rule added; the pointer now goes straight to ACD-1800a-1's shared $defs in config/ac_store_schema.json, not through ac-schema.md's change_target row, which still enumerates ten values inline; the worked example must hold no tests item and validate against the real schema; the normative definition is the schema (as ACD-1800b-1a does for the sign-off shape), so the page no longer claims to be the source the schema and the skill mirror; sign-off and proof receipts are linked, not restated (D6). declared_files added (it had none). doc_links: the new page and the README as modifies, the doc-length standard and the planned sign-off page added. Note for the user: whether ac-schema.md's stale inline change_target value list is replaced in place by a pointer (net zero lines) is an open question, not part of this record."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "User decision of 2026-12-23 ('ac-schema.md list -> pointer') closes the open question above: ACD-1800a-1 replaces the inline change_target value list in ac-schema.md with a pointer to the shared $defs, with no change in line count. The it_requirement that names that row is restated to say so; this record still adds nothing to ac-schema.md. No other field changed."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -89,3 +220,9 @@ notes: |
   still mirror one definition, they just mirror the one that already exists and is
   already carried by the overwhelming majority of records, instead of a list authored
   here. See amended_by, and the stale it_requirements entry flagged there.
+
+  2026-12-23 (IT PO). The 2026-08-12 note that this record "serves as the normative
+  spec-parity source" is superseded: the normative definition is the schema entry
+  ACD-1800a-1 creates, and this record writes a reference page that points at it. The
+  page is new (docs/reference/ac-deliverable-checklist.md) because ac-schema.md is over
+  the doc-length limit and may not grow.

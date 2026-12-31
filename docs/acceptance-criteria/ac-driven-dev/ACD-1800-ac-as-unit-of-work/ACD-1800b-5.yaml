@@ -1,7 +1,7 @@
 id: ACD-1800b-5
 components:
   - ac_driven_dev
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "Done-eligibility accepts AC-side sign-offs, not only ticket-body status"
 component: ac-driven-dev
@@ -12,7 +12,8 @@ work_status: todo
 roadmap_phase: phase_acbuild_2a_unit_of_work
 criteria: |
   Given a thin ticket grouping an AC whose per-deliverable sign-offs are all recorded
-    on the AC (AC-side) and whose ticket body has no "## Comments" phase-status entries,
+    on the AC (AC-side), whose requirement's existing done proof is met, and whose
+    ticket body has no "## Comments" phase-status entries,
   When the supervisor's done-eligibility step (building-epics) evaluates whether the
     ticket may be marked done,
   Then the ticket is judged done-eligible from the AC-side per-deliverable sign-offs;
@@ -23,10 +24,16 @@ criteria: |
     (honoured during the dual-record window);
   And given a ticket one of whose AC-side deliverables is still unsigned,
   When done-eligibility is evaluated,
-  Then the ticket is NOT judged done-eligible.
+  Then the ticket is NOT judged done-eligible;
+  And given a thin ticket whose AC-side per-deliverable sign-offs are all present,
+    but whose requirement's existing done proof is not met (neither do its covering
+    tests pass nor does a recorded proof hold),
+  When done-eligibility is evaluated,
+  Then the ticket is NOT judged done-eligible, because sign-offs never replace the done proof.
 depends_on:
   - ACD-1800b
   - ACD-1800b-1a
+  - ACD-1800b-2
 doc_links:
   - path: docs/reference/ac-schema.md
     relationship: describes
@@ -34,19 +41,119 @@ doc_links:
   - path: docs/architecture/adrs/ADR-026-ac-driven-build-v2-phased-migration.md
     relationship: describes
     status: exists
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/deliverable-signoff.md
+    relationship: describes
+    status: planned
 assigned_agent: llm-expert
 estimated_complexity: M
 delivers_to: null
 expects_from:
-  ac_id: ACD-1800b-1a
-  contract: "The AC-side per-deliverable sign-off record on the requirement: deliverables[].signoff = {status: needed|signed_off|not_applicable, by, at, reason?}. Done-eligibility reads these records to judge a thin ticket done-eligible when all deliverables are signed_off/not_applicable."
+  - ac_id: ACD-1800b-2
+    contract: "The computed AC-level done verdict for the requirement a thin ticket groups: done = (every deliverable on the record is signed_off or not_applicable) AND (the existing done proof is met: covering tests pass, or the record's declared proof holds); no settable done flag. Done-eligibility for a thin ticket reads this verdict as it is and never recomputes it from the sign-offs."
+  - ac_id: ACD-1800b-1a
+    contract: "The AC-side per-deliverable sign-off record on the requirement, defined once as the deliverableSignoff $defs entry in config/ac_store_schema.json: deliverables[].signoff = {status: needed|signed_off|not_applicable, by, at, reason?}, no proof fields. Done-eligibility reads these slots only to name which deliverable is still unsigned when ACD-1800b-2's verdict is not done; it does not decide eligibility from them."
+declared_files:
+  - path: templates/skills/building-epics/SKILL.md
+    state: existing
+  - path: templates/agents/ticket-supervisor.md
+    state: existing
 it_requirements:
   - "Canonical surfaces (prose): the building-epics runbook templates/skills/building-epics/SKILL.md and the supervisor template templates/agents/ticket-supervisor.md, in the done-eligibility / mark-done step (the deployed .claude/ copies are build output per ADR-001; never hand-edit them)."
-  - "Teach done-eligibility to DUAL-READ: judge a thin ticket done-eligible from the AC-side per-deliverable sign-offs (the deliverables[].signoff records defined in ACD-1800b-1a) when the ticket body carries no \"## Comments\" phase-status; continue to honour ticket-body \"## Comments\" status for legacy fat tickets during the dual-record window (dual-read, not replace)."
-  - "A ticket with ANY AC-side deliverable still unsigned MUST NOT be judged done-eligible -- all-signed (each slot signed_off or not_applicable) is the done condition, derived data-driven from the deliverable set, never a hard-coded craft/phase list."
+  - "Teach done-eligibility to DUAL-READ: for a thin ticket whose body carries no \"## Comments\" phase-status, the building-epics done-eligibility step judges eligibility by READING ACD-1800b-2's computed AC-level done verdict for the grouped requirement (sign-offs AND done proof); continue to honour ticket-body \"## Comments\" status for legacy fat tickets during the dual-record window (dual-read, not replace)."
+  - "ONE DONE RULE, READ NOT RECOMPUTED. The step must not recompute done from the AC-side sign-offs (the deliverables[].signoff slots, shape deliverableSignoff in config/ac_store_schema.json) and must not restate the rule with variations: ACD-1800b-2's verdict is the only source, so a thin ticket whose sign-offs are all present but whose done proof is not met is NOT done-eligible, and a ticket with any AC-side deliverable still unsigned is NOT done-eligible. The slots may be read only to name the unsigned deliverable in the step's report. The prose points at docs/reference/deliverable-signoff.md (ACD-1800b-3) for the rule."
+  - "SIGN-OFFS NEVER REPLACE THE DONE PROOF. In both readings of the dual-read, the mark-done step MUST still pass the existing done proof (passing covering tests, or a recorded proof, as the check-done-proof gate decides); nothing in the prose may tell the supervisor to mark done, or to skip the done-proof gate, on sign-offs alone."
   - "Author the done-eligibility rule UNIFORMLY across BOTH the runbook (building-epics/SKILL.md) and the supervisor template (ticket-supervisor.md) so no reader is exempt (read-side-first invariant, ADR-026)."
-  - "No executable pytest surface is authored here (prose change) -- see test_required. Per CLAUDE.md 'Gate/Workflow ACs verify behaviorally', behavioral correctness is proven by the AC-side sign-off record tests (ACD-1800b-1a), the ticket-done computation tests (ACD-1800b-2-i), and an ADR-026 rule-7 spot-check asserting the AC-side sign-offs are CONSUMED in the mark-done control flow (thin -> done-eligible; unsigned deliverable -> not) -- never grep-only."
+  - "No executable pytest surface is authored here (prose change) -- see test_required. Per CLAUDE.md 'Gate/Workflow ACs verify behaviorally', behavioral correctness is proven by the AC-side sign-off record tests (ACD-1800b-1a), the done computation tests (ACD-1800b-2 / ACD-1800b-2-i), and an ADR-026 rule-7 spot-check asserting ACD-1800b-2's done verdict is CONSUMED in the mark-done control flow AND that the done proof still gates it (thin with all sign-offs and done proof met -> done-eligible; unsigned deliverable -> not; all sign-offs but done proof not met -> not) -- never grep-only."
 test_required: true
+test_intent:
+  - clause: 'the ticket is judged done-eligible from the AC-side per-deliverable sign-offs'
+    needs_test: true
+    reason: The thin-ticket path is the new branch of done-eligibility, and only a run against a thin ticket shows the AC-side verdict is actually consumed rather than ignored.
+  - clause: 'given a legacy fat ticket whose sign-offs live in the ticket-body "## Comments" status'
+    needs_test: false
+    reason: This line only sets up the fat-ticket scenario and states no outcome, which the next clause carries.
+  - clause: 'the ticket is judged done-eligible from the ticket-body status (honoured during the dual-record window)'
+    needs_test: true
+    reason: Adding the AC-side read could silently break the legacy body-status read, and only a fat-ticket run shows the dual-read still honours it.
+  - clause: 'given a ticket one of whose AC-side deliverables is still unsigned'
+    needs_test: false
+    reason: This line only sets up the unsigned-deliverable scenario and states no outcome, which the next clause carries.
+  - clause: 'the ticket is NOT judged done-eligible'
+    needs_test: true
+    reason: An unsigned deliverable must stop the mark-done flow, and a supervisor that marks done anyway is exactly the phantom-done this record exists to prevent.
+  - clause: 'given a thin ticket whose AC-side per-deliverable sign-offs are all present, but whose requirement''s existing done proof is not met (neither do its covering tests pass nor does a recorded proof hold)'
+    needs_test: false
+    reason: This line only sets up the all-signed-but-unproved scenario and states no outcome, which the next clause carries.
+  - clause: 'the ticket is NOT judged done-eligible, because sign-offs never replace the done proof'
+    needs_test: true
+    reason: A full set of sign-offs without the done proof must still be refused, and prose that recomputes done from sign-offs alone would pass every other scenario and fail only this one.
+test_spec:
+  - name: test_thin_ticket_with_all_signoffs_and_done_proof_is_marked_done_through_mark_ac_done
+    proves_clause: "the ticket is judged done-eligible from the AC-side per-deliverable sign-offs"
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "The mark-done control flow the done-eligibility prose hands over to, run for real: python scripts/ac_store/mark_ac_done.py --ticket <thin ticket> --ac-root <tmp store> --test-root <tmp tests>, where the thin ticket carries source_ac in its frontmatter and no '## Comments' entries, the AC has every deliverable signed_off or not_applicable and a passing covering test. Exits 0 and the AC file reads work_status: done when re-read from disk."
+    code_file: scripts/ac_store/mark_ac_done.py
+  - name: test_ticket_with_an_unsigned_deliverable_is_not_done_eligible
+    proves_clause: "the ticket is NOT judged done-eligible"
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 3 (an AC-side deliverable still unsigned), consumed in the mark-done control flow through the real CLI with --ticket: one deliverable still needed with a passing covering test exits 3, the refusal names the unsigned deliverable, and the AC and ticket files are byte-identical afterwards; the same record with every slot resolved exits 0 (positive control, so an always-refusing step cannot pass)."
+    code_file: scripts/ac_store/mark_ac_done.py
+    must_catch:
+      - drop the every deliverable signed_off or not_applicable condition
+      - the gate always allows
+  - name: test_thin_ticket_with_all_signoffs_but_unmet_done_proof_is_not_done_eligible
+    proves_clause: "the ticket is NOT judged done-eligible, because sign-offs never replace the done proof"
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 4 (every AC-side sign-off present, existing done proof not met), through the real CLI with --ticket on a thin ticket: no covering test anywhere under --test-root exits 3, and a covering test that fails exits 3, in both cases with the AC and ticket files byte-identical afterwards. The verdict is read from the done computation, not re-derived from the sign-offs, so a step that recomputes done from sign-offs alone passes every other scenario and fails here."
+    code_file: scripts/ac_store/mark_ac_done.py
+    must_catch:
+      - drop the done proof condition
+      - the gate always allows
+  - name: test_legacy_fat_ticket_without_checklist_is_still_marked_done_when_proof_met
+    proves_clause: "the ticket is judged done-eligible from the ticket-body status (honoured during the dual-record window)"
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "A legacy fat ticket whose sign-offs live in its '## Comments' body and whose AC has no deliverables checklist is still marked done by the same CLI when the covering test passes (the dual-record window keeps the legacy path), and is refused with exit 3 when the covering test is absent."
+    code_file: scripts/ac_store/mark_ac_done.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/ac_store/done_proof.py
+  - templates/skills/building-epics/SKILL.md
+  - templates/agents/ticket-supervisor.md
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings:
+  - file: templates/skills/building-epics/SKILL.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its section 2.1 loop step 1 (pending empty, then set_ticket_status.py --status done, guarded only by the ac_coverage M/M check) is the done-eligibility step that must read ACD-1800b-2's verdict, and the new check must sit with that guard without disturbing the BO-400c-1 no-git-mv rule or the section 7.2 archival gate."
+    decision: null
+  - file: templates/agents/ticket-supervisor.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its Done-marking recipe (flip frontmatter status to done, then move the file, both in one turn) and the 'pending is empty' branch are the supervisor-side copy of the same rule, so the verdict read must be added there in the same wording, ahead of step 1 of the recipe."
+    decision: null
+file_findings_opened_files:
+  - templates/skills/building-epics/SKILL.md
+  - templates/agents/ticket-supervisor.md
 origin_agent: BrainCandy
 created: 2026-08-12
 amended_by:
@@ -54,6 +161,18 @@ amended_by:
   agent: it-po
   date: '2026-11-01'
   reason: "BO-2500a-8-iv backfill class decision of 2026-11-01, class prompt: test_required false changed to true; proved by an agent eval case, the route BO-2500a-8-ii took. Criteria and readiness unchanged."
+- date: '2026-12-23'
+  agent: it-po
+  reason: "Aligned with the 2026-12-23 decision that the done-proof gate stays (ACD-1800b-2) and with ACD-1800b-1a's re-plan. criteria, readiness, work_status and depends_on untouched. it_requirements: all-signed is a necessary condition, not the done condition; new entry that done-eligibility and mark-done still require the existing done proof in both dual-read paths and never mark done on sign-offs alone; the mark-done spot-check now also asserts that all sign-offs without the done proof stay not done-eligible. expects_from restated to ACD-1800b-1a's $defs entry and the conjunction. declared_files added (templates/skills/building-epics/SKILL.md and templates/agents/ticket-supervisor.md, both existing). doc_links: docs/how-to/done-proof-enforcement.md and docs/reference/deliverable-signoff.md (planned) added."
+- date: '2026-12-23'
+  agent: business-analyst
+  reason: "User decision (2026-12-23): ACD-1800b-5's criteria must state the done proof, as ACD-1800b-2's do. Added a final scenario: a thin ticket whose AC-side per-deliverable sign-offs are all present but whose requirement's existing done proof is not met (covering tests pass, or a recorded proof holds) is NOT done-eligible. To keep the first scenario consistent with it, its Given now also states that the requirement's existing done proof is met; without that qualifier the first scenario (all sign-offs -> done-eligible) and the new one would contradict each other. The fat-ticket and unsigned-deliverable scenarios are unchanged. criteria only; it_requirements already carry this rule (IT PO entry above)."
+- date: '2026-12-23'
+  agent: it-po
+  reason: "User decisions (2026-12-23): b-5 reads ACD-1800b-2's verdict, and the sign-off shape is named deliverableSignoff. criteria, readiness and work_status untouched. depends_on gains ACD-1800b-2 (on the user's decision). expects_from becomes a list: ACD-1800b-2 (the computed done verdict, sign-offs AND done proof, read as it is) and ACD-1800b-1a (deliverableSignoff slots, read only to name an unsigned deliverable). it_requirements: the building-epics done-eligibility step reads ACD-1800b-2's verdict and never recomputes done from sign-offs; the done-proof entry and spot-check reworded to match. The stale note saying test_required false corrected to the current true (BO-2500a-8-iv, 2026-11-01)."
+- date: '2026-12-23'
+  agent: it-po
+  reason: "Rule-check finding (no test_intent). test_intent added, one entry per Then/And clause of the criteria (7): the four outcome clauses with needs_test true, and the three 'given ...' scenario set-up lines with needs_test false because they state no outcome. criteria, test_spec and file_findings untouched."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -76,6 +195,6 @@ notes: |
   grep-only. IT-PO to add it_requirements + surface wiring.
 
   IT-PO enrichment (2026-08-12): prose surfaces (ADR-001 canonical templates/; .claude/ is build
-  output). test_required: false per the change_target: prompt precedent (ACD-1800b-1b /
-  ACD-1600b-1-i). Behavioral proof = ACD-1800b-1a + ACD-1800b-2-i tests + ADR-026 rule-7
-  mark-done control-flow spot-check.
+  output). test_required: true since the 2026-11-01 BO-2500a-8-iv backfill (proved by an
+  agent eval case); the 2026-08-12 value was false. Behavioral proof = ACD-1800b-1a +
+  ACD-1800b-2 / ACD-1800b-2-i tests + ADR-026 rule-7 mark-done control-flow spot-check.

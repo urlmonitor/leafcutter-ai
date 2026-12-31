@@ -2,7 +2,7 @@ id: ACD-1800b-2
 components:
   - ac_driven_dev
   - ac_store
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "A requirement is done only when every deliverable is signed off"
 component: ac-driven-dev
@@ -13,14 +13,19 @@ work_status: todo
 roadmap_phase: phase_acbuild_2a_unit_of_work
 criteria: |
   Given a requirement with three deliverables of which two are signed off and one
-    is still unsigned,
+    is still unsigned, and whose existing done proof is met (its covering tests
+    pass, or its recorded proof holds),
   When the requirement's completion state is evaluated,
   Then the requirement is reported as not done,
   And when the remaining deliverable is subsequently signed off,
   Then the requirement is reported as done,
-  And the requirement's done state is computed solely from the per-deliverable
-    sign-offs recorded on the requirement.
-depends_on: [ACD-1800b, ACD-1800b-1]
+  And the per-deliverable sign-offs recorded on the requirement are the only
+    sign-off input to its done state: no requirement-level done flag can be set
+    directly,
+  And signing off every deliverable never replaces the existing done proof: the
+    same requirement with every deliverable signed off but its done proof not met
+    is reported as not done.
+depends_on: [ACD-1800b, ACD-1800b-1a]
 doc_links:
   - path: docs/reference/ac-schema.md
     relationship: describes
@@ -28,39 +33,176 @@ doc_links:
   - path: docs/architecture/adrs/ADR-026-ac-driven-build-v2-phased-migration.md
     relationship: describes
     status: exists
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/deliverable-signoff.md
+    relationship: describes
+    status: planned
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/deliverable_signoff.py
+    state: to_be_created
+  - path: scripts/ac_store/mark_ac_done.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_done_proof.py
+    state: existing
 it_requirements:
-  - "Done-state is COMPUTED solely from the per-deliverable sign-offs recorded on the AC; implement the computation in scripts/ac_store/ (alongside mark_ac_done.py / done_proof.py) as the single computed source of AC-level done."
-  - "A requirement with any unsigned deliverable is reported not done; it becomes done only when every deliverable is signed off (anti-phantom-done)."
-  - "No independent AC-level 'done' flag may be set directly by an agent; done is always derived from the per-deliverable sign-offs."
+  - "ONE OWNER. The done verdict is one function, requirement_done_verdict(record, done_proof_met), in scripts/ac_store/deliverable_signoff.py, the module ACD-1800b-1a creates (declared to_be_created here because ACD-1800b-1a creates it first). It is pure: it reads the record's deliverables[] slots (deliverableSignoff shape in config/ac_store_schema.json) and the done-proof outcome its caller passes in, and returns the verdict {done, unsigned_deliverables, done_proof_met}, with done = (every deliverable signed_off or not_applicable) AND done_proof_met. The per-deliverable sign-offs are the only sign-off input. No second module and no copy of this rule anywhere else; ACD-1800b-2-i and ACD-1800b-5 use this function."
+  - "SIGN-OFFS ARE NECESSARY, NEVER SUFFICIENT. The existing done proof (passing covering tests, or for a test-free record its declared proof) still applies: a requirement with every deliverable signed off but its done proof not met MUST be reported not done. The callers, scripts/ac_store/mark_ac_done.py (the write path) and templates/scripts/commit_guardian/check_done_proof.py (the commit and CI gate), keep deciding done_proof_met with the done-proof code they run today and pass it in; requirement_done_verdict never re-implements, weakens, bypasses or replaces that decision, and deliverable_signoff.py does not import done_proof.py."
+  - "COMPOSITES TOO. mark_ac_done.py sends a composite (covered_by naming AC children) through _composite_verdict before the proof check (test-designer file finding). The sign-off condition applies to every record that carries deliverables[], composite or leaf: a composite with an unsigned deliverable cannot go done whatever _composite_verdict says, on the composite path and the leaf path alike. A record without deliverables[] keeps today's path unchanged."
+  - "NO DEPLOY-MAP CHANGE HERE. The function lives in a module ACD-1800b-1a already adds to AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py, per ACD-1800b-1a's it_requirements and declared_files); this record adds no module and no deploy-map entry. If ACD-1800b-1a lands without that entry, the deployed check_done_proof hook cannot import the function and must refuse a record that carries deliverables[] rather than pass it."
+  - "A sign-off is never read as proof: the done-proof decision must not consult signoff status, and the sign-off condition must not consult test results. A recorded proof for a non-code deliverable lives in BO-3500c-1's path-keyed proof_receipts[] (user decision D6); this record neither writes nor validates receipts."
+  - "A requirement with any unsigned deliverable is reported not done, whatever its done proof (anti-phantom-done)."
+  - "NO SETTABLE DONE FLAG, ENFORCED AT THE GATE. work_status is hand-editable in the YAML, so the mechanical guard is the commit and CI gate: check_done_proof.py refuses a work_status: done on a record that carries deliverables[] whenever requirement_done_verdict reports not done, naming the unsigned deliverables or the unmet done proof. Per the test-designer's finding this holds in all three of its entry points (check_staged_done_proofs, check_all_done_acs, check_changed_done_acs) in parity, and the sign-off condition is applied before the is_covers_tag_waived exemption can skip a record. mark_ac_done.py refuses the same write with its existing refusal exit. No new field is added that could stand in for done."
   - "Grandfather ACs with no checklist (schema_version < 2): legacy done-derivation; never mass-revert already-done ACs (ADR-026 rule 4). Ship advisory before required (ADR-026 rule 3)."
-  - "Canonical source only: scripts/ac_store/*.py; never a deployed .claude/ copy or build-output mirror."
+  - "Canonical source only: scripts/ac_store/*.py and templates/scripts/commit_guardian/; never a deployed .claude/ copy, a scripts/commit_guardian/ build output or another mirror (ADR-001)."
 delivers_to:
   agent: python-coder
-  contract: "Computed AC-level done verdict derived solely from the per-deliverable sign-offs; consumed by the ticket-level done rollup (ACD-1800c-2) and by the not-applicable edge case ACD-1800b-2-i."
+  contract: "Computed AC-level done verdict = (every deliverable on the record is signed_off or not_applicable) AND (the existing done proof is met: covering tests pass, or the record's declared proof holds). The per-deliverable sign-offs are the only sign-off input; no settable done flag exists; a full set of sign-offs with the done proof not met yields not done. Consumed by the ticket-level done rollup (ACD-1800c-2), by the not-applicable edge case ACD-1800b-2-i, and by the building-epics done-eligibility step (ACD-1800b-5, llm-expert), which reads this verdict as is and never recomputes it."
 expects_from:
   ac_id: ACD-1800b-1a
-  contract: "Per-deliverable sign-off record schema (deliverables[].signoff = {status: needed|signed_off|not_applicable, by, at, reason?}) that this done-computation reads to decide requirement-level done."
+  contract: "Per-deliverable sign-off record on the AC, defined once as the deliverableSignoff $defs entry in config/ac_store_schema.json and attached to each deliverables[] item ({kind, craft}, kind from the shared change_target $defs, no tests): deliverables[].signoff = {status: needed|signed_off|not_applicable, by, at, reason?}, no proof fields. This done-computation reads these slots for the sign-off part of requirement-level done."
+test_intent:
+  - clause: 'the requirement is reported as not done'
+    needs_test: true
+    reason: One unsigned deliverable with the done proof met must still give not done, and a verdict that reads only the done proof would wrongly report done here.
+  - clause: 'when the remaining deliverable is subsequently signed off'
+    needs_test: false
+    reason: This line is the step that changes the record between the two outcomes and states no outcome of its own.
+  - clause: 'the requirement is reported as done'
+    needs_test: true
+    reason: The positive case shows the verdict turns done once every slot is resolved, so a gate that always refuses cannot pass.
+  - clause: 'the per-deliverable sign-offs recorded on the requirement are the only sign-off input to its done state: no requirement-level done flag can be set directly'
+    needs_test: true
+    reason: A hand-set work_status or extra done key must not bypass the verdict, which only the write path and the commit gate refusing such a record can show.
+  - clause: 'signing off every deliverable never replaces the existing done proof: the same requirement with every deliverable signed off but its done proof not met is reported as not done'
+    needs_test: true
+    reason: This is the necessary-never-sufficient rule, and a verdict computed from sign-offs alone passes every other clause and fails only this one.
 test_spec:
   - name: test_requirement_not_done_with_unsigned_deliverable
+    proves_clause: "the requirement is reported as not done"
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "A requirement with two of three deliverables signed off and one unsigned is reported not done."
+    angle: reachability
+    description: "Real CLI as a subprocess (python scripts/ac_store/mark_ac_done.py --ac <id> --ac-root <tmp store> --test-root <tmp tests>): a record with three deliverables, two signed_off and one needed, plus a passing '# covers: <id>' test (done proof met), exits 3 naming the unsigned deliverable and leaves work_status unchanged on disk."
+    code_file: scripts/ac_store/mark_ac_done.py
   - name: test_requirement_done_when_all_deliverables_signed
+    proves_clause: "the requirement is reported as done"
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "Once the remaining deliverable is signed off, the requirement is reported done."
-  - name: test_done_computed_solely_from_per_deliverable_signoffs
+    angle: real_artifact
+    description: "Same record and passing covering test, remaining deliverable now signed_off: the CLI exits 0 and the AC file, re-read from disk with yaml.safe_load, reads work_status: done, with the deliverables block byte-identical to before (the write touches only work_status)."
+    code_file: scripts/ac_store/mark_ac_done.py
+  - name: test_all_signed_deliverables_without_done_proof_is_not_done
+    proves_clause: "signing off every deliverable never replaces the existing done proof: the same requirement with every deliverable signed off but its done proof not met is reported as not done"
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "The requirement's done state is computed only from the per-deliverable sign-offs, with no independently settable done flag."
+    angle: discrimination
+    description: "Guards the necessary-never-sufficient clause on the mark_ac_done.py write path. Cases run through the real CLI: (a) every deliverable signed_off, no covering test anywhere under --test-root, exits 3 and work_status unchanged; (b) every deliverable signed_off, a covering test that fails, exits 3 and work_status unchanged; (c) every deliverable signed_off or not_applicable, covering test passes, exits 0 and done (the positive control, so a gate that always refuses cannot pass)."
+    code_file: scripts/ac_store/mark_ac_done.py
+    must_catch:
+      - drop the done proof condition
+      - drop the every deliverable signed_off or not_applicable condition
+      - the gate always allows
+  - name: test_signoffs_are_the_only_signoff_input_and_no_done_flag_is_settable
+    proves_clause: "the per-deliverable sign-offs recorded on the requirement are the only sign-off input to its done state: no requirement-level done flag can be set directly"
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Renamed from test_done_computed_solely_from_per_deliverable_signoffs. A record that carries extra hand-set requirement-level keys (done: true, signoffs_complete: true) but one unsigned deliverable, with a passing covering test, is still refused with exit 3; the verdict follows only deliverables[].signoff plus the existing done proof."
+    code_file: scripts/ac_store/mark_ac_done.py
+  - name: test_commit_gate_refuses_done_record_with_unsigned_deliverable_or_unmet_proof
+    proves_clause: "the per-deliverable sign-offs recorded on the requirement are the only sign-off input to its done state: no requirement-level done flag can be set directly"
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Real hook entry point as a subprocess (python templates/scripts/commit_guardian/check_done_proof.py --mode ci --ac-root <tmp store> --test-root <tmp tests>) over a store whose records are hand-marked work_status: done: (a) one unsigned deliverable, covering test passes, exits 1 naming the id; (b) every deliverable signed_off, no passing covering test, exits 1 naming the id; (c) every deliverable signed_off or not_applicable with a passing covering test exits 0. (d) the same record with test_required: false and a non-empty test_rationale (the is_covers_tag_waived exemption) and an unsigned deliverable is still refused, so the waiver cannot skip the sign-off condition; check_staged_done_proofs and check_changed_done_acs are called directly on the same fixtures and must agree with --mode ci. The hook is the second place that decides done, so a hand-edited work_status cannot bypass either input."
+    code_file: templates/scripts/commit_guardian/check_done_proof.py
+    must_catch:
+      - drop the done proof condition
+      - drop the every deliverable signed_off or not_applicable condition
+      - the gate always allows
+  - name: test_record_without_checklist_keeps_legacy_done_derivation
+    proves_clause: "the requirement is reported as done"
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "A schema_version < 2 record with no deliverables checklist and a passing covering test is still marked done by the CLI, and a done legacy record is not reported by check_done_proof.py --mode ci (ADR-026 rule 4: grandfathered, never mass-reverted)."
+    code_file: scripts/ac_store/mark_ac_done.py
+  - name: test_requirement_done_verdict_is_the_conjunction_of_signoffs_and_done_proof
+    proves_clause: "signing off every deliverable never replaces the existing done proof: the same requirement with every deliverable signed off but its done proof not met is reported as not done"
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Calls the one owner, requirement_done_verdict(record, done_proof_met) in scripts/ac_store/deliverable_signoff.py, as a pure function over plain records: all slots signed_off with done_proof_met False gives done False and done_proof_met False in the result; one needed slot with done_proof_met True gives done False and names that deliverable in unsigned_deliverables; every slot signed_off or not_applicable with done_proof_met True gives done True (positive control). The function takes the done-proof outcome as an argument and reads no test results itself."
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - drop the done_proof_met condition
+      - drop the every deliverable signed_off or not_applicable condition
+      - the gate always allows
+  - name: test_composite_with_unsigned_deliverable_cannot_go_done
+    proves_clause: "the requirement is reported as not done"
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A composite (covered_by naming AC children that are all done and covered) that also carries deliverables[] with one unsigned slot: the real mark_ac_done.py CLI exits 3 and leaves work_status unchanged, so the composite path through _composite_verdict cannot bypass the sign-off condition. The same composite with every slot resolved goes through (positive control), and a composite with no deliverables[] behaves exactly as before."
+    code_file: scripts/ac_store/mark_ac_done.py
+    must_catch:
+      - apply the sign-off condition on the leaf path only
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/_done_proof_phase_helpers.py
+  - templates/scripts/commit_guardian/check_done_proof.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - unit_tests/ac_store/_done_proof_test_helpers.py
+file_findings:
+  - file: scripts/ac_store/mark_ac_done.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the write path that decides work_status: done (composite rule, then verify_done_eligible when --test-root is given, exit 3 on refusal), so the sign-off condition is added as one more refusal beside the done-proof call and must leave that call and its exit-3 contract unchanged."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_done_proof.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its three entry points (check_staged_done_proofs, check_all_done_acs, check_changed_done_acs) are the commit and CI gates for done, and each applies the is_covers_tag_waived exemption, so the sign-off condition must be applied before that waiver can skip a record and in all three in parity."
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/mark_ac_done.py
+  - templates/scripts/commit_guardian/check_done_proof.py
 origin_agent: BrainCandy
 created: 2026-08-11
-amended_by: []
+amended_by:
+  - date: 2026-12-23
+    agent: business-analyst
+    reason: "User decision (2026-12-23): the done-proof gate stays; a requirement is not done just because its sign-offs say so. The last clause said the done state is computed 'solely from the per-deliverable sign-offs', which read as a second road to done that bypasses the existing done proof (covering tests, or a proof). Reworded: the sign-offs are the only SIGN-OFF input and no requirement-level done flag can be set directly (the original meaning, per test_done_computed_solely_from_per_deliverable_signoffs), and the existing done proof still applies on top of them. The Given now states the done proof is met, so the 'reported as done' step stays true as written; a new final clause makes the gate testable (all deliverables signed off, done proof not met, still not done). criteria only. Stale for the IT PO: it_requirements entries 1 and 3 and the delivers_to contract still say 'solely from the per-deliverable sign-offs'; test_spec test_done_computed_solely_from_per_deliverable_signoffs needs renaming and the new clause has no test yet."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Followed the BA's 2026-12-23 rewording (the done-proof gate stays). criteria, readiness, work_status, depends_on and test_spec untouched. it_requirements: 'solely from the per-deliverable sign-offs' replaced by 'the only sign-off input'; new entries state that sign-offs are necessary and never sufficient (the existing done proof is called at mark_ac_done.py and the check-done-proof gate, never bypassed) and that a sign-off is never read as proof (receipts live in BO-3500c-1's proof_receipts, D6); deploy-map and template paths named. delivers_to restated as the conjunction (all slots resolved AND done proof met). expects_from restated to ACD-1800b-1a's $defs entry. doc_links: docs/how-to/done-proof-enforcement.md and docs/reference/deliverable-signoff.md (planned) added. Still stale, for the test-designer: test_done_computed_solely_from_per_deliverable_signoffs needs renaming, and the final clause (all signed off, done proof not met, not done) has no test."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Grounding gaps from the test-designer, under the user's one-owner rule. criteria, readiness, work_status, depends_on, test_spec, delivers_to and expects_from untouched. it_requirements: the verdict is one named pure function, requirement_done_verdict(record, done_proof_met), in scripts/ac_store/deliverable_signoff.py (created by ACD-1800b-1a); mark_ac_done.py and check_done_proof.py call it and pass in the done-proof outcome they decide today; new composite entry (a record with deliverables[] cannot go done with an unsigned deliverable on mark_ac_done.py's _composite_verdict path either; records without deliverables[] unchanged); the 'no settable done flag' entry now names the mechanism, check_done_proof.py in all three entry points before the is_covers_tag_waived waiver, since work_status is hand-editable; no new module or deploy-map entry (ACD-1800b-1a's AC_STORE_DEPLOY_MAP entry carries the module). declared_files added: deliverable_signoff.py (to_be_created), mark_ac_done.py and templates/scripts/commit_guardian/check_done_proof.py (existing). notes updated to match."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Rule-check finding (no test_intent). test_intent added, one entry per Then/And clause of the criteria (5): four outcome clauses with needs_test true, and the 'when the remaining deliverable is subsequently signed off' step with needs_test false because it states no outcome. criteria, test_spec and file_findings untouched."
 superseded_by: null
 covered_by:
   - ACD-1800b-2-i
@@ -72,6 +214,12 @@ notes: |
   "done" can never be claimed while a needed deliverable is unsigned. This is the
   anti-phantom-done mechanism at AC grain.
 
-  IT-PO enrichment (2026-08-12): done-computation surface in scripts/ac_store/ (alongside
-  mark_ac_done.py / done_proof.py); reads the per-deliverable sign-off schema from
-  ACD-1800b-1a; aligned with edge child ACD-1800b-2-i; added ac_store to graph components.
+  IT-PO enrichment (2026-08-12): done-computation surface in scripts/ac_store/; reads the
+  per-deliverable sign-off schema from ACD-1800b-1a; aligned with edge child ACD-1800b-2-i;
+  added ac_store to graph components.
+
+  IT-PO re-grounding (2026-12-23, user's one-owner rule): the verdict is one function,
+  requirement_done_verdict, in scripts/ac_store/deliverable_signoff.py (created by
+  ACD-1800b-1a, deployed through its AC_STORE_DEPLOY_MAP entry). Its two callers are
+  mark_ac_done.py (leaf and composite paths) and check_done_proof.py (all three entry
+  points). The done proof stays where it is and is passed in, never re-implemented.
