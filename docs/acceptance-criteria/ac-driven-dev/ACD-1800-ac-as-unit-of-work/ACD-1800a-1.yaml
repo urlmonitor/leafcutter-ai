@@ -29,7 +29,7 @@ criteria: |
 depends_on: [ACD-1800a]
 doc_links:
   - path: docs/reference/ac-schema.md
-    relationship: describes
+    relationship: modifies
     status: exists
   - path: docs/architecture/adrs/ADR-026-ac-driven-build-v2-phased-migration.md
     relationship: describes
@@ -45,6 +45,8 @@ declared_files:
     state: existing
   - path: templates/hooks/ticket_frontmatter_guard.py
     state: existing
+  - path: docs/reference/ac-schema.md
+    state: existing
 it_requirements:
   - "The deliverable checklist is a NEW additive AC-schema field (a list of items, each `{kind, craft}`). Declare it OPTIONAL in the canonical schema config/ac_store_schema.json; do NOT tighten additionalProperties until the store is 100% backfilled (ADR-026 safety rule 1)."
   - "NO NEW KIND VOCABULARY (user decision D1, 2026-08-31). The checklist item's `kind` enum MUST be the store's EXISTING change_target enum in config/ac_store_schema.json -- code, schema, ui, infrastructure, pipeline, prompt, model, config, docs, dependency -- extended by exactly one value, `diagram` (D2). Eleven values, not five. Verified live use of the existing ten: code 1241, pipeline 884, prompt 449, docs 260, config 90, schema 73, infrastructure 32, ui 10; 3,381 of 3,694 records already carry one."
@@ -58,6 +60,7 @@ it_requirements:
   - "ADDING `diagram` TO change_target REACHES TWO MORE VOCABULARY SOURCES (user decision D7, 2026-12-23). unit_tests/commit_guardian/test_check_ac_schema.py (test_ac3_change_target_enum_identical_across_sources) requires three sources to hold the same set: the change_target enum in config/ac_store_schema.json, ALLOWED_CHANGE_TARGETS in templates/hooks/ticket_frontmatter_guard.py, and the top-level keys of config/guardrail_gates.yaml (minus its _NON_CHANGE_TARGET_SECTIONS policy blocks). So the same change MUST add a `diagram` section to config/guardrail_gates.yaml, with the mandatory guardrail agents a diagram change needs, and `diagram` to ALLOWED_CHANGE_TARGETS. Otherwise that test fails."
   - "THE PARITY TEST READS THE ENUM INLINE. Today it collects change_target's values from the property's own enum, anyOf or oneOf branches. Once change_target is a $ref into the shared $defs, it would collect an empty set and fail against the other two sources. The test must resolve the $ref to the same $defs entry. It must not be satisfied by keeping a literal copy of the values on change_target, which is the duplicated source D1 forbids."
   - "AC_STORE_DEPLOY_MAP is defined in scripts/build_phases_ac_store.py and only re-exported by scripts/build_phases.py; add any deploy entry there."
+  - "THE REFERENCE ROW POINTS, IT DOES NOT LIST (user decision, 2026-12-23). The `change_target` row of the field table in docs/reference/ac-schema.md (about line 74) lists the ten values inline and goes stale the moment `diagram` is added. In the same change, replace that inline value list with a pointer to the shared change_target $defs entry in config/ac_store_schema.json, so adding or removing a value never requires editing the row again. The edit stays inside the existing row: the file's line count must not change (774 lines, over the doc-length gate's 300-line limit, which refuses any growth), and no other prose is added to the file."
 delivers_to:
   agent: python-coder
   contract: "deliverables[] checklist field on the AC record: a list of {kind, craft}, where `kind` is the SHARED change-target enum definition resolved by $ref rather than copied (code|schema|ui|infrastructure|pipeline|prompt|model|config|docs|dependency|diagram -- eleven values, no `tests`), and `craft` is an id from config/agent_registry.json. Consumed by the checklist-vs-change-surface validator (ACD-1800a-2-i), by the per-deliverable sign-off store (ACD-1800b-1a), and -- at build time -- by the proof-class derivation of BO-3500c-2."
@@ -161,6 +164,14 @@ test_spec:
     description: "Run validate_ac_schema.py as a subprocess (cwd = tmp repo carrying a copy of the real schema) over a yaml.safe_dump record with change_target diagram, then over one with a deliverables[] item of kind tests: the first exits 0, the second exits non-zero naming tests."
     proves_clause: "And a test is not one of the kinds: the obligation to test the code item travels with that item and never occupies a deliverable slot of its own,"
     code_file: scripts/ac_store/validate_ac_schema.py
+  - name: test_ac_schema_reference_change_target_row_points_at_shared_defs_without_a_value_list
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Parse the field table of docs/reference/ac-schema.md and take the one row whose first cell is `change_target`. Resolve the shared change_target enum from the real config/ac_store_schema.json through its $ref (the same $ref-resolving helper the parity test uses, not a literal list). Assert the row names config/ac_store_schema.json and the shared $defs entry, and contains none of the resolved values as a backticked token, so a stale inline list (all ten values today) fails it. Assert the file still has no more than 774 lines and that the row after it (`risk_surface`) is still the next line, so the edit stayed inside the one row and the table is intact. Concern kept on record: this reads a prose surface, because the doc-length gate refuses growth but cannot see a stale list; the test therefore pins the pointer property, not the wording."
+    proves_clause: "And the kind is drawn from the vocabulary this store already uses to declare what a requirement changes, extended by one value for a diagram -- no second vocabulary of artifact kinds is introduced for the checklist,"
+    code_file: docs/reference/ac-schema.md
 test_design_authorship:
   step: test-designer
   date: "2026-12-23"
@@ -173,12 +184,13 @@ test_design_opened_files:
   - config/guardrail_gates.yaml
   - unit_tests/commit_guardian/test_check_ac_schema.py
   - unit_tests/ac_store/test_acd_200b_2.py
+  - docs/reference/ac-schema.md
 file_findings:
   - file: config/ac_store_schema.json
     verdict: consistent
     line_range: null
     found_in: null
-    reason: It holds the change_target enum, inline and repeated in its string and array branches with no $defs and no diagram, which is the vocabulary the criteria extend.
+    reason: It holds the change_target enum, repeated inline in the string branch (lines 803-814) and the array branch (lines 820-831) of an anyOf at line 798, with no $defs and no diagram, and the property's description string says "10 canonical" labels, so the $ref refactor must keep both branches pointing at the one entry and correct that count.
     decision: null
   - file: templates/scripts/commit_guardian/_ac_schema_validators.py
     verdict: consistent
@@ -198,11 +210,18 @@ file_findings:
     found_in: null
     reason: It defines ALLOWED_CHANGE_TARGETS as the same ten values without diagram, used by _check_change_target.
     decision: null
+  - file: docs/reference/ac-schema.md
+    verdict: describes, does not implement
+    line_range: 74-74
+    found_in: null
+    reason: Line 74 is the single change_target table row that lists the ten values inline and must become a pointer to the shared $defs entry, in place, because the doc-length gate refuses any growth of this 774-line file and the next row (risk_surface) must stay on line 75.
+    decision: null
 file_findings_opened_files:
   - config/ac_store_schema.json
   - templates/scripts/commit_guardian/_ac_schema_validators.py
   - config/guardrail_gates.yaml
   - templates/hooks/ticket_frontmatter_guard.py
+  - docs/reference/ac-schema.md
 origin_agent: BrainCandy
 created: 2026-08-11
 amended_by:
@@ -218,6 +237,9 @@ amended_by:
   - date: 2026-12-23
     agent: it-po
     reason: "User decision D7 (2026-12-23): BO-3500c-2 now depends on this record for the shared change_target $defs enum with `diagram`, so the record must be buildable as written. criteria and readiness untouched. Checked against main: adding `diagram` also has to reach the other two sources that test_ac3_change_target_enum_identical_across_sources compares (config/guardrail_gates.yaml needs a `diagram` section, templates/hooks/ticket_frontmatter_guard.py ALLOWED_CHANGE_TARGETS needs the value), and that test reads change_target's enum inline, so it has to resolve the new $ref. Three it_requirements added for this; a fourth corrects where AC_STORE_DEPLOY_MAP is defined (scripts/build_phases_ac_store.py). declared_files added (it had none): the schema, the manual-validation fallback, guardrail_gates.yaml and the frontmatter guard. Whether check_ac_schema.py or validate_ac_schema.py need their own edit is for the file-aware step to report. The parity test itself is test design. test_spec left untouched."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "User decision (2026-12-23, 'ac-schema.md list -> pointer'): the change_target row in docs/reference/ac-schema.md, which lists the ten values inline and would omit `diagram`, is replaced in the same change by a pointer to the shared $defs entry, with no change in the file's line count (the doc-length gate refuses growth of the 774-line file). One it_requirement added; docs/reference/ac-schema.md added to declared_files (existing) and its doc_link changed from describes to modifies to match. criteria, readiness (approved), priority, depends_on and test_spec untouched. The row edit is prose; whether it needs its own test (for example the row naming no value list) is for the test-designer."
 superseded_by: null
 covered_by: []
 implemented_by: []

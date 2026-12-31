@@ -13,11 +13,10 @@ work_status: todo
 roadmap_phase: phase_acbuild_2a_unit_of_work
 criteria: |
   Given a requirement whose promised outcome includes a reviewed user journey as
-    well as code and tests,
+    well as code,
   When the requirement is inspected,
   Then its deliverable checklist carries a product-truth item alongside the code
-    and tests items, naming a kind of artifact the checklist did not previously
-    offer,
+    item, naming a kind of artifact the checklist did not previously offer,
   And that item is an obligation the author wrote down, held separately from the
     requirement's tool-maintained record of which journey steps already name it,
   And the item counts as delivered once a journey step names this requirement as
@@ -47,7 +46,11 @@ doc_links:
   - path: docs/acceptance-criteria/ac-driven-dev/ACD-1800-ac-as-unit-of-work/ACD-1800a-1.yaml
     relationship: related
     status: exists
-    relevance: "Fixes the deliverable-kind enum at {code, tests, docs, diagram, config} and the {kind, craft} item shape. This AC extends that vocabulary rather than paralleling it; the two must not diverge."
+    relevance: "Defines the {kind, craft} item shape and makes the kind the store's shared change_target $defs enum (eleven values, diagram included, no tests), reached by $ref. A product-truth kind would extend that one shared enum, not a checklist-only list; the two must not diverge."
+  - path: docs/acceptance-criteria/build-orchestration/BO-3500-buildable-by-any-craft/BO-3500c-2.yaml
+    relationship: related
+    status: exists
+    relevance: "Its proof table must hold exactly the shared change_target values, and its ordered path-to-kind table has no row for product-truth artifacts (a flow JSON falls to whichever row claims it first, or to the unclaimed sentinel). A new kind in the shared enum therefore reaches that record too. Read-only here."
 assigned_agent: python-coder
 estimated_complexity: M
 it_requirements:
@@ -58,15 +61,16 @@ it_requirements:
   - "PREFERRED EVIDENCE SOURCE: the derived product-truth back-reference already on the AC record. It records exactly the node linkage (flow, node, node_kind, screen, mock_data, entities, source, asof) and carries NO status field of its own, so reading it for link content is structurally incapable of closing the cycle. If the implementation instead walks the flow artifacts directly it must select `implements` only and must not deserialise impl_status into the decision at all."
   - "PURELY ADDITIVE. A requirement declaring no product-truth deliverable must produce byte-identical validation output and checklist behaviour before and after this change, or it collides with ACD-1800a-2's checklist-versus-change-surface validation and ACD-1800a-2-i's missing-kind reporting."
   - "The item's `craft` must resolve to a real agent id in the agent registry -- for this kind the product-truth authoring crafts (flow-author, mockup-author, mock-data-author), never a coder. Reject an unknown craft, and reject a coder craft on a product-truth item, or the surface-to-craft map ACD-1700b establishes is bypassed at exactly the point it was added to protect."
-  - "Validate the extended enum at EVERY enforcement point that gates commits: scripts/commit_guardian/check_ac_schema.py plus its manual-validation fallback scripts/commit_guardian/_ac_schema_validators.py (the load-bearing gate when jsonschema is absent), mirrored by scripts/ac_store/validate_ac_schema.py. A rule added only to config/ac_store_schema.json is a partial gate -- the same finding recorded on ACD-1800a-1."
-  - "Tolerant reader: absence of the checklist is legacy mode -- derive or skip, never fail (ADR-026 rule 4). Canonical source only: the store schema and the modules under scripts/ac_store/, never a deployed .claude/ copy (ADR-001)."
+  - "Validate the extended enum at EVERY enforcement point that gates commits: templates/scripts/commit_guardian/check_ac_schema.py and its manual-validation fallback templates/scripts/commit_guardian/_ac_schema_validators.py (the gate when jsonschema is absent), mirrored by scripts/ac_store/validate_ac_schema.py. A record-level rule that needs the flow store or repo_root (the satisfaction predicate, the craft check) is called unconditionally from both gates, not only inside validate_manually, which runs only when jsonschema did not (the finding recorded on BO-3500c-1 and ACD-1800b-1a). A rule added only to config/ac_store_schema.json is a partial gate."
+  - "NO TESTS KIND (user decision D3). Nothing in this record names, adds or accepts a `tests` kind; the code item's test obligation is ACD-1800a-2's rule and is untouched here."
+  - "Tolerant reader: absence of the checklist is legacy mode -- derive or skip, never fail (ADR-026 rule 4). Canonical source only: the store schema, the modules under scripts/ac_store/ and templates/scripts/commit_guardian/, never a deployed .claude/ or scripts/commit_guardian/ build-output copy (ADR-001)."
   - "Error handling per the project policy: reading the flow store crosses a filesystem boundary, so a missing or malformed flow artifact must be caught by exception type and logged at WARNING or higher, and must resolve to 'not yet delivered' -- never to 'delivered' and never to a swallowed exception. Failing open here would mark a product-truth deliverable done because its evidence could not be read."
 delivers_to:
   agent: python-coder
-  contract: "Deliverable checklist item of the new product-truth kind: { kind: <product-truth kind>, subtype: flow|mockup|mock_data, craft: flow-author|mockup-author|mock-data-author }, plus a satisfaction predicate derived ONLY from flow-node `implements` membership (evidence: the derived product-truth back-reference entries {flow, node, node_kind}). Consumed by ACD-1800b-1a's per-deliverable sign-off store and by ACD-1800a-2's checklist-versus-change-surface validation, which must treat the new kind as satisfied by a product-truth artifact rather than by a code path."
+  contract: "PROVISIONAL until the open kind-vocabulary question is decided (see it_requirements): the item's kind value and whether a subtype attribute exists are not settled. Deliverable checklist item of the new product-truth kind: { kind: <a product-truth value added to the shared change_target $defs enum>, subtype: flow|mockup|mock_data (if the user keeps one family with a sub-type), craft: flow-author|mockup-author|mock-data-author }, plus a satisfaction predicate derived ONLY from flow-node `implements` membership (evidence: the derived product-truth back-reference entries {flow, node, node_kind}). Consumed by ACD-1800b-1a's per-deliverable sign-off store and by ACD-1800a-2's checklist-versus-change-surface validation, which must treat the new kind as satisfied by a product-truth artifact rather than by a code path."
 expects_from:
   ac_id: ACD-1800a-1
-  contract: "The deliverable checklist field, its {kind, craft} item shape, and the kind enum {code, tests, docs, diagram, config}. This AC EXTENDS that enum and item shape; it must not introduce a second checklist field or a second item shape."
+  contract: "deliverables[] checklist field on the AC record: a list of {kind, craft}, kind resolved by $ref to the shared change_target $defs enum (code|schema|ui|infrastructure|pipeline|prompt|model|config|docs|dependency|diagram -- eleven values, no tests), craft an id from config/agent_registry.json. Any product-truth kind would EXTEND that one shared $defs entry (and with it every source the change_target parity test compares); it must not introduce a second checklist field, a second item shape or a checklist-only kind list."
 test_spec:
   - name: test_product_truth_deliverable_reads_as_delivered_once_a_flow_node_implements_the_ac
     target_dir: unit_tests/ac_store/
@@ -106,15 +110,23 @@ test_spec:
 test_rationale: "The whole AC turns on a distinction that is invisible to inspection and to any direct-import unit test: 'satisfied because a flow node names this AC' versus 'satisfied because the flow node reports done'. In every ordinary fixture those two facts agree, so both implementations pass -- the only way to separate them is to force the linkage and the reported status to DISAGREE, and then assert on the linkage. That is the second test, and it is why a predicate handed a pre-built dict proves nothing: the fixture would carry whatever status the test author chose, and the trapped implementation would read it and be right by accident. The third test exists because `expands_to` gives impl_status a second derivation path that takes precedence over `implements`; an implementation that correctly ignores the implements-derived status can still read the child-rollup-derived one, and test two alone cannot see that. The fifth test runs the real product-truth validator rather than asserting on the record shape, because the failure it guards -- the authored obligation leaking into the tool-owned back-reference -- is only observable as the by_ac inversion equality check breaking, which no shape assertion would catch. The last test asserts on the manual-validation fallback as well as the jsonschema path, since the fallback is the branch that actually gates the commit when jsonschema is absent."
 origin_agent: business-analyst
 created: 2026-08-17
-amended_by: []
+amended_by:
+  - date: 2026-12-23
+    agent: business-analyst
+    reason: "User decision D3 (recorded on BO-3500c-2 and ACD-1800a-1): a test is never a deliverable kind. The first two clauses described the requirement as promising 'code and tests' and the checklist as holding 'the code and tests items'. Now 'code' and 'the code item'. Behaviour unchanged: a product-truth item is added beside the code item, held apart from the tool-owned back-reference, delivered on a journey step naming the requirement and never on that step's progress. criteria only. Stale for the IT PO: expects_from, the ACD-1800a-1 doc_links relevance and notes still quote the five-value enum {code, tests, docs, diagram, config} as fixed; under D1 the kind vocabulary is the shared change_target enum (eleven values, diagram included, no tests), so the 'one new kind with a sub-type' decision must be re-taken as an extension of that shared enum (and of every source the change_target parity test compares), not of a checklist-only list."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Re-derived the IT PO fields against the BA's re-worded criteria and decisions D1 and D3; the vocabulary design is NOT decided. criteria, readiness (draft), work_status, depends_on and test_spec untouched. it_requirements: the 2026-08-17 'one kind with a sub-type' decision is turned into an open question for the user, naming what a new kind would reach (the shared change_target $defs, config/guardrail_gates.yaml, ALLOWED_CHANGE_TARGETS in templates/hooks/ticket_frontmatter_guard.py, BO-3500c-2's proof and path tables, and ACD-1800a-1's {kind, craft} shape if a subtype is kept); enforcement-point paths corrected to templates/scripts/commit_guardian/ and record-level rules called unconditionally from both gates; a no-tests-kind entry added. expects_from restated to the shared eleven-value $defs; delivers_to marked provisional. doc_links: ACD-1800a-1 relevance restated, BO-3500c-2 added as related. notes: the five-value quote and the build-output paths corrected, a dated note added. No declared_files written: the files depend on the open decision."
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: pipeline
 risk_surface: contract_boundary
 notes: |
-  THE GAP. ACD-1800a-1 fixes the deliverable-kind enum at
-  {code, tests, docs, diagram, config}. Product-truth artifacts -- flows
+  THE GAP. ACD-1800a-1 draws the deliverable kind from the store's shared
+  change_target $defs enum (eleven values, diagram included, no tests; user
+  decisions D1-D3, superseding the five-value list this note first quoted).
+  Product-truth artifacts -- flows
   (`*.flow.json`), mockups (`*.mockup.json`) and mock data (`*.mock.json`) under
   docs/product-truth/ -- fit none of those, so a requirement that must produce a
   reviewed journey cannot say so. The user named flows explicitly as something a
@@ -162,8 +174,8 @@ notes: |
 
   INHERITED CONSTRAINTS FROM ACD-1800a-1, which apply unchanged: validate the
   extended enum at EVERY enforcement point that gates commits --
-  scripts/commit_guardian/check_ac_schema.py plus its manual-validation fallback
-  scripts/commit_guardian/_ac_schema_validators.py, mirrored by
+  templates/scripts/commit_guardian/check_ac_schema.py plus its manual-validation
+  fallback templates/scripts/commit_guardian/_ac_schema_validators.py, mirrored by
   scripts/ac_store/validate_ac_schema.py; a rule added only to the JSON schema is
   a partial/no-op gate. Each checklist item also carries a `craft` that must
   resolve to a real agent id in config/agent_registry.json -- for this kind that
@@ -228,3 +240,11 @@ notes: |
     tokens out of it_requirements prose into the generated ticket's declared change
     surface, and declaring a tool-owned generator as editable is precisely the
     wrong signal to hand a scope reviewer.
+
+  2026-12-23 (IT PO). The "one kind with a sub-type" decision above is RE-OPENED.
+  It was taken against a checklist-only list; under D1 the kind is the shared
+  change_target enum, so a new kind reaches config/ac_store_schema.json,
+  config/guardrail_gates.yaml, the frontmatter guard's ALLOWED_CHANGE_TARGETS and
+  BO-3500c-2's proof and path tables. That is a design decision for the user and
+  is recorded as an open question in it_requirements. This record stays at draft,
+  with no declared_files, until it is made.

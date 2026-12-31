@@ -1,7 +1,7 @@
 id: ACD-1800b-3
 components:
   - ac_driven_dev
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "Reference doc describes per-deliverable sign-off and requirement-level done"
 component: ac-driven-dev
@@ -17,9 +17,12 @@ criteria: |
     capturing who signed and when,
   And it explains that a requirement is done only when every deliverable is signed
     off or explicitly marked not-applicable,
+  And it states that signing off every deliverable does not by itself make the
+    requirement done: the existing done proof (passing covering tests, or a
+    recorded proof) is still required,
   And it states that sign-offs no longer live in the ticket body,
   And it records the supersession of the prior sign-offs-in-ticket clause.
-depends_on: [ACD-1800b, ACD-1800b-1, ACD-1800b-2]
+depends_on: [ACD-1800b, ACD-1800b-1a, ACD-1800b-1b, ACD-1800b-2]
 doc_links:
   - path: docs/reference/ac-schema.md
     relationship: describes
@@ -27,25 +30,45 @@ doc_links:
   - path: docs/architecture/adrs/ADR-026-ac-driven-build-v2-phased-migration.md
     relationship: describes
     status: exists
+  - path: docs/reference/deliverable-signoff.md
+    relationship: describes
+    status: planned
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: describes
+    status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+  - path: docs/reference/deliverable-signoff.md
+    state: to_be_created
 it_requirements:
-  - "Document in docs/reference/ac-schema.md: the per-deliverable sign-off record on the AC (who/when), that done = every deliverable signed_off or explicitly not-applicable, that sign-offs no longer live in the ticket body, and the recorded supersession of the ACD-400b-4 sign-offs-in-ticket clause."
-  - "This section is the normative definition that BOTH the AC-store schema (ACD-1800b-1a / ACD-1800b-2-i) and the signoff skill (ACD-1800b-1b) mirror (spec-parity, no code-import across the .py/.md boundary)."
+  - "Write the prose on its own reference page, docs/reference/deliverable-signoff.md (to be created, with the frontmatter the doc-frontmatter hook requires): the per-deliverable sign-off record on the AC (who/when), that a requirement is done only when every deliverable is signed_off or explicitly not_applicable, that this is necessary but not sufficient because the existing done proof (passing covering tests, or a recorded proof) is still required, that sign-offs no longer live in the ticket body, and the recorded supersession of the ACD-400b-4 sign-offs-in-ticket clause."
+  - "Do not add any line to docs/reference/ac-schema.md (774 lines, over the doc-length limit, which ratchets on growth). The page is found through docs/INDEX.md, which the doc-index hook maintains."
+  - "The page describes, it does not define: the one normative definition of the sign-off shape is the deliverableSignoff $defs entry ACD-1800b-1a adds to config/ac_store_schema.json, and the page names deliverableSignoff (and that file) instead of restating the shape as a second definition. Kinds are named as the shared change_target vocabulary, with no tests kind (decisions D1, D3)."
+  - "The page states the code-slot rule ACD-1800b-1a enforces (a code item cannot be signed off unless the record declares its test obligation) and that a sign-off holds no proof content, the proof receipt living in BO-3500c-1's proof_receipts[] (decision D6); it links docs/how-to/done-proof-enforcement.md for the done proof rather than re-explaining it."
 delivers_to: null
 expects_from:
   ac_id: ACD-1800b-1a
-  contract: "The implemented per-deliverable sign-off record schema and done-computation behaviour to document."
+  contract: "The implemented per-deliverable sign-off record (the deliverableSignoff $defs entry in config/ac_store_schema.json: {status: needed|signed_off|not_applicable, by, at, reason?} on each deliverables[] item, no proof fields, code-slot test-obligation refusal) to describe, together with ACD-1800b-2's done rule (all slots resolved AND the existing done proof met)."
 test_required: false
-test_rationale: The new section of docs/reference/ac-schema.md becomes the normative wording
-  that both the store schema and the signoff skill mirror for per-deliverable sign-off, the
-  done rule (signed off or marked not-applicable) and the retired sign-offs-in-ticket clause.
-  Whether that wording is precise enough for both sides to stay in parity is a reading judgement,
-  not a test outcome. A reviewer compares it with ACD-1800b-1a and ACD-1800b-1b; from wave 2
-  a verified_by inspection does the same.
+test_rationale: The deliverable is a new prose page, docs/reference/deliverable-signoff.md, that
+  explains per-deliverable sign-off, the rule that sign-offs are needed for done but never replace
+  the done proof, and the retired sign-offs-in-ticket clause, pointing at the deliverableSignoff
+  $defs entry instead of restating it. Whether that page describes the schema and the done rule faithfully is
+  a reading judgement no executable test can observe; a reviewer compares it with ACD-1800b-1a,
+  ACD-1800b-1b and ACD-1800b-2, and from wave 2 a verified_by inspection does the same.
 origin_agent: BrainCandy
 created: 2026-08-11
-amended_by: []
+amended_by:
+  - date: 2026-12-23
+    agent: business-analyst
+    reason: "User decision (2026-12-23): the done-proof gate stays; sign-offs are never enough on their own. The criteria's 'done only when every deliverable is signed off or explicitly marked not-applicable' is a necessary condition and stays, but a reference page that states only that rule reads as 'all signed off = done', the bypass ACD-1800b-2 was just reworded to rule out. Added one clause: the page states that signing off every deliverable does not by itself make the requirement done, and the existing done proof is still required. No other clause changed. Stale for the IT PO: it_requirements entries 1 and 2 still home the prose in docs/reference/ac-schema.md and call it the normative definition; per ACD-1800b-1a (2026-12-23) the normative shape is a named $defs entry in config/ac_store_schema.json and this record's prose goes on its own page, docs/reference/deliverable-signoff.md (planned, over-limit ac-schema.md not grown); doc_links, test_rationale and expects_from to match; depends_on still names the superseded ACD-1800b-1 instead of ACD-1800b-1a / ACD-1800b-1b."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Followed the BA's 2026-12-23 clause (sign-offs never make done on their own) and ACD-1800b-1a's re-plan. criteria, readiness, work_status and depends_on untouched. it_requirements: the prose moves from docs/reference/ac-schema.md to its own page docs/reference/deliverable-signoff.md (to be created) and ac-schema.md gets no new line; the page describes, and names, the sign-off $defs entry in config/ac_store_schema.json as the one normative definition; it states the done proof is still required, the code-slot test-obligation rule and that receipts live in proof_receipts (D6). declared_files added (docs/reference/deliverable-signoff.md, to_be_created). expects_from, test_rationale and doc_links (planned page, docs/how-to/done-proof-enforcement.md) restated to match. NOT changed, for the coordinator: depends_on still names the superseded ACD-1800b-1; the successors are ACD-1800b-1a and ACD-1800b-1b."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "User decision (2026-12-23): the sign-off $defs entry in config/ac_store_schema.json is named deliverableSignoff. it_requirements (the page text names deliverableSignoff), expects_from and test_rationale now cite that name. criteria, readiness, work_status and depends_on untouched."
 superseded_by: null
 covered_by: []
 implemented_by: []
