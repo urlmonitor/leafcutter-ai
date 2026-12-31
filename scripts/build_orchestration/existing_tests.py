@@ -22,6 +22,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
 
 import _fl_failure_text
 import _wvg_limits as limits
@@ -37,7 +38,6 @@ PLUGIN = "_existing_tests_plugin"
 _DEADLINE_ENV = "EXISTING_TESTS_DEADLINE"  # as in the plugin, which must not be imported here
 _LEFT_OUT_ENV = "EXISTING_TESTS_LEFT_OUT"
 _BAD = ("FAILED", "ERROR")
-_GateError = getattr(_wvr_gate, "GateError", RuntimeError)
 
 
 class NotRun(Exception):
@@ -152,7 +152,7 @@ def _judge(copy, py: list[str], limit: float, judge, scratch: Path) -> dict:
         f2, decided2, left2, again = _second(tree, f1, py, limit, judge, scratch)
         for name in f1:
             file = _file_of(name)
-            if name in f2 or _file_of(name) in f2 and "::" in name:
+            if name in f2 or ("::" in name and file in f2):
                 before.append(name)
             elif file in again and file in left2 and name not in decided2:
                 undecided.add(file)
@@ -172,7 +172,7 @@ def run_existing(*, test_root, names: list[str], limit_seconds: float) -> dict:
     root = Path(test_root).resolve()
     asked = [_slash(n) for n in names]
     py = [n for n in asked if n.endswith(".py")]
-    found = {"failing": [], "before": [], "skipped": set(), "not_run": set()}
+    found: dict[str, Any] = {"failing": [], "before": [], "skipped": set(), "not_run": set()}
     if py:
         judge = resolve_for_files([root / n for n in py])
         with tempfile.TemporaryDirectory(prefix="existing_tests_") as scratch:
@@ -214,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         answer = run_existing(test_root=args.test_root, names=_read_names(), limit_seconds=args.limit_seconds)
-    except (NotRun, _wvr_copy.CopyError, _GateError, OSError, ValueError) as exc:
+    except (NotRun, _wvr_copy.CopyError, _wvr_gate.GateError, OSError, ValueError) as exc:
         _LOG.warning("no result: %s", exc)
         print(json.dumps({"error": f"no result: {exc}"}))
         return 2
