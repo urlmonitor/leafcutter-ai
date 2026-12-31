@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED plan-feature late-answer refusal illustrative design",
+  "description": "What leafcutter answer (or Atlas through the CLI) reports when an answer arrives for a gate the run is no longer waiting at: it refuses by name, states the run's current state, and changes nothing (decision 12 of the 2026-12-22 plan-feature graph planning round; the refusal belongs to the shared interaction core in kernel/interaction/core.py, DK-900f-5). That module does not exist on this branch yet (DK-900 creates it), and no refusal model or runtime validation exists for it; the authority is design only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "reason",
+    "run_id",
+    "gate_id",
+    "run_status",
+    "waiting_at"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "refused"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "not_waiting_at_gate",
+        "already_answered",
+        "run_ended"
+      ]
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "gate_id": {
+      "type": "string",
+      "description": "string — the gate the late answer named"
+    },
+    "run_status": {
+      "type": "string",
+      "enum": [
+        "running",
+        "waiting_human",
+        "completed",
+        "cancelled",
+        "failed"
+      ]
+    },
+    "waiting_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null — the gate the run is waiting at now, if any"
+    }
+  }
+}

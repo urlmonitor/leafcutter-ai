@@ -1,0 +1,188 @@
+id: BO-4600i-1
+title: "Stage 2: A run that opened a pull request asks at its end whether to merge it, and merges only on the person's answer"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run gr-build-0301 has finished its work on branch ac/UXP-920a-1 and opened pull request
+    1602 for it,
+  When the run reaches its end,
+  Then it reads waiting for a person and asks "Merge pull request 1602?", naming the branch, the
+    address of the pull request and the state of its required checks at that moment,
+  And it offers exactly the answers merge, request changes and leave open, each with what it leads to,
+  And the question is in the one list of open questions like every other question,
+  And while it waits, pull request 1602 is not merged and no model is called,
+  And when the person answers merge, exactly pull request 1602 is merged once and the run reads
+    completed, naming the merge,
+  And when the person answers leave open, nothing is merged and the run reads completed, naming the
+    pull request as still open,
+  And an answer that does not come from a person merges nothing and the run keeps waiting.
+depends_on:
+  - BO-4600i
+  - DK-900f-1
+  - DK-900f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes open-hub-inbox, work-on-item, submit-answer."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+it_requirements:
+- Built through its children. BO-4600i-1-vii holds the basic behaviour with its files, technical requirements
+  and tests and is built first; request changes is BO-4600i-1-iii.
+- Exactly one shared merge step exists for all routes (templates/scripts/merge_pr.py); no route merges in its
+  own code.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: 'Basic behaviour, declared files, contracts and test design moved to the new child BO-4600i-1-vii, because only records without children are built. BO-4600a-2 is no longer a prerequisite: the merge question names no repository files. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'User decision 2026-12-25: the clause on request changes is removed, because BO-4600i-1-iii holds it in full; DK-900b-3 (commit repair) is no longer a prerequisite of the merge question.'
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+  - reason: 'Note only: the record of the background process is DK-900e-1-iii. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by:
+  - BO-4600i-1-i
+  - BO-4600i-1-ii
+  - BO-4600i-1-iii
+  - BO-4600i-1-iv
+  - BO-4600i-1-v
+  - BO-4600i-1-vi
+  - BO-4600i-1-vii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New, user decision 2026-12-22. Checked first: BO-4600, DK-900 and DK-1000 do not promise it.
+    BO-3200c-2-i holds the same rule for the old finalize route; this AC is for graph runs.
+  - CONFLICT reported to the caller: ACD-2600e-1 (last scenario) says a planning run reads completed
+    once its pull request is open. With this decision it reads waiting for a person first. A planning
+    part inside a bigger job opens no pull request (ACD-2600e-2) and so asks nothing.
+  - One waiting list: Atlas never lists pull requests from git or GitHub. A run started before this
+    exists never asks.
+  - The three answers are the user's decision of 2026-12-23. Request changes is BO-4600i-1-iii (the
+    rework and the second question), -iv (no feedback), -v (the rework fails) and -vi (the pull
+    request is already merged or closed).
+  - The merge itself uses the shared delivery step, not a copy in a
+    route; BO-4500 has no merge step yet (gap for the IT-PO).
+  IT-PO (2026-12-23):
+  - Merge step settled: BO-4500 has no merge step, so it is declared here in the same form as its
+    review step.
+  - Order proposed: the merge watch of DK-900b-1-i first, then the question. To be confirmed when
+    that record is built.
+  - ACD-2600e-1 (a planning run reads completed once its pull request is open) needs an amendment
+    before this record is built.
+  IT-PO (2026-12-25):
+  - Planning runs open no pull request today, so no planning file is declared any more.
+  - User decision: a background process of the run command, without a model, tells the run that its
+    checks have finished (DK-900e-1-iii, a prerequisite of BO-4600i-1-vii).
+  - The one test entry left here is the end-to-end test of BO-4600i-1-vii. It is written once, there,
+    and names both records; an approved record of this level must carry a test.
+test_spec:
+- name: test_the_installed_route_asks_and_merges_on_the_persons_answer
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Kernel from the private install alone: _driver.py start and resume (checks) in fresh processes,
+    then submit merge through cli.main with a worker_command whose code root is the install. The run reads completed
+    and the fake holds one merge of 1602. Catches a merge_pr.py that exists in the source tree only.'
+  proves_clause: when the person answers merge, exactly pull request 1602 is merged once and the run reads completed,
+    naming the merge
+  code_file: kernel/graphs/build_run/answer.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - do not deploy merge_pr.py or its configuration into the install
+  - leave the route's answer check accepting only retry, redraft and cancel
+  - pass no answer on to the graph
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/scripts.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/answering/waiting.py
+- kernel/interaction/core.py
+- kernel/contracts/interaction.py
+- kernel/graphs/plan_feature.py
+- kernel/graphs/planning/save_steps.py
+- templates/scripts/open_pr.py
+- templates/scripts/open_pr_session.py
+- config/open_pr_step.json
+- tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+- tests/kernel/integration/build_run/answer/_support.py
+- tests/kernel/integration/build_run/answer/_worker.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/planning_run/answer/_support.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-hub-inbox
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: submit-answer
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: work-on-item
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+    source: mock
+    asof: '2026-12-23'

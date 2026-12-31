@@ -120,6 +120,7 @@ from _fl_common import (
     verify_done_eligible,
 )
 from _fl_coverage import verify_green_and_coverage
+from _fl_failure_text import with_failure_text  # BO-2400a-4-v
 from _fl_lifecycle import (
     _update_ac_work_status,  # noqa: F401 — re-exported for `from fast_lane import _update_ac_work_status`
     check_no_stale_todo,
@@ -129,6 +130,7 @@ from _fl_lifecycle import (
     mark_done_leaves_then_composites,
     release_claim,
 )
+from _fl_parent_rollup import restore_parents, roll_up_parents
 from _fl_dispatch_plan import _roster_ids, compute_dispatch_plan, load_roster
 from _fl_producibility import compute_producibility_verdict
 from _fl_backlog_report import build_buildability_report
@@ -138,11 +140,13 @@ from _fl_red_baseline_support import (
     _classify_newly_added,
     _declared_names_preflight,
     _find_ambiguous_tags,
+    _finished_run_verdict,
     _partition_newly_added,
     _red_baseline_verdict,
     _interpreter_unusable_verdict,
     _report_preexisting,
     _resolve_git_baseline_context,
+    _unfinished_run,
 )
 from _fl_heavy_lane_gate import heavy_lane_gate  # noqa: F401 — re-exported, used by main()
 from _fl_vitest_red import REASON_UNAVAILABLE, read_js_tags, split_js_tags  # TQ-500f-3-vii
@@ -269,6 +273,7 @@ def resolve_connected_build_set(
     return _topo_order_build_set(build_set, id_index)
 
 
+@with_failure_text  # BO-2400a-4-v: adds ``errors`` from the same single pytest run
 def verify_red_baseline(
     *,
     ac_ids: list[str],
@@ -331,7 +336,10 @@ def verify_red_baseline(
             ``"test_interpreter_unusable"`` (pytest not importable), or
             ``"js_test_runner_unavailable"`` (TQ-500f-3-vii: vitest could
             not judge the newly added .ts/.tsx covering files; the additive
-            ``refusal`` names the cause).
+            ``refusal`` names the cause), or ``"test_run_timed_out"`` /
+            ``"test_run_unfinished"`` (TQ-500f-3-viii: the pytest run of the
+            new tests was cut by its time limit / broke off; ``refusal``
+            carries the run's own message, with the limit in seconds).
 
         TQ-500f-3-vii: ``.ts`` / ``.tsx`` covering tests are run with vitest
         (``_fl_vitest_red``), never pytest, at FILE level: their entries'
@@ -360,6 +368,11 @@ def verify_red_baseline(
             package, the reason is ``"project_package_not_importable"`` and an
             additive ``refusal`` names the interpreter and the package --
             never ``"no_red_outcome_among_new_tests"``.
+
+        ``errors`` (list[dict])
+            BO-2400a-4-v — additive, only when a Python test in ``red`` failed:
+            per test ``{nodeid, error, test_line, raised_at, signature}``,
+            from the same single pytest run (``_fl_failure_text``).
     """
     judge = resolve_project_python(test_root)
     verdict = _interpreter_unusable_verdict(judge) or _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, judge)
@@ -412,6 +425,9 @@ def _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, judge) -> dict:
     refusal = None if red or green_at_baseline else project_import_refusal(test_root, pytest_results, judge)
     if inconclusive and refusal is not None:
         return _red_baseline_verdict(gate_passed=False, reason="project_package_not_importable", inconclusive=inconclusive, preexisting=preexisting, refusal=refusal)
+    stopped, stop_text = _unfinished_run(py_new, pytest_results)  # TQ-500f-3-viii
+    if stopped is not None:
+        return _red_baseline_verdict(gate_passed=False, reason=stopped, red=red, green_at_baseline=green_at_baseline, inconclusive=inconclusive, preexisting=preexisting, refusal=stop_text)
 
     if ac_root is not None:
         red, _refused, early_verdict = _classify_declared_reds(
@@ -426,31 +442,7 @@ def _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, judge) -> dict:
         if early_verdict is not None:
             return early_verdict
 
-    if not newly_added_tags:
-        return _red_baseline_verdict(
-            gate_passed=False,
-            reason="no_new_covering_tests",
-            preexisting=preexisting,
-        )
-
-    if red:
-        return _red_baseline_verdict(
-            gate_passed=True,
-            reason=None,
-            red=red,
-            green_at_baseline=green_at_baseline,
-            inconclusive=inconclusive,
-            preexisting=preexisting,
-        )
-
-    reason = "no_red_outcome_among_new_tests" if inconclusive else "all_new_tests_green_at_baseline"
-    return _red_baseline_verdict(
-        gate_passed=False,
-        reason=reason,
-        green_at_baseline=green_at_baseline,
-        inconclusive=inconclusive,
-        preexisting=preexisting,
-    )
+    return _finished_run_verdict(newly_added_tags, red, green_at_baseline, inconclusive, preexisting, stop_text)
 
 
 def _run_python_tests(tags: list[dict], ac_root: Path | None) -> tuple[dict, dict]:
@@ -642,7 +634,8 @@ def main(argv: list[str] | None = None) -> int:
         ac_ids = [i.strip() for i in args.ac_ids.split(",") if i.strip()]
         ac_root = Path(args.ac_root)
         release_result = release_claim(ac_ids, [], ac_root=ac_root)
-        print(json.dumps({"released": release_result["released"]}))
+        restored = restore_parents(ac_root=ac_root)  # ACD-600c-3-i: after the claims
+        print(json.dumps({"released": release_result["released"], **restored}))
         return 0
 
     if args.subcommand == "mark_done":
@@ -659,11 +652,18 @@ def main(argv: list[str] | None = None) -> int:
         )
         # BO-2400f-9-ii: a deferred parent (unfinished child) stays todo and is not stale.
         stale_result = check_no_stale_todo(mark_result["stale_checked"], ac_root=ac_root)
+        # ACD-600c-3: close finished parents before the commit, never when the guard failed.
+        parents = (
+            roll_up_parents(mark_result["marked_done"], ac_root=ac_root, test_root=test_root)
+            if stale_result["all_done"]
+            else {"closed": [], "not_closed": [], "error": "not run: stale-todo guard failed"}
+        )
         mark_done_payload = {
             "marked_done": mark_result["marked_done"],
             "all_done": stale_result["all_done"],
             "stale": stale_result["stale"],
             "deferred_composites": mark_result["deferred_composites"],
+            "parents": parents,
         }
         print(json.dumps(mark_done_payload))
         return 0 if stale_result["all_done"] else 1
@@ -725,4 +725,10 @@ if __name__ == "__main__":
 #   mark_done_leaves_then_composites (the check-done-proof hook's composite rule)
 #   and runs the stale-todo guard over its stale_checked set; the payload gains
 #   deferred_composites. Fixes the BO-4500c-2 run that could not ship.
+# - 2026-12-24 15:30 [python-coder]: mark_done closes finished parents
+#   (payload key parents); release puts them back (_fl_parent_rollup).
+#   (#TICKETLESS reason=acd-600c-3-ac-driven-no-ticket-file)
+# - 2026-12-29 10:00 [python-coder]: verify_red_baseline is wrapped by with_failure_text; its answer gains errors for red Python tests. (#fast-lane/BO-2400a-4-v)
+# - 2026-12-31 [python-coder/TQ-500f-3-viii]: A pytest run that was cut or broke off is refused
+#   with a reason of its own and the run's message, also beside a red web test.
 # ====================================================================

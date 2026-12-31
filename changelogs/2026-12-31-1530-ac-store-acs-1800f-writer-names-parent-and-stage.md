@@ -6,7 +6,7 @@ type: manual
 components:
   - ac_store
 summary: "A landed or already_set answer from the AC record writer now names the record's parent as found, top_level or not_determinable, and a landed answer lists the files the commit step stages: the record, then the parent when found. An explicit parent field wins over the id-derived parent and a missing one never falls back to it. The writer still runs no git. ACS-1800f is done."
-description: "Changes to scripts/ac_store/_ac_record_answer.py (parent_object, stage_list) and ac_record.py; new ACS-1800f test files with frozen KM-ADM-005 and KM-ADM-100a fixtures; docs/reference/ac-record-writer.md describes the parent and stage parts in place of the placeholders; new c3-048 sequence diagram of one change from request to staging, linked from phantom-done-prevention.md."
+description: "Changes to scripts/ac_store/_ac_record_answer.py (parent_object, stage_list) and ac_record.py; new ACS-1800f test files with frozen KM-ADM-005 and KM-ADM-100a fixtures, and two tests in main's test_acs1800f_2_top_level_parent_outcome.py updated to the full behaviour; docs/reference/ac-record-writer.md describes the parent and stage parts in place of the placeholders; new c3-048 sequence diagram of one change from request to staging, linked from phantom-done-prevention.md."
 breaking: false
 ---
 
@@ -30,6 +30,13 @@ Sixth slice of the one trusted AC record writer (ACS-1800).
 repository-relative record path, then the parent's path when the parent was found.
 `already_set` and every refusal carry `[]`. The writer never runs `git add` or
 `git commit` and never writes the parent.
+
+**Merged with the parallel ACS-1800f-2 build.** Main had built a subset of ACS-1800f-2
+(`parent_report`, 2026-12-28) that answered `parent: null` wherever ACS-1800f-1 would name
+a parent. `parent_object` replaces it. Its `top_level` reason (null) and its
+one-sentence `not_determinable` reason are kept, as is computing the parent from the
+record as it will be. Two of its tests that pinned `parent: null` for an explicit parent
+and for an id-derived parent with no record now pin `not_determinable` naming that parent.
 
 **Docs (ACS-1800f-5).** The c3-048 sequence diagram draws one change from request to
 staging in the order the code runs, every refusal leaving as an answer, the writer as the

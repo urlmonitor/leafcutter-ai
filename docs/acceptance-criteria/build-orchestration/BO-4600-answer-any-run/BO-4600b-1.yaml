@@ -1,0 +1,242 @@
+id: BO-4600b-1
+title: "An answer given on the Atlas screen is confirmed at once, recorded as coming from Atlas, and the run carries on by itself"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261025-b402 waits at gate-ba and the person's browser is paired with
+    Atlas,
+  When the person chooses "Approve" for gate-ba on the Atlas run screen,
+  Then the screen confirms, in answer to that same request, that the answer was taken for gate-ba,
+    showing the run command's answer, before the run has finished its next step,
+  And the run's answer record for gate-ba shows the channel "atlas" and the person as the one who
+    answered,
+  And pf-20261025-b402 continues after gate-ba in its own process, also when the person closes the
+    screen straight after the confirmation,
+  And Atlas itself adds no answer, run or checkpoint file: every change in the run's folder comes
+    from the run command Atlas called.
+depends_on:
+  - BO-4600b
+  - BO-4600a-3
+  - DK-900f-1
+  - DK-1000c-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Steps ptGate, gatePo, finalGate ('the answer is accepted only through the submission entry point with its verified channel recorded'; GateDecision examples with channel atlas) and branch pauseResume (answer recorded, then a detached resume)."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Sections 1.2, 1.4 (run command with a fixed argument list), 2.2 (Atlas writes no ledger entry, checkpoint or run file), 3.4 (Atlas's server-side handler computes the atlas proof; the browser never gets the key)."
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-1000c-1-i
+    contract: "The install-level fact that Atlas in this install can take answers, true once Atlas's answer endpoint is installed, so the where-to-answer block names Atlas."
+expects_from:
+  - ac_id: DK-900f-1
+    contract: "The answer operation of the run command, reached with a fixed argument list and the atlas channel proof computed by kernel/interaction/channel_proof.py (through the helper command kernel/interaction/channel_proof_cli.py); it returns one JSON object as soon as the answer is recorded."
+  - ac_id: DK-1000c-2
+    contract: "The detached resume after an accepted answer (decision 34)."
+  - ac_id: BO-4600a-3
+    contract: "The answer controls for the question's offered answers."
+declared_files:
+  - path: leafcutter-web/app/api/runs/answer/route.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/channel-proof.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/run-command.ts
+    state: to_be_created
+  - path: leafcutter-web/components/runs/question-card.tsx
+    state: to_be_created
+  - path: kernel/interaction/channel_proof_cli.py
+    state: to_be_created
+it_requirements:
+  - "The answer endpoint is a POST that passes the run id, interaction id, expected state revision, the chosen answer and the atlas proof to the run command's answer operation (DK-900f-1) as a fixed argument list with no shell; the chosen answer must be one of the question's offered choices before the command is called, and no request value ever becomes a command name or flag."
+  - "Channel proof (decision 46): Atlas's server-side handler (ADR-085 section 3.4 names it as one of the two callers) obtains the atlas proof by running one fixed Python helper command and never computes the HMAC in Node. DK-900f-1 exposes only the module kernel/interaction/channel_proof.py (no command), so this AC adds a small entry point beside it, kernel/interaction/channel_proof_cli.py, run as the argv list [<the Python interpreter the run command uses>, '-m', 'kernel.interaction.channel_proof_cli', 'sign', '--run-id', <run id>, '--interaction-id', <interaction id>, '--expected-state-revision', <revision>, '--channel', 'atlas'] with no shell, the canonical response passed on stdin, and one JSON object {\"proof\": <hex>} printed on stdout. The entry point calls channel_proof.py's own computation and key lookup; it holds no second definition of the canonical form and adds no other operation (no verify, no key export)."
+  - "leafcutter-web/lib/run-control/channel-proof.ts stays, under that name, only as a thin server-only Node wrapper shared by the answer and cancel endpoints (BO-4600b-2): it spawns the helper command above with its fixed argument list, writes the canonical response to its stdin and returns the parsed proof; it imports no crypto, reads no key file and never re-implements the proof. A non-zero exit or output that is not one JSON object with a proof refuses the request without calling the run command."
+  - "The key and the proof never reach the browser, a client bundle, a log or a response body; the helper's stdout is read only by the wrapper and passed straight to the run command."
+  - "The endpoint returns the run command's one JSON object to the browser as soon as the command returns and never waits for the run's next step; the run continues in its own worker process (DK-1000c-2), so closing the browser has no effect on it."
+  - "Atlas writes no ledger entry, checkpoint, run file or repository file (ADR-085 sections 2.2 and 4.3); every write in the run folder comes from the run command."
+  - "The endpoint is reachable only through the request guard of BO-4600b-3 (pairing cookie, Origin and Host)."
+  - "A refusal from the run command (for example a duplicate or late answer, DK-900f-1-iii) is shown with its reason code and plain-words reason unchanged."
+  - "The install-level fact that Atlas can take answers, read by DK-1000c-1-i, is provided only once this endpoint is installed and working and is never set true by hand or in source; where the fact is stored is not decided yet (caveat)."
+test_intent:
+  - clause: >-
+      the screen confirms, in answer to that same request, that the answer was taken for gate-ba, showing the run command's answer, before the run has finished its next step
+    needs_test: true
+    reason: "An endpoint that waits for the run would block the browser for the length of a model call, which only timing against a run still working shows."
+  - clause: >-
+      the run's answer record for gate-ba shows the channel "atlas" and the person as the one who answered
+    needs_test: true
+    reason: "The channel is recorded only when the proof Atlas obtained from the Python helper command verifies in the core, so a missing proof, a proof for other inputs or a wrapper that computes its own fails here."
+  - clause: >-
+      pf-20261025-b402 continues after gate-ba in its own process, also when the person closes the screen straight after the confirmation
+    needs_test: true
+    reason: "A run hosted by the request would die with the connection, which a dropped connection shows."
+  - clause: >-
+      Atlas itself adds no answer, run or checkpoint file: every change in the run's folder comes from the run command Atlas called
+    needs_test: true
+    reason: "An Atlas that writes the submission file itself would bypass the core's checks, which a file-level audit of the run folder detects."
+test_spec:
+  - name: test_answer_endpoint_confirms_before_the_run_finishes_its_next_step
+    target_dir: leafcutter-web/__tests__/bo-4600b-1/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "A stub run command prints its one JSON object at once while a stand-in for the resumed run keeps working; the POST returns that object while the stand-in is still unfinished, so an endpoint that waits for the run fails on timing."
+    proves_clause: "the screen confirms, in answer to that same request, that the answer was taken for gate-ba, showing the run command's answer, before the run has finished its next step"
+    code_file: leafcutter-web/app/api/runs/answer/route.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_answer_record_shows_channel_atlas_and_the_person_as_answerer
+    target_dir: tests/kernel/interaction/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The proof from the helper command kernel.interaction.channel_proof_cli sign, passed to the real answer operation, verifies in the core and the answer record for gate-ba shows channel atlas and a human actor; a missing proof or a proof for other inputs is refused."
+    proves_clause: "the run's answer record for gate-ba shows the channel \"atlas\" and the person as the one who answered"
+    code_file: kernel/interaction/channel_proof_cli.py
+    to_be_created: true
+    convention_test_file: tests/kernel/interaction/test_human_interrupt_resume.py
+  - name: test_run_continues_in_its_own_process_after_the_connection_is_dropped
+    target_dir: leafcutter-web/__tests__/bo-4600b-1/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "After the confirmation the request is aborted and the stub run process is still alive and reaches its next step; the run is not hosted by the request."
+    proves_clause: "pf-20261025-b402 continues after gate-ba in its own process, also when the person closes the screen straight after the confirmation"
+    code_file: leafcutter-web/app/api/runs/answer/route.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_atlas_adds_no_file_to_the_run_folder_itself
+    target_dir: leafcutter-web/__tests__/bo-4600b-1/
+    framework: vitest
+    type: integration
+    angle: real_artifact
+    description: "The run folder is snapshotted before and after an answer with a recording stub for the run command; every changed or added file is one the stub wrote, and Atlas wrote no answer, run or checkpoint file."
+    proves_clause: "Atlas itself adds no answer, run or checkpoint file: every change in the run's folder comes from the run command Atlas called"
+    code_file: leafcutter-web/lib/run-control/run-command.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_answer_post_is_reachable_through_the_real_route_handler
+    target_dir: leafcutter-web/__tests__/bo-4600b-1/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Call the exported POST of app/api/runs/answer/route.ts with a paired request, a real channel-proof wrapper spawning the Python helper and a stub run command; the run command receives a fixed argument list with the proof and the confirmation comes back."
+    proves_clause: "the screen confirms, in answer to that same request, that the answer was taken for gate-ba, showing the run command's answer, before the run has finished its next step"
+    code_file: leafcutter-web/lib/run-control/channel-proof.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/app/api/runs/answer/route.ts
+  - leafcutter-web/lib/run-control/channel-proof.ts
+  - leafcutter-web/lib/run-control/run-command.ts
+  - kernel/interaction/channel_proof_cli.py
+  - leafcutter-web/__tests__/route-gating.test.ts
+  - tests/kernel/interaction/test_human_interrupt_resume.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - ui
+risk_surface: auth
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Scope (BO-4600b notes): only the Atlas server handler. The answer operation, the channel
+    proof, the person-only rule, late and duplicate answers and the resume after an answer are
+    DK's (DK-900f-1, DK-900f-1-iii, DK-900f-5, DK-1000c-2, DK-1000e) and are cited, not restated.
+  - "Confirms at once": the endpoint returns the run command's one JSON object as soon as the
+    answer is recorded and never waits for the run (BO-4600b notes).
+  - RESOLVED (decision 46, 2026-12-22): Atlas's server is Node (Next.js) and cannot import the
+    Python proof module, so Atlas calls one fixed Python helper command,
+    kernel/interaction/channel_proof_cli.py, which uses kernel/interaction/channel_proof.py
+    itself; the HMAC is never re-implemented in Node. channel-proof.ts is kept only as the thin
+    wrapper that spawns that command. Caveat: the helper must also be carried into installed
+    projects with the rest of the proof module (DK-900g-1's carried set).
+  - The edit-with-feedback and final-gate priority answers go through the same handler; their
+    shapes are the route's (ACD-2600).
+  - Flow back-link: ptGate, gatePo, finalGate and pauseResume .implements list BO-4600b-1 (written 2026-12-22).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: finalGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gatePo
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: pauseResume
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/work-dashboard
+    node: submit-answer
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

@@ -16,6 +16,9 @@ tools: Read, Bash, Skill
 skills:
 - skill_id: building-epics
   mode: always
+- skill_id: graph-query
+  mode: conditional
+  condition: When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them.
 portable: true
 signoff: false
 domain: null

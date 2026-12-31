@@ -1,8 +1,9 @@
 """
 MODULE: pytest_scratch_basetemp
 GOAL: Keep a pytest run's scratch in the one designated scratch location,
-    refuse a scratch base inside a durable folder or the project tree, and print
-    where a failed test's scratch was retained (BO-4400f-2). It does NOT
+    refuse a scratch base inside a durable folder or the project tree, print
+    where a failed test's scratch was retained, and leave nothing else behind
+    when the run is over (BO-4400f-2). It does NOT
     redirect the process-wide temp dir (TMPDIR / tempfile.tempdir): a path
     that contained the scratch root would be read as product-owned content by
     code that matches path components, and would move other plugins' state.
@@ -13,23 +14,29 @@ BUSINESS CONTEXT: test-logs/wire-700a5-tmp reached 3.4 GB because a run's
 ARCHITECTURE: Registered through pytest.ini ``addopts`` with ``-p`` (this repo
     has no root conftest.py). Uses ``new_item()`` from templates/scripts/scratch.py
     for the per-run unique folder; never hands the shared scratch root to pytest
-    as basetemp because pytest empties a given basetemp. Package-internal; no
-    template copy.
+    as basetemp because pytest empties a given basetemp. What happens after the
+    run is in ``_scratch_run_cleanup.py``. Package-internal; no template copy.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import os
-import shutil
 import uuid
 from pathlib import Path
 
 import pytest
 
+from scripts.suite_performance._scratch_run_cleanup import (
+    FACTS_ATTR,
+    ROUTE,
+    RunCleanup,
+    retained_folder,
+    scratch_facts,
+)
+
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _SCRATCH_SOURCE = _REPO_ROOT / "templates" / "scripts" / "scratch.py"
-_ITEM_KEY = "_bo4400f2_scratch_item"
 _CALLER_OWNED_KEY = "_bo4400f2_caller_owned_basetemp"
 
 
@@ -74,12 +81,13 @@ def pytest_configure(config) -> None:
         if message:
             raise pytest.UsageError(message)
         setattr(config, _CALLER_OWNED_KEY, True)
-        return
     if hasattr(config, "workerinput"):
         return
-    item = scratch.new_item(f"pytest-{os.getpid()}-{uuid.uuid4().hex[:8]}", "pytest")
-    config.option.basetemp = str(Path(item) / "basetemp")
-    setattr(config, _ITEM_KEY, item)
+    item = None
+    if not given:
+        item = scratch.new_item(f"pytest-{os.getpid()}-{uuid.uuid4().hex[:8]}", ROUTE)
+        config.option.basetemp = str(Path(item) / "basetemp")
+    config.pluginmanager.register(RunCleanup(config, item, scratch))
 
 
 def pytest_sessionstart(session) -> None:
@@ -101,24 +109,22 @@ def pytest_sessionstart(session) -> None:
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    """Add the retained scratch location to a failed test's report."""
+    """Note the test's folders; print the retained location if it failed."""
     outcome = yield
     report = outcome.get_result()
+    facts = scratch_facts(item)
+    setattr(report, FACTS_ATTR, facts)
     if report.when != "call" or not report.failed:
         return
-    tmp_path = getattr(item, "funcargs", {}).get("tmp_path")
-    where = tmp_path if tmp_path is not None else getattr(item.config, _ITEM_KEY, None)
+    where = retained_folder(facts)
     if where:
         report.sections.append(("Retained scratch", f"scratch retained at: {where}"))
 
 
-@pytest.hookimpl(trylast=True)
-def pytest_sessionfinish(session, exitstatus) -> None:
-    """Remove this run's scratch item when nothing failed.
-
-    ``trylast`` keeps the removal after every other plugin's sessionfinish has
-    finished reading anything under the item (e.g. the basetemp folders).
-    """
-    item = getattr(session.config, _ITEM_KEY, None)
-    if item and session.testsfailed == 0:
-        shutil.rmtree(item, ignore_errors=True)
+# DECISION HISTORY
+# ================================================================================
+# - 2026-12-25 [python-coder]: Replaced the pytest_sessionfinish removal, which
+#   kept read-only files silently, kept every folder of a red run and was never
+#   reached by --markers, --help or a usage error, with RunCleanup. A failed
+#   test without a folder no longer prints the run's folder as retained: it is
+#   removed. (#BO-4400f-2)

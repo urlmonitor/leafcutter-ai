@@ -1,0 +1,70 @@
+id: DK-900b-6
+title: The build run finds the files a requirement needs itself
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Before any test is written, a build run finds out from the current code which files a
+  requirement needs, so a requirement no longer has to carry a correct file list.
+depends_on:
+  - DK-900b
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b.yaml
+    relationship: parent
+    status: exists
+    relevance: Routine steps cost no model usage.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1.yaml
+    relationship: related
+    status: exists
+    relevance: The build run; says exactly four model steps.
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+  - clause: 'a build run finds out from the current code which files a requirement needs, so a requirement no longer has to carry a correct file list'
+    needs_test: true
+    reason: Only the whole build run shows that the search, the choice and the authors work together.
+test_spec:
+  - name: test_a_build_run_finds_the_files_itself
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/build_run/file_choice/test_dk_900b_6_build.py, set up
+      as tests/kernel/integration/build_run/test_dk_900b_1_start.py does, with a stand-in chooser answer and
+      pytestmark = pytest.mark.shared_layout_reader. The requirement has no declared_files; the run is started
+      through the public entry and reaches commit with exactly the chosen files changed.'
+    proves_clause: 'a build run finds out from the current code which files a requirement needs, so a requirement no longer has to carry a correct file list'
+    code_file: kernel/graphs/build_run/graph.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/graphs/build_run/graph.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by:
+  - DK-900b-6-i
+  - DK-900b-6-ii
+  - DK-900b-6-iii
+  - DK-900b-6-iv
+  - DK-900b-6-v
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Parent of the five steps.

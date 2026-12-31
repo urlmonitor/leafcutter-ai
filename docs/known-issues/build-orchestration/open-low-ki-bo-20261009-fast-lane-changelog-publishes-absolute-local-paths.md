@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-10-09'
-last_updated: '2026-12-22'
+last_updated: '2026-12-23'
 components:
   - build_orchestration
   - changelog
@@ -28,7 +28,8 @@ related_docs:
 - **Occurrences:** 12 entries on main, from 2026-08-31 to 2026-10-08 (list below). 15 on main
   as of 2026-10-14, plus the GE-127g lanes caught before commit (see "Recurrence 2026-10-14").
   Plus 7 TQ-700 entries on branch `ac/tq-700-run-tests` (see "Recurrence 2026-12-21/22").
-- **First seen:** 2026-08-31 (oldest affected entry) · **Last seen:** 2026-12-22 (TQ-700 lanes)
+  Plus the `DK-700d-3-ii` lane on 2026-12-23, caught before merge (see "Recurrence 2026-12-23").
+- **First seen:** 2026-08-31 (oldest affected entry) · **Last seen:** 2026-12-23 (DK-700d-3-ii lane)
 - **Where:** the description is composed at `scripts/build_orchestration/_fl_changelog.py:145-151`:
 
   ```python
@@ -134,3 +135,13 @@ Still unfixed at `origin/main` `5a3a0429c` (the description is still composed at
 entries added since `f79d1dc4c` have `Files modified: /home/...` absolute worktree paths in
 `description`, for example `changelogs/2026-12-21-2218-each-of-the-three-scopes-...md`. All 7
 are committed on the branch and will reach `main` with the PR unless they are rewritten first.
+
+## Recurrence 2026-12-23 (DK-700d-3-ii)
+
+Still unfixed at `origin/main` `6130ee68f`: the description is still composed at
+`scripts/build_orchestration/_fl_changelog.py:145-151`. The fast-lane changelog step of the
+`DK-700d-3-ii` run (Windows) wrote absolute local paths into the entry, including the user's home
+folder. The entry as merged in `e3676c7fa` (PR #1594),
+`changelogs/2026-12-23-1245-prove-the-catalog-selected-installed-ba-body-reaches-the-host-and-its-recorded-response-determines-the-proposed-yaml.md`,
+lists repo-relative paths under `Files:`, so it was rewritten by hand before the merge. The
+workaround is still a step every lane needs.

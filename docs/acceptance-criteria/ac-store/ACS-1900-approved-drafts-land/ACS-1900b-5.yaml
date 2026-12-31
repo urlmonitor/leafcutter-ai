@@ -1,0 +1,99 @@
+id: ACS-1900b-5
+title: "If any file of a batch cannot be placed, none of the batch stays and no partial or temporary file is left behind"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a validated batch of the four new files of ACS-1900a-1,
+  And the directory docs/product-truth/mockups/leafcutter in the workspace is read-only, so the
+    third file, plan-feature-failure-gate.mockup.json, cannot be placed after the two records
+    have been placed,
+  When the shared apply step lands the batch,
+  Then the batch is refused with the reason that a file could not be placed, naming
+    plan-feature-failure-gate.mockup.json and the cause,
+  And ACD-3200a-1.yaml and ACD-3200a-2.yaml, which had been placed, are gone from the workspace
+    again, and the third and fourth files never appear,
+  And no partially written file and no temporary file remains anywhere in the workspace,
+  And the workspace is byte-for-byte as it was before the step ran.
+depends_on:
+  - ACS-1900b
+  - ACS-1900a-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: exists
+    relevance: "Flow step publishProposals."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: ACS-1900c-2
+    contract: "A refusal kind 'could not place' with the path and the I/O cause."
+expects_from:
+  ac_id: ACS-1900a-1
+  contract: "The landing step."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_place.py
+    state: to_be_created
+it_requirements:
+  - "Placement is all or nothing per batch: when any write or rename fails, every file already placed is removed (create) or restored (replace) and every temporary file is deleted before the step answers."
+  - "Temporary files can never be read as records: their names start with a dot, carry a random part and never end in .yaml or .json (the ACS-1800 naming rule)."
+  - "The refusal code is write_failed; it names the path and the OS error cause."
+  - "A failure during the rollback itself is reported in the refusal with every path that could not be put back, never hidden."
+test_intent:
+  - clause: >-
+      the batch is refused with the reason that a file could not be placed, naming plan-feature-failure-gate.mockup.json and the cause
+    needs_test: true
+    reason: "An I/O failure mid-batch must become a named refusal, not a crash, which only a real failure on the third file shows."
+  - clause: >-
+      ACD-3200a-1.yaml and ACD-3200a-2.yaml, which had been placed, are gone from the workspace again, and the third and fourth files never appear
+    needs_test: true
+    reason: "A writer that is atomic per file but not per batch leaves the first two files behind."
+  - clause: >-
+      no partially written file and no temporary file remains anywhere in the workspace
+    needs_test: true
+    reason: "Leftover temporary files are a known way for a reader to mistake debris for records."
+  - clause: >-
+      the workspace is byte-for-byte as it was before the step ran
+    needs_test: true
+    reason: "Only a whole-tree comparison proves the rollback restored everything."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by:
+  - ACS-1900b-5-i
+implemented_by: []
+change_target: code
+risk_surface: safety
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ACS-1900b notes: atomic temp + os.replace per file, staged so that a late failure rolls back
+    earlier files. The test fault-injects at the third file, after real files were placed, so
+    a writer that is atomic per file but not per batch fails it.
+  - Read-only directories behave differently for the root user and on Windows; the IT-PO picks
+    the fault-injection seam (an injected OSError on the third replace is acceptable as long as
+    the first two files were really placed on disk first).
+  - Suggested stable code: write_failed.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

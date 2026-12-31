@@ -1,0 +1,202 @@
+id: BO-4600a-1-ii
+title: "Stage 1: When the extra run index is unavailable, the Atlas run screen says so with the reason and still lists every run"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the project's run location holds the four runs of BO-4600a-1,
+  And case A: the project's settings name no address for the run index,
+  And case B: the settings name the address bolt://localhost:7687 and nothing answers there,
+  When the person opens the Atlas run screen in each case,
+  Then in case A the screen reads "Run index: unavailable (not configured)",
+  And in case B it reads "Run index: unavailable (not reachable at bolt://localhost:7687)",
+  And in both cases all four runs are listed with the states of BO-4600a-1,
+  And in neither case does the screen show an empty list or a count of zero.
+depends_on:
+  - BO-4600a-1
+  - DK-900e-2-iii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node index-unavailable."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/run-index-notice.tsx
+    state: to_be_created
+  - path: leafcutter-web/app/runs/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - 'The wording follows the index status answer of DK-900e-2-iii: reason code disabled reads "not configured" and
+    unreachable reads "not reachable at <address>"; an unknown reason code is shown as given, never hidden.'
+  - A slow index status answer (up to 2 seconds) must neither delay nor block the run list.
+test_intent:
+  - clause: 'in case A the screen reads "Run index: unavailable (not configured)"'
+    needs_test: true
+    reason: The notice is chosen from the reason code, and a wrong mapping would send the person after the wrong
+      fix.
+  - clause: 'in case B it reads "Run index: unavailable (not reachable at bolt://localhost:7687)"'
+    needs_test: true
+    reason: The address comes from the answer, so a fixed or missing address would mislead the person.
+  - clause: in both cases all four runs are listed with the states of BO-4600a-1
+    needs_test: true
+    reason: The run list does not depend on the index, and coupling the two would hide runs whenever the index is
+      down.
+  - clause: in neither case does the screen show an empty list or a count of zero
+    needs_test: true
+    reason: An empty list or a zero would read as if no run existed, which is the failure this record forbids.
+delivers_to: null
+expects_from:
+  - ac_id: DK-900e-2-iii
+    contract: 'The index status answer: state available|unavailable, reason_code disabled|unreachable|null, address
+      string|null.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - DK-900e-2-iii owns the answer; this AC only holds Atlas to showing it. Own test: a screen that
+    reads the index first and falls back to nothing shows no runs in case A.
+test_spec:
+  - name: test_index_not_configured_reads_not_configured
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Index answer {state: unavailable, reason_code: disabled, address: null}; the screen text is exactly
+      ''Run index: unavailable (not configured)''. Goes red when the reason codes are swapped. Rests on leafcutter-web/components/runs/run-index-notice.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: 'in case A the screen reads "Run index: unavailable (not configured)"'
+    code_file: leafcutter-web/components/runs/run-index-notice.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_unknown_reason_code_is_shown_as_given
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: reason_code 'driver_missing' (any code Atlas does not know) appears as given; it is not hidden
+      and not rewritten to 'not configured'. Rests on leafcutter-web/components/runs/run-index-notice.tsx, which
+      does not exist yet (not opened).
+    proves_clause: 'in case A the screen reads "Run index: unavailable (not configured)"'
+    code_file: leafcutter-web/components/runs/run-index-notice.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_index_not_reachable_names_the_address_from_the_answer
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Two answers with reason_code unreachable: bolt://localhost:7687 and a second address bolt://graph.test:7999.
+      Each line names the address of its own answer, so a hard-coded or dropped address goes red. Rests on leafcutter-web/components/runs/run-index-notice.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: 'in case B it reads "Run index: unavailable (not reachable at bolt://localhost:7687)"'
+    code_file: leafcutter-web/components/runs/run-index-notice.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_all_four_runs_stay_listed_when_the_index_is_unavailable
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: The four runs of BO-4600a-1 (pf-20261025-7c1e completed, -b402 waiting, -e9a3 cancelled, gr-build-0311
+      failed) are all rendered with those states, in case A and in case B. Goes red when the list is read only after
+      a successful index answer. Rests on leafcutter-web/app/runs/page.tsx, which does not exist yet (not opened).
+    proves_clause: in both cases all four runs are listed with the states of BO-4600a-1
+    code_file: leafcutter-web/app/runs/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_slow_index_answer_does_not_delay_the_run_list
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: failure
+    description: The index status call never resolves (or fails); the four runs are still rendered within the test
+      timeout of a short bound, with no blank page. Rests on leafcutter-web/app/runs/page.tsx, which does not exist
+      yet (not opened).
+    proves_clause: in both cases all four runs are listed with the states of BO-4600a-1
+    code_file: leafcutter-web/app/runs/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_unavailable_index_never_yields_an_empty_list_or_zero
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: boundary
+    description: In both cases the loader returns the four runs and no count field of 0; the rendered screen has
+      no '0 runs' and no 'no runs' message. Rests on leafcutter-web/lib/data/runs.ts, which does not exist yet (not
+      opened).
+    proves_clause: in neither case does the screen show an empty list or a count of zero
+    code_file: leafcutter-web/lib/data/runs.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/lib/data/__tests__/flows.contracts.test.ts
+  - name: test_runs_page_shows_index_notice_from_the_run_command
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: 'Renders the default export of app/runs/page.tsx. Only the process boundary is faked (vi.mock of
+      node:child_process, answering per argv in the shape of the run command''s JSON); the real page, lib/data loader
+      and components run. Asserts both the notice and the four rows, and that every command call is a fixed argument
+      array without shell: true. Rests on leafcutter-web/app/runs/page.tsx, which does not exist yet (not opened).'
+    proves_clause: 'in case A the screen reads "Run index: unavailable (not configured)"'
+    code_file: leafcutter-web/app/runs/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - leafcutter-web/app/flows/page.tsx
+  - leafcutter-web/lib/data/__tests__/flows.contracts.test.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/vitest.setup.ts
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: index-unavailable
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunIndexStatus
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

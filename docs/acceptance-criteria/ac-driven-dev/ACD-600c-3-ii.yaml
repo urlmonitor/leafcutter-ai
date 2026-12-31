@@ -1,0 +1,71 @@
+id: ACD-600c-3-ii
+components:
+  - ac_driven_dev
+readiness: approved
+priority: medium
+title: "A fast-lane run whose parent closing failed says so in its result"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: done
+criteria: |
+  Given a fast-lane run has marked its built set done, and closing the parents ended with
+    an error, which mark_done names in parents.error,
+  When the run goes on to its commit and ends successfully,
+  Then the run's result carries that error text as parents_error,
+  And the run still succeeds.
+
+  Given closing the parents ended without an error, or the commit reply carries no parents,
+  When the run ends successfully,
+  Then parents_error is null in the run's result.
+depends_on: [ACD-600c-3]
+doc_links:
+  - path: docs/how-to/fast-lane-build.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-fast-lane-build-loop-sequence.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: templates/workflows-js/fast-lane-ship.js
+    state: existing
+it_requirements:
+  - >-
+    The value goes next to closed_parents and open_parents, so every payload that carries
+    those two carries parents_error as well. fast-lane-ship.js is over its size limit and
+    may not grow.
+test_intent:
+  - clause: "the run's result carries that error text as parents_error"
+    needs_test: true
+    reason: "Without it a failed closing looks the same as a run with no finished parents."
+  - clause: "parents_error is null in the run's result"
+    needs_test: true
+    reason: "A field that is always filled, or missing, would tell the operator nothing."
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-26
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_spec:
+- name: test_lane_result_names_the_error_when_closing_parents_failed
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3.py. Run fast-lane-ship.js under the
+    harness with a commit reply whose parents object holds an error, one whose error is null, and one
+    without parents. parents_error holds the text in the first case and is present and null in the others;
+    the status is ok in all three.'
+  proves_clause: the run's result carries that error text as parents_error
+  code_file: templates/workflows-js/fast-lane-ship.js
+notes: |
+  Found on 2026-12-25 while documenting ACD-600c-3: mark_done reported the error, but the
+  lane copied only closed and not_closed.

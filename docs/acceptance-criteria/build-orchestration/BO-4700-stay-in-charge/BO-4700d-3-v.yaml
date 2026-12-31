@@ -1,0 +1,95 @@
+id: BO-4700d-3-v
+title: "Stage 3: Of two raised runs in one group, the one raised last stands last; raised together, the earlier start stands first"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the four runs of BO-4700d-3 at their first places and pf-20261222-7e20 (medium, started
+    2026-12-22 06:12) at place 5,
+  And case A: pf-20261222-7e20 is raised to high at 09:20 and isolated-ba-evaluation-20261220, started
+    2026-12-20 22:58, is raised to high at 09:40,
+  And case B: both are raised to high by one and the same change at 09:20,
+  When any caller asks for the run list in each case,
+  Then in both cases the first three places stay as they were,
+  And in case A pf-20261222-7e20 stands at place 4 and isolated-ba-evaluation-20261220 at place 5,
+  And in case B isolated-ba-evaluation-20261220 stands at place 4 and pf-20261222-7e20 at place 5.
+depends_on:
+  - BO-4700d-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node request-priority-change."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_priority.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - The last change of the priority of a run is remembered once for the project, at <operational_log_root>/kernel/priority_changes/<run
+    id>.json, outside the run folder and outside every workspace; writing is atomic and safe when several callers
+    ask at once.
+  - The time of a change is the time of the commit that changed the priority on the branch of the run, not the time
+    somebody asked; commits since the remembered one are replayed in order, so a change nobody saw still counts.
+test_intent:
+  - clause: in both cases the first three places stay as they were
+    needs_test: true
+    reason: Changes inside the medium group must not reach the runs above it.
+  - clause: in case A pf-20261222-7e20 stands at place 4 and isolated-ba-evaluation-20261220 at place 5
+    needs_test: true
+    reason: The run raised last stands last, although it may have started first.
+  - clause: in case B isolated-ba-evaluation-20261220 stands at place 4 and pf-20261222-7e20 at place 5
+    needs_test: true
+    reason: Raises in one commit need the start time to decide.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - Case A follows from the user's rule: each raised run goes to the end at the moment it is raised.
+    Case B uses the same rule for equal times as two lowered runs (BO-4700d-3-i).
+  - Own test: remembering only that a run was raised, and not when, fails case A.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: request-priority-change
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

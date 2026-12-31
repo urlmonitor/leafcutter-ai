@@ -32,13 +32,18 @@ it_requirements:
   - "The reference must specify the telemetry record schema (duration, input/output/cache-read token counts), the lane and agent tags, the sink location (debugging/logs/agent_telemetry.jsonl), and the unreachable-sink WARNING + failed-write-count surfacing."
   - "Field names in the reference must match the shipped record shape (BO-2400d-1 / BO-2400d-2)."
 test_required: false
+test_rationale: "Documentation only: the deliverable is the reference page docs/reference/build-telemetry.md. It adds no behaviour a test could exercise; the telemetry code it describes is tested under BO-2400d-1, BO-2400d-2 and BO-2400d-6."
 delivers_to: null
 expects_from:
   ac_id: BO-2400d-1
   contract: "The implemented telemetry record shape and sink behavior this reference documents."
 origin_agent: BrainCandy
 created: 2026-07-21
-amended_by: []
+amended_by:
+  - action: amended
+    agent: BrainCandy
+    date: '2026-12-23'
+    reason: "Added the missing test_rationale; the deliverable exists and meets the criteria."
 superseded_by: null
 covered_by: []
 implemented_by:

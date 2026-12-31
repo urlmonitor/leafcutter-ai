@@ -1,0 +1,220 @@
+id: DK-900b-1-xiv
+title: An agent decides whether the code is wrong or an existing test is outdated
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given existing tests that a change broke, with their errors, the requirement and the change,
+  When the test-failure-triage role is asked on its own,
+  Then it gives each broken test exactly one answer, the code is wrong or the test is outdated, with a reason,
+  And an outdated test names the sentence of the requirement that changed the behaviour, word for word, and an answer without one is refused,
+  And it may propose changes only in the broken test files and in the test helpers they import themselves, never in conftest.py, code, settings or another test,
+  And a proposed change that does not match the file exactly once or leaves a file that is not valid Python is refused,
+  And without a live model every broken test counts as the code being wrong.
+depends_on:
+  - DK-900b-1-xii
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1.yaml
+    relationship: parent
+    status: exists
+    relevance: The build run and its steps.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-vii.yaml
+    relationship: related
+    status: exists
+    relevance: The same way of asking a role for exact replacements.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/standalone_agent/families/review/old_tests.py
+    state: to_be_created
+  - path: kernel/standalone_agent/families/planning/family.py
+    state: existing
+  - path: kernel/standalone_agent/families/profiles.py
+    state: existing
+  - path: kernel/standalone_agent/schemas.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+  - path: unit_tests/standalone_agent/old_tests/test_dk_900b_1_xiv_old_tests.py
+    state: to_be_created
+  - path: kernel/standalone_agent/families/review/breaker.py
+    state: existing
+  - path: kernel/standalone_agent/families/review/common.py
+    state: existing
+  - path: kernel/standalone_agent/families/review/change.py
+    state: existing
+it_requirements:
+  - 'Before the run, by hand: config-before-xiv.patch (the answer''s schema, the role and its input in the two review schemas, one line in
+    config/package_boundary.json; a python-coder cannot write these). Declared only to be read, leave them out of the coder''s answer: every
+    file below unit_tests/, breaker.py, common.py and change.py.'
+  - 'Reuse the installed role test-failure-triage; its two words fit: regression (the code is wrong) and stale_test (the test is outdated).
+    No new agent and no change of its text. It is a decision role like test-breaker: it reads, writes nothing and returns exact
+    replacements.'
+  - 'New module kernel/standalone_agent/families/review/old_tests.py (about 130 lines), built like breaker.py: gather, check, stand_in and
+    NOTE. gather takes ac, base, broken_tests (nodeid and error of each) and may_change (paths) and supplies the requirement, the diff of
+    the files that are not tests (change.py) and the text of each file in may_change; more than common.SENT_CHARS refuses the assignment.
+    may_change is refused at admission when a path is not a Python file on the test side (build_paths.is_test_path) or is a conftest.py.'
+  - 'The answer: entries, each with nodeid, verdict, reason, sentence and replacements (path, old, new). check refuses: a broken test
+    without or with two entries; an unknown one; stale_test without a sentence that stands in the requirement''s criteria (compare with runs
+    of blanks as one) or without a replacement; regression with a replacement; a path outside may_change; an old text that does not occur
+    exactly once; a result that build_checks.parse_python cannot read. Several entries may share a replacement; the same one twice counts
+    once.'
+  - 'NOTE, no more than this: what the evidence holds; the verdict in doubt is regression; adapt what the named sentence changed and nothing
+    else; keep every other assertion as strict as it is, add no skip; the object goes under output, contents is empty.'
+  - 'Register: a _review entry in profiles.py (stage old_tests, output old-tests-verdict), a Stage in planning/family.py, the schema name in
+    schemas.py and in _SCHEMAS of scripts/build_phases_standalone_agent.py, and the module in the list of review modules there. The build
+    run does not ask the role yet.'
+  - 'Add "# criterion: DK-900b-1-xiv" to the new module and a DECISION HISTORY entry to each changed file.'
+test_intent:
+  - clause: it gives each broken test exactly one answer, the code is wrong or the test is outdated, with a reason
+    needs_test: true
+    reason: A test without an answer would be forgotten.
+  - clause: an outdated test names the sentence of the requirement that changed the behaviour, word for word, and an answer without one is refused
+    needs_test: true
+    reason: It forces a reason that can be checked; without one a red test could simply be rewritten.
+  - clause: it may propose changes only in the broken test files and in the test helpers they import themselves, never in conftest.py, code, settings or another test
+    needs_test: true
+    reason: The narrow new permission.
+  - clause: a proposed change that does not match the file exactly once or leaves a file that is not valid Python is refused
+    needs_test: true
+    reason: A change that cannot be applied exactly must not be guessed.
+  - clause: without a live model every broken test counts as the code being wrong
+    needs_test: true
+    reason: The offline answer must never loosen a test.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-30'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Agreed with the user on 2026-12-30: an agent decides what is wrong, and permissions stay as narrow as the case needs. Newly allowed: to
+  propose changes in the broken test files and the helpers they import. The run applies them only with DK-900b-1-xv, after the checks
+  there.
+  In DK-900d-2-vi most of 44 broken tests were settled in one helper file, so helpers have to be allowed.
+test_spec:
+  - name: test_each_broken_test_gets_one_answer
+    target_dir: unit_tests/standalone_agent/old_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'New file unit_tests/standalone_agent/old_tests/test_dk_900b_1_xiv_old_tests.py, used by all entries. A small committed project with
+      one requirement, one changed code file, two test files, a helper and a conftest.py; the role is run through the runner with a replaced
+      live answer, as the tests of test-breaker do. A good answer (one stale_test with sentence and replacement, one regression) is
+      accepted. The same with one entry missing, one twice or an unknown test is refused and the refusal names the test.'
+    proves_clause: it gives each broken test exactly one answer, the code is wrong or the test is outdated, with a reason
+    code_file: kernel/standalone_agent/families/review/old_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/review_roles/test_review_roles_breaker.py
+    must_catch:
+      - accept an answer that leaves out a broken test
+  - name: test_an_outdated_test_needs_a_sentence_of_the_requirement
+    target_dir: unit_tests/standalone_agent/old_tests/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file, parametrized: no sentence, and a sentence the criteria do not hold, are refused; the sentence broken over two lines as in
+      the criteria is accepted.'
+    proves_clause: an outdated test names the sentence of the requirement that changed the behaviour, word for word, and an answer without one is refused
+    code_file: kernel/standalone_agent/families/review/old_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/review_roles/test_review_roles_breaker.py
+    must_catch:
+      - accept any text as the sentence
+  - name: test_only_broken_tests_and_their_helpers_may_change
+    target_dir: unit_tests/standalone_agent/old_tests/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file, parametrized: a replacement in the code file, in a test that is not in may_change and in conftest.py is refused;
+      may_change naming conftest.py or the code file refuses the assignment before any model is asked; a replacement in the helper is
+      accepted.'
+    proves_clause: it may propose changes only in the broken test files and in the test helpers they import themselves, never in conftest.py, code, settings or another test
+    code_file: kernel/standalone_agent/families/review/old_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/review_roles/test_review_roles_breaker.py
+    must_catch:
+      - accept a replacement in a file outside the list
+      - let conftest.py be put on the list
+  - name: test_a_replacement_that_does_not_fit_is_refused
+    target_dir: unit_tests/standalone_agent/old_tests/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file, parametrized: an old text that occurs never or twice, and a new text that breaks the syntax, are refused.'
+    proves_clause: a proposed change that does not match the file exactly once or leaves a file that is not valid Python is refused
+    code_file: kernel/standalone_agent/families/review/old_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/review_roles/test_review_roles_breaker.py
+    must_catch:
+      - apply a replacement at the first of two places
+  - name: test_the_offline_answer_blames_the_code
+    target_dir: unit_tests/standalone_agent/old_tests/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Same file, provider scripted, through the installed command (shared_reference_layout): both tests get regression and no replacement.'
+    proves_clause: without a live model every broken test counts as the code being wrong
+    code_file: kernel/standalone_agent/families/review/old_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/review_roles/test_review_roles_breaker.py
+    must_catch:
+      - let the offline answer call a test outdated
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/standalone_agent/families/review/breaker.py
+  - kernel/standalone_agent/families/review/common.py
+  - kernel/standalone_agent/families/review/change.py
+  - kernel/standalone_agent/families/profiles.py
+  - kernel/standalone_agent/families/planning/family.py
+file_findings:
+  - file: kernel/standalone_agent/families/review/breaker.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The pattern of a role that returns exact replacements; not changed.
+    decision: null
+  - file: kernel/standalone_agent/families/profiles.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: One entry per role; test-failure-triage has none yet.
+    decision: null
+  - file: kernel/standalone_agent/families/planning/family.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: One line per decision role.
+    decision: null
+  - file: kernel/standalone_agent/schemas.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Names each installed schema; the new one is missing.
+    decision: null
+  - file: scripts/build_phases_standalone_agent.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The closed list of installed modules and schemas.
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/families/review/breaker.py
+  - kernel/standalone_agent/families/profiles.py
+  - kernel/standalone_agent/families/planning/family.py
+  - kernel/standalone_agent/schemas.py
+  - scripts/build_phases_standalone_agent.py

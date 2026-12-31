@@ -110,7 +110,7 @@ def _git(repo: Path, *args: str) -> tuple[int, str]:
         proc = subprocess.run(
             ["git", "-C", str(repo), *args],
             capture_output=True,
-            text=True,
+            text=True, errors="replace",
             timeout=30,
             check=False,
         )

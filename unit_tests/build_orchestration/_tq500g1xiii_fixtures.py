@@ -61,10 +61,10 @@ BASE_SRC = CURRENT_SRC.replace(f"    {COND}:\n        {RETURN_REFRESH}", f"    i
 SETTINGS = "RETRY_LIMIT = 3\nTIMEOUT = 5\n"
 
 
-def _tests_py(log: Path, work: Path) -> str:
+def _tests_py(log: Path) -> str:
     """The two real tests: T1 (names the six) logs each run and checks the gate; T2 runs idle_state."""
     return (
-        f"import sys\n\nsys.path.insert(0, {str(work)!r})\n"
+        "import sys\nfrom pathlib import Path\n\nsys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n"
         "from refresh_config import idle_state, limit_value, refresh_config\n\n\n"
         f"def {T1}():\n    # covers: {ix.AC_ID}\n    with open({str(log)!r}, 'a', encoding='utf-8') as fh:\n"
         "        fh.write('t1 ran\\n')\n"
@@ -96,7 +96,7 @@ def build(root: Path, names: list[str] | None = None) -> x.XSandbox:
     x._wb(work / ".gitignore", "__pycache__/\n.pytest_cache/\n")  # noqa: SLF001 -- the one shared file writer
     x._wb(work / REFRESH, BASE_SRC)  # noqa: SLF001
     x._wb(work / SETTINGS_PY, SETTINGS)  # noqa: SLF001
-    x._wb(work / TEST_REL, _tests_py(run_log(x.XSandbox(root, work, root, False)), work))  # noqa: SLF001
+    x._wb(work / TEST_REL, _tests_py(run_log(x.XSandbox(root, work, root, False))))  # noqa: SLF001
     base_sha = gitfx.commit_all(work, "base")
     x._wb(work / REFRESH, CURRENT_SRC)  # noqa: SLF001
     gitfx.commit_all(work, "the fix")

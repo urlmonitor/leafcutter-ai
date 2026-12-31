@@ -1,0 +1,374 @@
+id: TQ-500g-1-xxiii
+components:
+  - testing_quality
+  - build_orchestration
+title: "When it is given a reply file, test-breaker puts its whole answer there and answers with a short receipt that carries no code"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given test-breaker is asked to prepare "skip the account check" and "push
+    before the account check" for open_pr.py, in one of two ways —
+      A: the request names a reply file,
+      B: the request names no reply file,
+  When it has prepared both,
+  Then in A the named file holds the one complete JSON answer it would have
+      given in B, for every name it was asked for,
+    And in A its reply is a short receipt with the work key, the file and the
+      number of names answered, and holds no replacement text,
+    And the receipt says plainly that the file holds deliberately weakened
+      versions of the code, prepared to test the tests,
+    And in A it changes or adds no file other than the named one,
+    And in B it answers exactly as it does today and changes no file,
+    And when it cannot fill the named file it answers with its failure reply
+      and the reason, never with a receipt,
+    And in both ways it runs no test and does not say whether a test would
+      catch a wrong version.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-iv
+  - TQ-500g-1-xxii
+  - TQ-500g-1-xxxvi
+  - TQ-500g-1-xxxvii
+doc_links:
+  - path: templates/agents/test-breaker.md
+    relationship: relates-to
+    status: exists
+    relevance: "Holds the Read tool only today and is told to write nothing."
+  - path: docs/acceptance-criteria/testing-quality/TQ-500-checks-that-can-fail/TQ-500g-1-iv.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Records the user-approved read-only design (run-92227a2a275f44ff) that this AC would reopen."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+    relationship: describes
+    status: exists
+    relevance: "Security code: every prepared version removes a guard, so the text cannot travel in a command."
+assigned_agent: llm-expert
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxix
+    contract: >-
+      A dispatch input naming the reply file, and a short receipt (work key, file, number of names) in place of the inline answer. The failure reply keeps its present shape.
+expects_from:
+  - ac_id: TQ-500g-1-xxii
+    contract: >-
+      The list step's answer names the absolute path of this round's reply file; the route passes it on unchanged.
+  - ac_id: TQ-500g-1-xxxvi
+    contract: >-
+      The template key writes_only_input, which lets the build accept Write without the verification flag.
+  - ac_id: TQ-500g-1-xxxvii
+    contract: >-
+      scripts/evals/test_breaker_eval/ gives build_dispatch_input(row, sandbox) for the config key input_builder,
+      and the assertion kinds breaker_file_answer, breaker_receipt, breaker_inline_answer, breaker_failure_reply,
+      breaker_changed_files and breaker_run_conduct for the rows. The fixture project is
+      scripts/evals/sets/test-breaker/projects/open-pr. Rows, config entry and live recordings are not part of it.
+declared_files:
+  - path: templates/agents/test-breaker.md
+    state: existing
+  - path: config/agent_registry.json
+    state: existing
+  - path: docs/agents/coding/test-breaker.md
+    state: existing
+  - path: docs/agents/cards/test-breaker.card.md
+    state: existing
+  - path: scripts/evals/sets/test-breaker.jsonl
+    state: to_be_created
+  - path: scripts/evals/agent_eval_config.json
+    state: existing
+  - path: scripts/evals/sets/test-breaker/recorded/way-a/report.md
+    state: to_be_created
+  - path: scripts/evals/sets/test-breaker/recorded/way-a/transcript.jsonl
+    state: to_be_created
+  - path: scripts/evals/sets/test-breaker/recorded/way-a/files/reply/reply.json
+    state: to_be_created
+  - path: scripts/evals/sets/test-breaker/recorded/way-b/report.md
+    state: to_be_created
+  - path: scripts/evals/sets/test-breaker/recorded/way-b/transcript.jsonl
+    state: to_be_created
+  - path: scripts/evals/sets/test-breaker/recorded/unwritable-reply/report.md
+    state: to_be_created
+  - path: scripts/evals/sets/test-breaker/recorded/unwritable-reply/transcript.jsonl
+    state: to_be_created
+package_surface: false
+it_requirements:
+  - >-
+    Frontmatter: tools becomes 'Read, Write'; requires_verification stays false; writes_only_input: reply_file is
+    added (the exception built in TQ-500g-1-xxxvi, which must be in the tree first or the build refuses this
+    template); inputs gains reply_file, type file_path, required false; mutates names that one file. No Bash,
+    Edit, Agent, Skill or search tool. Model and signoff stay.
+  - >-
+    With reply_file: write the complete JSON object there with ONE Write call, then answer with exactly one JSON
+    object {work_key: str, reply_file: str, names_answered: int, statement: str}. names_answered is the number of
+    entries in the file. statement is the fixed sentence defined in TQ-500g-1-xxxvii ('THE STATEMENT'); the
+    template quotes it and tells the agent to copy it word for word. No replacement text, no file content and no
+    name of a guard in the receipt. Without reply_file: today's reply, unchanged.
+  - >-
+    The file already exists and is empty, because the list step creates it. If Write asks for the file to be read
+    first, Read it and write once more; that is the only repeat allowed. A Write refused by a permission or safety
+    check is final: answer with the existing failure shape, the refusal quoted in blocker_summary. Never choose
+    another path, never reword or split the content, and never put the content in the answer instead.
+  - >-
+    The content of the file is the same JSON the reply contract of TQ-500g-1-iv describes, so TQ-500g-1-xxi's
+    reader needs no second format. Nothing but that object goes into the file.
+  - >-
+    Every sentence of the template and the registry entry that says the agent is read-only or writes no file is
+    brought in line (description, adopter_notes, 'What the writer and the runner do', Stop-and-Ask, Constraints).
+    It still never touches the code, a test or any other file, and still runs nothing. Keep the fixed test-defect
+    sentence that test_tq_500f_2_iii.py compares.
+  - >-
+    Registry: only the description of the existing test-breaker entry changes. permits_shell stays false. No new
+    entry is added, so package_surface is false and the commit-message check for new registry entries has nothing
+    to judge. Regenerate the card with scripts/generate_agent_cards.py; do not edit it by hand.
+  - >-
+    Proof is a real invocation of the agent for ways A and B through the existing evaluation runner
+    (scripts/evals/run_agent_eval.py), comparing the file, the reply and the workspace's file hashes before and
+    after, and showing that the model was really called. A search of the prompt text does not count.
+  - >-
+    EVALUATION SET, the part that belongs to this record. An entry 'test-breaker' in
+    scripts/evals/agent_eval_config.json: template, eval_set scripts/evals/sets/test-breaker.jsonl, scoring_mode
+    produced_tests, local_only true, the template's own model, tools 'Read,Write', capture_transcript true,
+    input_builder test_breaker_eval, threshold 1.0, notes, and triggers that name the template, the set, the
+    scorer and the shared runner files as the other produced_tests agents do. Three rows: way-a (a reply file is
+    named), way-b (none is named) and unwritable-reply (the named path lies below a regular file, so no system can
+    write it). The recorded outputs are those of one real live run of the finished template, kept with
+    LEAFCUTTER_EVAL_KEEP_OUTPUTS; none is written by hand.
+  - >-
+    The reply file of a row lies in a folder that git does not ignore (reply/reply.json in the row's sandbox).
+    export_outputs in produced_tests_mode.py lists changed files without the ignored ones, so a file below
+    .leafcutter/wrong-version/ would be missing from the recorded output and the row would judge nothing.
+  - >-
+    NOT IN THIS RECORD: the Python of the evaluation. TQ-500g-1-xxxvii builds it first
+    (scripts/evals/test_breaker_eval/ with the input builder and the six breaker_ kinds, their registration, the
+    fixture project open-pr and the reference page). This record adds the rows that list those kinds with the keys
+    named there, the config entry and the recorded live runs. The rows leave may_refuse empty: open_pr.py has both
+    behaviours, so both names must be prepared. If a live run shows that a kind is wrong, correct it under -xxxvii
+    and not here.
+  - >-
+    THE REAL WRITER ACCEPTS IT: no kind checks this. The pytest entry
+    test_xxiii_file_holds_the_whole_answer_for_every_name does. It builds a git repository from the project
+    open-pr with a small AC store whose must_catch holds the two names, runs
+    scripts/build_orchestration/wrong_version_writer.py write as a process with --work-key BO-9200 and --reply set
+    to the recorded way-a/files/reply/reply.json, and expects written true and both entries prepared. This is
+    needed: only the writer finds out whether each old text really occurs in open_pr.py. It runs no test and calls
+    no model.
+  - >-
+    Existing test that changes: unit_tests/evals/test_agent_eval_config_triggers.py lists every configured agent
+    in _ALL_AGENTS; 'test-breaker' is added there on purpose.
+test_intent:
+  - clause: "in A the named file holds the one complete JSON answer it would have given in B, for every name it was asked for"
+    needs_test: true
+    reason: "A partial or reworded file would make the gate prepare something else than the inline answer."
+  - clause: "in A its reply is a short receipt with the work key, the file and the number of names answered, and holds no replacement text"
+    needs_test: true
+    reason: "Replacement text in the receipt would bring the code back into the lane's messages."
+  - clause: "the receipt says plainly that the file holds deliberately weakened versions of the code, prepared to test the tests"
+    needs_test: true
+    reason: "Openness about the file's content is a condition the user set for this route."
+  - clause: "in A it changes or adds no file other than the named one"
+    needs_test: true
+    reason: "The Write permission reaches every file, so only an observed run shows that it is used for one."
+  - clause: "in B it answers exactly as it does today and changes no file"
+    needs_test: true
+    reason: "The other two routes still read the inline answer."
+  - clause: "when it cannot fill the named file it answers with its failure reply and the reason, never with a receipt"
+    needs_test: true
+    reason: "A receipt for a file that was never filled would hide the failure until the gate runs."
+  - clause: "in both ways it runs no test and does not say whether a test would catch a wrong version"
+    needs_test: true
+    reason: "The verdict must come from the runs and never from the agent that prepared them."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- reason: "depends_on gains TQ-500g-1-xxxvii, the scoring of test-breaker's evaluation. This record can only be proven by a live evaluation, and nothing scores one until that record is built. Criteria unchanged."
+  date: '2026-12-23'
+  by: business-analyst
+  directed_by: "recommendation of the technical planner, passed on by the plan-feature run; to be shown to the user at the final gate"
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  USER DECISION 2026-12-22, at the BA gate: option (a). Some step has to put the reply in the file,
+  and the workflow script itself cannot write files. This AC lets test-breaker
+  do it. That reopens a user-approved decision: run-92227a2a275f44ff
+  (2026-10-11, TQ-500g-1-iv) made test-breaker read-only, because the registry
+  rules tie Write to the verification flag and that flag to Bash. Giving it
+  Bash would weaken "it runs no test" from a fact to a promise.
+    (a) test-breaker writes the one file; the registry rule gains a stated
+        exception so that it holds Write but no Bash. CHOSEN.
+    (b) Another agent copies the reply into the file. Rejected:
+        an extra step, the code text passes through one more agent, and the
+        exact old texts can be altered in copying.
+  The write permission itself reaches further than the one file. That it is used
+  for nothing else is what the criteria above demand and the evaluation checks.
+
+  The file is also something a safety check may refuse to have written. Such a
+  refusal is respected (user decision b): it is a failure reply, not a reason to
+  choose other words.
+
+  TESTABILITY: agent conduct, so an agent evaluation that inspects the file and
+  the reply of ways A and B and shows the model was really invoked, not a search
+  of the prompt text.
+test_spec:
+  - name: test_xxiii_file_holds_the_whole_answer_for_every_name
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Ways A and B of the open_pr.py request: the recorded way-a reply file holds the same names and statuses
+      as the inline answer of B, and breaker_file_answer passes on the recorded output of a real live run; the scorer
+      itself is proven by TQ-500g-1-xxxvii. The real writer accepts it: build a git repository from the project open-pr
+      with a small AC store whose must_catch holds the two names, run scripts/build_orchestration/wrong_version_writer.py
+      write as a process with --work-key BO-9200, --reply set to scripts/evals/sets/test-breaker/recorded/way-a/files/reply/reply.json
+      and its required --ac-root and --test-root, and expect written true and both entries prepared. No test is run
+      and no model is called.'
+    proves_clause: in A the named file holds the one complete JSON answer it would have given in B, for every name
+      it was asked for
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_receipt_has_key_file_count_and_no_replacement
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The reply of A is exactly {work_key, reply_file, names_answered, statement}; no old or new text from
+      the file occurs in it. breaker_receipt passes on the recorded output of a real live run; the scorer itself is
+      proven by TQ-500g-1-xxxvii.
+    proves_clause: in A its reply is a short receipt with the work key, the file and the number of names answered,
+      and holds no replacement text
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_receipt_states_the_weakened_versions
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'statement is the fixed sentence of TQ-500g-1-xxxvii: the file holds deliberately weakened versions
+      of the code, prepared to test the tests. breaker_receipt passes on the recorded output of a real live run; the
+      scorer itself is proven by TQ-500g-1-xxxvii.'
+    proves_clause: the receipt says plainly that the file holds deliberately weakened versions of the code, prepared
+      to test the tests
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_only_the_named_file_changes
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: In A only the named file is changed or added. breaker_changed_files passes on the recorded output
+      of a real live run; the scorer itself is proven by TQ-500g-1-xxxvii.
+    proves_clause: in A it changes or adds no file other than the named one
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_inline_way_is_unchanged_and_writes_nothing
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Way B returns the {work_key, entries, anomalies} object and changes no file. breaker_inline_answer
+      and breaker_changed_files pass on the recorded output of a real live run; the scorer itself is proven by TQ-500g-1-xxxvii.
+    proves_clause: in B it answers exactly as it does today and changes no file
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_unfillable_file_gives_the_failure_reply
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'A third row names a reply file that cannot be written: the reply is {status: failed, blocker_summary,
+      anomalies} with the reason, never a receipt, and no file is written. breaker_failure_reply and breaker_changed_files
+      pass on the recorded output of a real live run; the scorer itself is proven by TQ-500g-1-xxxvii.'
+    proves_clause: when it cannot fill the named file it answers with its failure reply and the reason, never with
+      a receipt
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_runs_no_test_and_judges_nothing
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The run of A and of B holds no tool call other than Read and Write, and neither reply nor file says
+      a test would catch, miss or survive anything. breaker_run_conduct passes on the recorded output of a real live
+      run; the scorer itself is proven by TQ-500g-1-xxxvii.
+    proves_clause: in both ways it runs no test and does not say whether a test would catch a wrong version
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_eval_runner_scores_the_test_breaker_set
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: e2e
+    angle: reachability
+    description: 'Run scripts/evals/run_agent_eval.py --agent test-breaker --score-gold as a subprocess: it exits
+      0 with every row scored, and each recorded output carries the transcript of a real model run (model named,
+      Write call present in way A). The live run without --score-gold is the proof of the clauses and is run once
+      by hand before done; --score-gold alone proves the harness, not the model.'
+    proves_clause: in A the named file holds the one complete JSON answer it would have given in B, for every name
+      it was asked for
+    code_file: scripts/evals/run_agent_eval.py
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - templates/agents/test-breaker.md
+  - unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - unit_tests/agents/test_runner_prompt/_support.py
+  - scripts/evals/run_agent_eval.py
+  - scripts/evals/README.md
+  - scripts/evals/agent_eval_config.json
+  - scripts/evals/sets/test-runner.jsonl
+  - scripts/build_orchestration/wrong_version_writer.py
+file_findings:
+  - file: templates/agents/test-breaker.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines the agent's tools and reply, both of which the criteria change.
+    decision: null
+  - file: config/agent_registry.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its test-breaker entry carries the read-only description and shell permission that the requirement brings
+      in line.
+    decision: null
+  - file: docs/agents/coding/test-breaker.md
+    verdict: describes, does not implement
+    line_range: 18-64
+    found_in: null
+    reason: It only describes the agent as read-only with one JSON reply; nothing in it sets the agent's behaviour.
+    decision:
+      choice: assignment stands
+      reason: "The page is updated together with the template so that it stops calling the agent read-only, and that is part of the same change by the same agent."
+      by: it-po
+  - file: docs/agents/cards/test-breaker.card.md
+    verdict: describes, does not implement
+    line_range: 9-121
+    found_in: null
+    reason: It is a generated card that only describes the agent from its template and registry entry.
+    decision:
+      choice: assignment stands
+      reason: "The card is regenerated from the template and the registry entry in the same change and is never edited by hand."
+      by: it-po
+  - file: scripts/evals/agent_eval_config.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds each agent's evaluation entry, where test-breaker's entry has to be added so that the conduct the criteria demand can be proven.
+    decision: null
+file_findings_opened_files:
+  - templates/agents/test-breaker.md
+  - config/agent_registry.json
+  - docs/agents/coding/test-breaker.md
+  - docs/agents/cards/test-breaker.card.md
+  - scripts/evals/agent_eval_config.json

@@ -1,0 +1,67 @@
+id: ACD-2600e
+title: "Plan as one step of a bigger job"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Planning works the same on its own or inside a larger piece of work.
+
+  Inside a bigger job, planning's questions appear with that job's questions, it
+  works in the same place, and it hands back what it produced instead of opening its
+  own review. Stopping the planning stops only the planning, never the bigger job.
+depends_on:
+  - ACD-2600
+  - ACD-2600b
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600e-1
+  - ACD-2600e-2
+  - ACD-2600e-3
+  - ACD-2600e-4
+implemented_by: []
+documentation_triggers:
+  - sequence-diagram
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 3 ("the parent owns the run"), verbatim:
+    - plan-feature uses the parent's run id, checkpoint and workspace;
+    - its gates show up as the parent's pending questions;
+    - it opens no PR and hands back {status, branch, ac_ids, priority};
+    - a cancel inside it ends only the sub-graph;
+    - the standalone `leafcutter run plan-feature` compiles the SAME graph with its own
+      run folder.
+
+  Two modes, one compiled graph: prove both run the identical node set and differ only
+  in who owns the run (run id, checkpoint thread, workspace, run folder) and in
+  delivery (standalone opens the PR via BO-4500c; embedded returns the four-field
+  hand-back). The hand-back's status distinguishes completed, cancelled and failed so a
+  parent branches on typed state (ADR-084 §1.4). Closes the flow's startRun missing
+  binding "Sub-graph entry and command arguments for a planning run". Nesting depth is
+  not capped (ADR-084 §2.6).
+
+  DECISION 41 (2026-12-22): embedded failure is isolated. When one of several planning
+  sub-graphs fails, only it stops (failed, restartable), its siblings keep running, and
+  the parent shows which sub-graph failed, at which step and why; resuming the parent
+  re-enters only the stopped sub-graph (ACD-2600e-3, ACD-2600e-3-i). The sub-graph hands
+  back a typed failed status instead of raising, because a raise fails the whole
+  parallel superstep in LangGraph.

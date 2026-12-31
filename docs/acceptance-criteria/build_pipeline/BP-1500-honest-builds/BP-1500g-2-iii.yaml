@@ -1,0 +1,523 @@
+id: BP-1500g-2-iii
+title: "An edit to a shipped item survives the build when the project holds copies instead of links"
+component: build-pipeline
+components:
+  - build_pipeline
+level: L3
+status: active
+req_status: draft
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+work_status: done
+declares_side_effect: false
+criteria: |
+  Given a project into which an ordinary build installed the package's skills,
+    agents, commands, hooks and workflows as copies, either because the machine
+    refuses links or because the copy layout was requested,
+  And the adopter has since edited one shipped item in place in each of those
+    five families, for example the skill `ac-audit`,
+  And the package has since changed one other item in each family that the
+    adopter did not edit,
+  When that project is rebuilt twice with the ordinary everyday command, in the
+    same copy layout,
+  Then after each of the two runs every edited item is byte for byte what the
+    adopter left there,
+  And each of the two runs names every edited item exactly once as a collision
+    and states that the adopter's version is the one the project will run,
+  And after the first run every item the adopter did not edit matches the
+    package's current version, and neither run names it as a collision.
+
+  Given the same copy layout, and an installed item that differs from the
+    package's current version while the project holds no usable record of what
+    the previous build installed for it,
+  When that project is rebuilt with the ordinary everyday command,
+  Then that item is byte for byte what it was before the run,
+  And the run names it exactly once as a collision and states that the version
+    already in the project is the one the project will run.
+depends_on:
+  - BP-1500g-2
+  - BP-1500g-2-i
+doc_links:
+  - path: "docs/acceptance-criteria/build_pipeline/BP-1500-honest-builds/BP-1500g-2-i.yaml"
+    relationship: describes
+    status: exists
+    relevance: "The promise this AC completes. It is marked done but was only met in the link layout."
+  - path: docs/architecture/adrs/ADR-041-recomputed-attribution-at-item-granularity.md
+    relationship: describes
+    status: exists
+    relevance: "Section 1: link-ness is no ownership signal in the copy layout, and what cannot be attributed is kept. Section 5: the adopter's item wins on every active surface and the collision is named on every run."
+  - path: scripts/build_capability_merge.py
+    relationship: describes
+    status: exists
+    relevance: "Reported cause, first half: detect_skill_local_changes looks for local edits only in the output root, not in the installed copy."
+  - path: scripts/build_ownership.py
+    relationship: describes
+    status: exists
+    relevance: "Reported cause, second half: _create_shim copies the package version over the installed folder."
+  - path: "docs/acceptance-criteria/build_pipeline/BP-1500-honest-builds/BP-1500g-2-ii.yaml"
+    relationship: describes
+    status: exists
+    relevance: "Limits the carry to a mirror: only where the package itself put that item. It also names the trap that commands are mirrored under .gemini/workflows."
+  - path: docs/explanation/consolidated-output-root.md
+    relationship: describes
+    status: exists
+    relevance: "Describes the copy layout as the Windows fallback and the layout this AC is about."
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: scripts/build_ownership.py
+    state: existing
+  - path: scripts/build_capability_merge.py
+    state: existing
+  - path: scripts/build_helpers.py
+    state: existing
+  - path: scripts/build_phases_local_change.py
+    state: existing
+  - path: scripts/build_main_helpers.py
+    state: existing
+  - path: scripts/build_install_guard.py
+    state: to_be_created
+  - path: templates/scripts/commit_guardian/check_output_drift.py
+    state: existing
+it_requirements:
+  - "USE THE RECORD THE BUILD ALREADY KEEPS. `.build_manifest.json` in the project root holds, under `output_mappings`, one expected content hash per installed file. Measured 2026-12-24 in a copy-layout project: every file in the five families had an entry whose hash matched the installed copy. An item is edited when its installed copy differs from what the previous build recorded for it, not when it differs from the package's current version. Do not add a second record of the same facts unless this one is shown to be insufficient."
+  - "READ THE PREVIOUS RECORD, NOT THIS RUN'S. The build rewrites the manifest before it installs the copies, so at that moment the file on disk already describes the new package version. The comparison must use the record as it stood before the run; the build already captures it at the start."
+  - "KEEPING AN ITEM MUST NOT MAKE IT THE BASELINE. The record must never take over the content of a kept item as what the package installed. This holds for an edited item and for an item kept because no record existed."
+  - "THE RECORD MUST DESCRIBE WHAT WAS REALLY INSTALLED AS A COPY. The manifest is also rewritten by a run that then installs no copies, for example with --no-shims or --no-overwrite. Such a run must not make the next ordinary build report an unedited item as a collision."
+  - "NO USABLE RECORD IS ITS OWN ANSWER, NOT 'UNCHANGED'. Manifest missing, unreadable, without usable output_mappings, or without an entry for the item: if the item differs from the package's current version, keep it and report it. If it is identical, say nothing. A copy that cannot be read is kept and reported too. The existing check answers 'not changed' when there is no record, so its answer alone is not enough here."
+  - "THE ITEM IS THE UNIT, NOT THE FILE. A skill is its whole folder. When any shipped file in it was edited, no file in that folder may be changed by the run, including files the package has since changed or added, and the skill is reported once. Other items in the same family are still updated. Files that only appear through use, such as Python caches, are not edits."
+  - "ONCE PER ITEM FOR THE WHOLE RUN. The five families, their mirrors and the earlier build phases together produce one collision line per edited item. The line keeps the format the existing collision parser reads. Several names exist in more than one family (for example `commit` as agent, command and workflow), so the output must let the adopter tell which one is meant."
+  - "THE MIRROR FOLLOWS THE SAME WINNER (ADR-041 section 5). In the copy layout the item under `.gemini` must also resolve to the adopter's version after each run, but only where the package itself put that item. Commands are mirrored under `.gemini/workflows`; the Claude Code workflow scripts have no mirror (BP-1500g-2-ii). A mirror copy that the build itself filled with the adopter's content must not be reported as a further edit on the next run."
+  - "THE OUTPUT ROOT KEEPS THE PACKAGE'S VERSION (ADR-041 section 5), so an adopter who deletes or renames their item gets the package's version back on the next build."
+  - "BOTH ROUTES INTO THE COPY LAYOUT BEHAVE THE SAME: requested through the config or LEAFCUTTER_SHIM_STRATEGY, and reached because the machine refuses links, including a refusal that only shows when the link is created."
+  - "The link layout, the `scripts/` folders, `.pre-commit-config.yaml` and `.claude/settings.json` keep their present behaviour. The shared copy step serves them too, so a change there must not alter them unnoticed."
+  - "A build without a collision prints no additional output, and a dry run changes no file."
+  - "Must follow the project error handling policy, and must not grow a file that is already over the file-size limit. If that needs a new module, add it to declared_files."
+test_intent:
+  - clause: "after each of the two runs every edited item is byte for byte what the adopter left there"
+    needs_test: true
+    reason: "This is the reported data loss, and the second run is where a repair that adopts the edit as its new baseline would lose it."
+  - clause: "each of the two runs names every edited item exactly once as a collision and states that the adopter's version is the one the project will run"
+    needs_test: true
+    reason: "The report is computed per item across five families and their mirrors, so an edit can be missed, reported twice, or dropped on the second run."
+  - clause: "after the first run every item the adopter did not edit matches the package's current version, and neither run names it as a collision"
+    needs_test: true
+    reason: "A repair that never overwrites an existing copy would pass the other clauses while freezing the package's own content."
+  - clause: "that item is byte for byte what it was before the run"
+    needs_test: true
+    reason: "Without a record the existing check answers 'not changed', so a repair that relies on it alone would overwrite the item."
+  - clause: "the run names it exactly once as a collision and states that the version already in the project is the one the project will run"
+    needs_test: true
+    reason: "The kept item may be outdated, and this line is the only way the adopter learns that someone has to look at it."
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+created_by_ticket: null
+amended_by:
+  - action: technical_enrichment
+    agent: it-po
+    date: '2026-12-24'
+    reason: "Added declared_files, it_requirements, test_intent, package_surface (false: no registry entry is added) and two doc_links; complexity M to L because four files change. Criteria, title, depends_on and notes unchanged. Both reported causes were confirmed by a traced rebuild at b128337fa in the copy layout: the check in detect_skill_local_changes found nothing for the edited ac-audit, and each of the five edits disappeared inside _create_shim."
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-24'
+superseded_by: null
+covered_by: []
+implemented_by:
+  - scripts/build_install_guard.py
+  - scripts/build_ownership.py
+  - scripts/build_capability_merge.py
+  - scripts/build_phases_local_change.py
+  - scripts/build_main_helpers.py
+  - templates/scripts/commit_guardian/check_output_drift.py
+change_target: pipeline
+risk_surface: safety
+notes: |
+  MEASURED 2026-12-23 at 354e2558e, on Windows, in a scratch project with
+  LEAFCUTTER_SHIM_STRATEGY=copy: build, append a marker line to one shipped item
+  per family, build again. All five edits were gone, the run exited 0, and no
+  collision was reported for any of them. Items used: skill ac-audit, agent
+  ac-triage, command build-backlog, hook check_exception_handling_hook, workflow
+  build-ticket. So this is not a skills-only defect. The refused-link route was
+  not measured here. It is the requester's evidence: on Linux with os.symlink
+  refused, the four tests of test_bp_1500g_2_i.py that pass with links fail
+  because the edit to ac-audit is overwritten.
+
+  WHY TWO REBUILDS. A repair that keeps the edit once but then takes the edited
+  content as its new baseline loses the edit, or its report, on the next run.
+
+  WHY THE UNEDITED ITEM IS IN THE SAME RECORD. "Never overwrite an existing copy"
+  would keep every edit and freeze the package's own content. The build has to
+  tell an edit from an older package version; comparing only with the current
+  package version cannot do that.
+
+  DECIDED by BrainCandy, 2026-12-23: when no usable record of the previous install
+  exists, an edit and an older package version look the same, so the build keeps
+  the item and reports it (second scenario). This follows ADR-041 section 1. The
+  accepted cost is that such an item can stay outdated until someone looks at it.
+
+  NOT MEASURED. The same transcript shows `.gemini`, the three script folders,
+  `.pre-commit-config.yaml` and `.claude/settings.json` installed as copies too.
+  Whether edits there are lost was not tested, and they are outside this AC
+  except where ADR-041 section 5 requires a mirror to carry the same winner.
+test_spec:
+  - name: test_bp_1500g_2_iii_edits_in_all_five_families_survive_two_rebuilds
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    proves_clause: after each of the two runs every edited item is byte for byte what the adopter left there
+    code_file: scripts/build_ownership.py
+    description: |
+      File unit_tests/portability/test_bp_1500g_2_iii.py. Shared setup for every entry lives in a new
+      helper, unit_tests/portability/_bp1500g2iii_harness.py, cached with functools.lru_cache (not an
+      imported session fixture, which pytest would rebuild per test file):
+      (1) get a package COPY from temporary_package_skill_template, leave its `with` block BEFORE any
+      build, and use its build_script for every run;
+      (2) write .claude/skills_config.json = {"workflows": {"enabled": true}} (workflow scripts are off
+      by default) and do ONE initial build with LEAFCUTTER_SHIM_STRATEGY=copy set on every OS;
+      (3) then make package "v2" in the copy's templates: change one other item per family (chosen at run
+      time, never an edited one) by appending a marker line; in the changed skill also add a new file; in
+      the ac-audit template change scripts/audit_ac_area.py and add a new file;
+      (4) every scenario works on its own shutil.copytree of that built project. Pass timeout=280 to
+      run_build and assert returncode 0.
+      Setup asserts that no installed family folder is a symlink and that every edited path exists.
+      Edited in place (append a marker line): .claude/skills/ac-audit/SKILL.md, agents/ac-triage.md,
+      commands/build-backlog.md, hooks/check_exception_handling_hook.py, workflows/build-ticket.js, and
+      agents/commit.md plus commands/commit.md (one name in two families).
+      This file's module fixture runs two rebuilds and snapshots bytes and output after each. Assert
+      after run 1 AND after run 2 that every edited file is byte-identical to the adopter's bytes.
+      Real builds: 1 shared plus 2 for this whole file.
+    must_catch:
+      - revert the fix
+      - the copy step overwrites every installed copy without asking the record
+      - compare the output root instead of the installed copy
+      - record the kept content as what the package installed
+      - protect the skills family only
+  - name: test_bp_1500g_2_iii_an_edited_skill_folder_is_left_whole
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: after each of the two runs every edited item is byte for byte what the adopter left there
+    code_file: scripts/build_ownership.py
+    description: |
+      Same two rebuilds. The whole .claude/skills/ac-audit folder (relative path to bytes, __pycache__
+      ignored) equals its snapshot taken just after the edit: the unedited scripts/audit_ac_area.py that
+      v2 changed keeps its old bytes, and the file v2 added is absent, after both runs. Real builds: 0
+      extra.
+    must_catch:
+      - drop the whole-item condition and decide file by file
+  - name: test_bp_1500g_2_iii_the_record_does_not_take_over_a_kept_item
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    proves_clause: after each of the two runs every edited item is byte for byte what the adopter left there
+    code_file: scripts/build_helpers.py
+    description: |
+      Read the real .build_manifest.json after each of the two runs. For each edited file,
+      output_mappings[<canonical path>].expected_output_hash is not the SHA-256 (CRLF normalised to LF,
+      as check_output_drift does) of the adopter's bytes. Real builds: 0 extra.
+    must_catch:
+      - record the kept content as what the package installed
+  - name: test_bp_1500g_2_iii_each_run_names_every_edited_item_exactly_once
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: criterion
+    proves_clause: each of the two runs names every edited item exactly once as a collision and states that the adopter's version is the one the project will run
+    code_file: scripts/build_capability_merge.py
+    description: |
+      For each of the two runs separately, take all matches of the harness's _COLLISION_LINE_RE
+      (_bp1500g2_harness) on stdout plus stderr. Do not use mentions_collision: ordinary build output
+      contains the word "collision". Match a line to an edited item by its name token split on "/": the
+      last segment, with or without the file extension, is the item name; if the token has further
+      segments, they must not name another family. Each of the seven edited items has exactly one line,
+      every winner is "adopter", and there are NO other lines (so none for mirrors or unedited items).
+      No "local change is being replaced" notice names an edited item. Real builds: 0 extra.
+    must_catch:
+      - revert the fix
+      - report a kept item on the first run only
+      - report once per file or per mirror instead of once per item
+      - report skills only
+  - name: test_bp_1500g_2_iii_a_name_shared_by_two_families_can_be_told_apart
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: each of the two runs names every edited item exactly once as a collision and states that the adopter's version is the one the project will run
+    code_file: scripts/build_capability_merge.py
+    description: |
+      Same output. The lines for the edited agent commit and the edited command commit have different
+      name tokens, and each token carries its own family segment ("agents" or "commands"), for example
+      agents/commit or .claude/commands/commit.md. The same family segment is required for any other
+      edited non-skill item whose name is also installed in another family. A skill may stay bare, as
+      test_bp_1500g_2_i.py requires for skills. Real builds: 0 extra.
+    must_catch:
+      - print the bare item name for every family
+  - name: test_bp_1500g_2_iii_the_stated_winner_holds_on_the_mirror_and_the_output_keeps_the_package_version
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: seam
+    proves_clause: each of the two runs names every edited item exactly once as a collision and states that the adopter's version is the one the project will run
+    code_file: scripts/build_capability_merge.py
+    description: |
+      After each run, the mirror of every edited item holds the adopter's bytes: .gemini/skills/ac-audit
+      (every file of the adopter's folder equal, the v2-added file absent), .gemini/agents/ac-triage.md
+      and commit.md, .gemini/workflows/build-backlog.md and commit.md (the command mirror),
+      .gemini/hooks/check_exception_handling_hook.py. .gemini/workflows/build-ticket.js does not exist.
+      The .leafcutter counterpart of each edited file never equals the adopter's bytes (the output root
+      keeps the package's version). Real builds: 0 extra.
+    must_catch:
+      - revert the fix
+      - leave the mirror on the package version
+      - write the adopter's content into the output root
+      - mirror the workflow scripts under .gemini/workflows
+  - name: test_bp_1500g_2_iii_unedited_items_are_updated_and_never_named
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    proves_clause: after the first run every item the adopter did not edit matches the package's current version, and neither run names it as a collision
+    code_file: scripts/build_ownership.py
+    description: |
+      Before run 1 also put a __pycache__/x.pyc into the installed folder of the v2-changed skill. After
+      run 1, every file under .leafcutter/{agents,skills,commands,hooks,workflows} that does not belong
+      to an edited item has an installed counterpart with the same bytes, including each v2 marker and
+      the new skill file. Neither run prints a collision line for any of them. This passes on today's
+      code by design: it guards against the cheap repairs. Real builds: 0 extra.
+    must_catch:
+      - never overwrite an installed copy that already exists
+      - keep every differing copy, even one the previous record shows as unedited
+      - compare with this run's record instead of the previous one
+      - treat a newly shipped file with no record entry as an edit
+      - count a Python cache file as an edit
+  - name: test_bp_1500g_2_iii_without_a_manifest_a_differing_item_is_kept
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    proves_clause: that item is byte for byte what it was before the run
+    code_file: scripts/build_phases_local_change.py
+    description: |
+      File unit_tests/portability/test_bp_1500g_2_iii_no_record.py. On a snapshot of the shared built
+      project: add "shim_strategy": "copy" to .claude/skills_config.json and leave
+      LEAFCUTTER_SHIM_STRATEGY unset (the config route into the copy layout), edit agents/ac-triage.md
+      and the ac-audit SKILL.md, delete .build_manifest.json, rebuild. The differing items are those two
+      plus the v2-changed item of each family (installed older version). Each is byte-identical to before
+      the run; for the two skills no file in the folder changed or was added. Real builds: 2 for the
+      manifest-less scenario (shared with the next two entries).
+    must_catch:
+      - revert the fix
+      - drop the usable-record condition
+      - answer not changed when there is no record
+      - the copy step overwrites every installed copy without asking the record
+  - name: test_bp_1500g_2_iii_without_a_manifest_each_kept_item_is_named_once_and_identical_items_are_silent
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: criterion
+    proves_clause: the run names it exactly once as a collision and states that the version already in the project is the one the project will run
+    code_file: scripts/build_capability_merge.py
+    description: |
+      First manifest-less run. Exactly one collision line per differing item (matching rule as in
+      test_bp_1500g_2_iii_each_run_names_every_edited_item_exactly_once, family segment as in the
+      shared-name entry), winner "adopter" (the line format's word for the version already in the
+      project), and no collision line for any item identical to the package's current version. Real
+      builds: 0 extra.
+    must_catch:
+      - revert the fix
+      - keep the item without naming it
+      - report every item when there is no record
+  - name: test_bp_1500g_2_iii_an_item_kept_without_a_record_is_still_kept_on_the_next_run
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: seam
+    proves_clause: that item is byte for byte what it was before the run
+    code_file: scripts/build_helpers.py
+    description: |
+      Rebuild the same project a second time, now with the manifest the first run wrote. Every kept item
+      is still byte-identical to before run 1 and is named exactly once with winner "adopter". Real
+      builds: 0 extra (the second of the two).
+    must_catch:
+      - record the kept content as what the package installed
+  - name: test_bp_1500g_2_iii_an_item_with_no_entry_in_a_readable_record_is_kept
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: that item is byte for byte what it was before the run
+    code_file: scripts/build_phases_local_change.py
+    description: |
+      On another snapshot keep the manifest but delete every output_mappings key (both .claude and
+      .gemini) of two items: the edited agent ac-triage and the unedited, v2-changed command. Rebuild.
+      Both are byte-identical to before and named once; the other v2-changed items, whose entries
+      remain, are updated to the current version and not named. Real builds: 1.
+    must_catch:
+      - revert the fix
+      - drop the record-entry condition
+      - let one missing entry discard the whole record
+  - name: test_bp_1500g_2_iii_a_refused_link_keeps_the_edits
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: reachability
+    proves_clause: after each of the two runs every edited item is byte for byte what the adopter left there
+    code_file: scripts/build_ownership.py
+    description: |
+      File unit_tests/portability/test_bp_1500g_2_iii_refused_links.py. Real build.py subprocess,
+      LEAFCUTTER_SHIM_STRATEGY unset and no shim_strategy in the config (strategy auto), links refused.
+      On a snapshot, edit one item per family, then rebuild with run_build_with_symlink_disabled (the
+      probe fails too). Every edit is byte-identical, each is named once with winner "adopter", every
+      v2-changed item matches the current version, exit 0. A second rebuild is not needed: the two-run
+      proof is in the first file. Real builds: 1.
+  - name: test_bp_1500g_2_iii_a_link_refused_only_at_creation_updates_unedited_items
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    proves_clause: after the first run every item the adopter did not edit matches the package's current version, and neither run names it as a collision
+    code_file: scripts/build_capability_merge.py
+    description: |
+      Same file, on its own snapshot with one item per family edited. Run build.py through a wrapper
+      (same shape as _SYMLINK_DISABLED_WRAPPER_TEMPLATE) whose os.symlink returns without doing
+      anything for a destination named ".leafcutter-shim-probe-*" (so the probe succeeds and the
+      strategy resolves to symlink) and raises OSError for every other one. Assert: edits byte-identical
+      and named exactly once; every v2-changed item matches the current version; no collision line
+      matches any v2-changed item. Do NOT assert the exit code or the total number of collision lines:
+      .claude/settings.json, .pre-commit-config.yaml and the scripts/ folders keep their present
+      behaviour, which on this route reports them and exits 1. Today every installed item is named and
+      none is updated. Real builds: 1.
+    must_catch:
+      - revert the fix
+      - handle the copy layout only when the strategy resolves to copy
+  - name: test_bp_1500g_2_iii_a_run_that_installs_no_copies_does_not_make_unedited_items_collide
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: failure
+    proves_clause: after the first run every item the adopter did not edit matches the package's current version, and neither run names it as a collision
+    code_file: scripts/build_helpers.py
+    description: |
+      File unit_tests/portability/test_bp_1500g_2_iii_no_install_runs.py. On a snapshot with no adopter
+      edit and package v2 pending: run with --no-overwrite, then with --no-shims, then the ordinary
+      build (LEAFCUTTER_SHIM_STRATEGY=copy on all three). The last run prints no collision line and
+      every v2-changed item matches the current version. Passes on today's code by design: it guards the
+      repair against reading a record that describes copies which were never installed. Real builds: 3.
+    must_catch:
+      - let a run that installs no copies record the new version as installed
+  - name: test_bp_1500g_2_iii_a_run_that_drops_entries_does_not_freeze_unedited_items
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: failure
+    proves_clause: after the first run every item the adopter did not edit matches the package's current version, and neither run names it as a collision
+    code_file: scripts/build_install_guard.py
+    description: |
+      File unit_tests/portability/test_bp_1500g_2_iii_dropped_entries.py. One build with workflows and
+      the antigravity platform turned off, so their record entries are dropped while the copies stay;
+      then an ordinary build. No collision line, and every changed item and mirror is current. Real
+      builds: 2.
+    must_catch:
+      - forget what was installed when a run drops the entry
+  - name: test_bp_1500g_2_iii_an_interrupted_install_does_not_freeze_what_it_installed
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: failure
+    proves_clause: after the first run every item the adopter did not edit matches the package's current version, and neither run names it as a collision
+    code_file: scripts/build_install_guard.py
+    description: |
+      File unit_tests/portability/test_bp_1500g_2_iii_interrupted_install.py. An installed workflow is
+      read-only, so the install of v2 dies after agents and hooks were copied. A build of a v3 package
+      updates them and names nothing. Real builds: 2.
+    must_catch:
+      - count only the last completed install as package content
+  - name: test_bp_1500g_2_iii_the_commit_gate_accepts_only_what_the_build_kept
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: seam
+    proves_clause: after each of the two runs every edited item is byte for byte what the adopter left there
+    code_file: templates/scripts/commit_guardian/check_output_drift.py
+    description: |
+      File unit_tests/portability/test_bp_1500g_2_iii_commit_gate.py. After a build that kept an edited
+      skill and command, and a later --no-shims run, the deployed output-drift gate exits 0 with one
+      KEPT line per item. An edit made since (the kept file, its mirror, an unedited agent) is blocked.
+      Real builds: 2.
+    must_catch:
+      - the gate still blocks a kept item
+      - the commit gate always allows
+      - accept any later edit of a kept file
+      - drop the kept mark on a run that installs nothing
+  - name: test_bp_1500g_2_iii_a_mirror_edited_differently_is_named_on_its_own
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    proves_clause: each of the two runs names every edited item exactly once as a collision and states that the adopter's version is the one the project will run
+    code_file: scripts/build_install_guard.py
+    description: |
+      File unit_tests/portability/test_bp_1500g_2_iii_commit_gate.py. The same agent is edited in .claude
+      and, differently, in .gemini. The build keeps both and names each path once; the output-drift gate
+      also names both. Real builds: 1.
+    must_catch:
+      - name only the .claude copy when the mirror holds a different edit
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-24"
+test_design_opened_files:
+  - scripts/build_capability_merge.py
+  - scripts/build_helpers.py
+  - scripts/build_ownership.py
+  - scripts/build_phases_local_change.py
+  - scripts/build.py
+  - scripts/build_shim_env.py
+  - scripts/build_shim_probe.py
+  - scripts/build_phases_agents_skills.py
+  - scripts/build_phases_workflows.py
+  - scripts/ac_store/done_proof.py
+  - templates/scripts/commit_guardian/check_done_proof.py
+  - unit_tests/portability/test_bp_1500g_2_i.py
+  - unit_tests/portability/_bp1500g1_harness.py
+  - unit_tests/portability/_bp1500g1_harness_fixtures.py
+  - unit_tests/portability/_bp1500g2_harness.py
+  - unit_tests/portability/conftest.py
+  - pytest.ini
+  - .github/workflows/ci.yml
+file_findings:
+  - file: scripts/build_ownership.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: _create_shim and _create_file_shim do the copy that overwrites an installed item, and resolve_shim_ownership_veto lets the copy layout through to it.
+    decision: null
+  - file: scripts/build_capability_merge.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It implements the detection of a diverged item, the collision line, the carry to the mirror and the per-item merge that the refused-at-creation route falls into.
+    decision: null
+  - file: scripts/build_helpers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: install_shims installs every family's copy and write_build_manifest rewrites the record of installed hashes before it does so.
+    decision: null
+  - file: scripts/build_phases_local_change.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It captures the previous run's output_mappings and holds the predicate that answers unchanged when there is no record or no entry.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_ownership.py
+  - scripts/build_capability_merge.py
+  - scripts/build_helpers.py
+  - scripts/build_phases_local_change.py

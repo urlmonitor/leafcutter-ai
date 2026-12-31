@@ -15,7 +15,7 @@ Usage:
 
     emit_agent_telemetry(
         {"lane": "fast", "agent": "python-coder", "duration_ms": 1200,
-         "tokens_in": 500, "tokens_out": 300, "cache_read_tokens": 100},
+         "input_tokens": 500, "output_tokens": 300, "cache_read_tokens": 100},
         sink_path=Path("debugging/logs/agent_telemetry.jsonl"),
     )
 """
@@ -34,6 +34,9 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 _failed_write_count: int = 0
+
+# Token fields callers may still pass, and the names they are written under (BO-2400d-7).
+_RENAMED_COUNTS = (("tokens_in", "input_tokens"), ("tokens_out", "output_tokens"))
 
 
 def get_failed_write_count() -> int:
@@ -64,7 +67,10 @@ def emit_agent_telemetry(record: dict, *, sink_path: Path) -> None:
     """Append one telemetry record to sink_path as a newline-terminated JSON line.
 
     Adds a "ts" key (ISO-8601 UTC timestamp) to the written record if one is
-    not already present. All caller-supplied fields are written as-is.
+    not already present. A count given as tokens_in / tokens_out is written
+    under input_tokens / output_tokens; if the caller gives both names, the new
+    one wins. All other caller-supplied fields are written as-is, and *record*
+    itself is not modified.
 
     On OSError (e.g. the sink is a directory or is otherwise unwritable):
     - Logs a WARNING via the module-level logger.
@@ -74,7 +80,7 @@ def emit_agent_telemetry(record: dict, *, sink_path: Path) -> None:
 
     Args:
         record: Telemetry dict. Required keys: lane, agent, duration_ms,
-            tokens_in, tokens_out, cache_read_tokens. Optional: unit_id.
+            input_tokens, output_tokens, cache_read_tokens. Optional: unit_id.
             Additional keys are written through unchanged.
         sink_path: Path to the JSONL sink file. Parent directories are
             created if absent. File is created if it does not yet exist;
@@ -83,6 +89,9 @@ def emit_agent_telemetry(record: dict, *, sink_path: Path) -> None:
     global _failed_write_count
 
     payload = dict(record)
+    for old_name, new_name in _RENAMED_COUNTS:
+        if old_name in payload:
+            payload.setdefault(new_name, payload.pop(old_name))
     if "ts" not in payload:
         payload["ts"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
@@ -107,4 +116,7 @@ def emit_agent_telemetry(record: dict, *, sink_path: Path) -> None:
 #   Fail-loud-not-fatal: OSError logged + counted, never re-raised.
 #   Module-level counter (_failed_write_count) exposed via get/reset helpers
 #   for operator inspection and test isolation respectively.
+# - 2026-12-23 [python-coder/BO-2400d-7]: Written entries name the token counts
+#   input_tokens / output_tokens. The old names are still accepted from callers and
+#   renamed, so a caller that was missed cannot keep producing old-name entries. (#TICKETLESS reason=fast-lane-ac-BO-2400d-7)
 # ====================================================================

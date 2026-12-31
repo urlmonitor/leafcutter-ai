@@ -47,7 +47,7 @@ CHAIN_LINE = (MOD, FIX_MOD, "    if previous:", "    if True:")
 CONST_LINE = (MOD, FIX_MOD, 'MODULE_CONST = "fix"', 'MODULE_CONST = "altered"')
 SQL_LINE = (SQL_REL, FIX_SQL, "TEXT NOT NULL;", "TEXT NULL;")
 
-_PY_HEAD = "import sys\n\nsys.path.insert(0, @WORK@)\nimport sitecustomize_chain as sc\n"
+_PY_HEAD = "import sys\nfrom pathlib import Path\n\nsys.path.insert(0, str(Path(__file__).resolve().parents[1]))\nimport sitecustomize_chain as sc\n"
 _PY_BODIES = {
     T1: (f'def {T1}(monkeypatch):\n    # covers: {AC_ID}\n    monkeypatch.delenv("PREV_SITE", raising=False)\n'
          f'    assert sc.chain_sitecustomize() == "none"\n'),
@@ -62,7 +62,7 @@ _PY_BODIES = {
          f'    out = subprocess.run([sys.executable, "-c", code], cwd=where, capture_output=True, text=True)\n'
          f'    assert out.stdout.strip() == "none", out\n'),
 }
-_SQL_HEAD = "from pathlib import Path\n\nSQL = Path(@WORK@) / @REL@\n"
+_SQL_HEAD = "from pathlib import Path\n\nSQL = Path(__file__).resolve().parents[1] / @REL@\n"
 _SQL_BODIES = {
     TS1: f'def {TS1}():\n    # covers: {AC_ID}\n    assert "NOT NULL" in SQL.read_text(encoding="utf-8")\n',
     TS2: f'def {TS2}():\n    # covers: {AC_ID}\n    assert 1 + 1 == 2\n',
@@ -107,9 +107,9 @@ def build(root: Path, spec: list[dict], versions: dict[str, tuple[str, str, str,
     py = [_PY_BODIES[n] for n in names if n in _PY_BODIES]
     sql = [_SQL_BODIES[n] for n in names if n in _SQL_BODIES]
     if py:
-        _wb(fx / "test_chain.py", "\n\n".join([_PY_HEAD.replace("@WORK@", repr(str(work))), *py]))
+        _wb(fx / "test_chain.py", "\n\n".join([_PY_HEAD, *py]))
     if sql:
-        head = _SQL_HEAD.replace("@WORK@", repr(str(work))).replace("@REL@", repr(SQL_REL))
+        head = _SQL_HEAD.replace("@REL@", repr(SQL_REL))
         _wb(fx / "test_migration.py", "\n\n".join([head, *sql]))
     gitfx.commit_all(work, "the fix and its tests")
     ac_root = root / "ac_store"

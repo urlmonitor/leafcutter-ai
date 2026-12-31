@@ -221,21 +221,25 @@ def read_marker(workspace: Path) -> dict[str, Any] | None:
 
     Returns:
         The parsed marker dict, or ``None`` when the file is missing,
-        unreadable, or not valid JSON.
+        unreadable, not UTF-8, not valid JSON or not a JSON object.
     """
     path = marker_path(workspace)
     if not path.is_file():
         return None
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         _log.warning("read_marker: cannot read %s: %s", path, exc)
         return None
     try:
-        return json.loads(text)
+        marker = json.loads(text)
     except json.JSONDecodeError as exc:
         _log.warning("read_marker: invalid JSON at %s: %s", path, exc)
         return None
+    if not isinstance(marker, dict):
+        _log.warning("read_marker: not a JSON object at %s", path)
+        return None
+    return marker
 
 
 def origin_url(workspace: Path) -> str | None:
@@ -371,4 +375,6 @@ def normalize_slug(raw: str, kind: str | None = None) -> str:
 #   yes/no git call's failure output is its "no", logged at DEBUG instead of
 #   forwarded to stderr, so a successful answer no longer arrives behind a
 #   `fatal: not a git repository` line (DIAGraph, 2026-12-09). (#BO-4300c-2-i) (ADR-018)
+# - 2026-12-28 [python-coder/fast-lane, BO-4600f-3]: a record that is not UTF-8
+#   or not a JSON object is no record; it no longer fails the whole list. (ADR-018)
 # ===========================================================================

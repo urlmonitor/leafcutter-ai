@@ -17,6 +17,7 @@ DECISION HISTORY:
     (step_probe_failed), fork reviews ignored, base-matching choice among several reviews,
     re-look after a failed creation, remote branch compared with the workspace head, REST
     fallback triggered by the denial text only (both markers).
+  - 2026-12-25 [python-coder/DK-900b-1]: The remote branch is compared with the --expect-head commit when one is named.
 """
 
 from __future__ import annotations
@@ -77,7 +78,7 @@ def remote_at_head(session: Session) -> None:
     """The remote branch exists and is at the workspace's head commit; anything else is step_unconfirmed."""
     args = ["ls-remote", "--heads", "origin", session.head]
     proc = session.run("git", args)
-    local = session.run("git", ["rev-parse", "HEAD"]).stdout.strip()
+    local = session.expect_head or session.run("git", ["rev-parse", "HEAD"]).stdout.strip()
     refs: dict[str, str] = {}
     for line in proc.stdout.splitlines():
         sha, _, ref = line.partition("\t")

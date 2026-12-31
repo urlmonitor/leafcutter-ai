@@ -73,6 +73,7 @@ import os
 from pathlib import Path
 
 from build_colors import warn as _warn
+from build_install_guard import guarded_copytree
 from build_shim_env import kept_link
 
 # Hardcoded "build_phases", not __name__: _load_clean_ledger/_save_clean_ledger
@@ -607,10 +608,8 @@ def _create_shim(canonical: Path, source: Path, strategy: str) -> str:
     Returns:
         The method used: ``"symlink"``, ``"copy"``, or ``"copy (symlink failed)"``.
     """
-    import shutil
-
     if strategy == "copy":
-        shutil.copytree(source, canonical, dirs_exist_ok=True)
+        guarded_copytree(source, canonical)
         return "copy"
 
     target = _relative_symlink_target(canonical, source)
@@ -619,7 +618,7 @@ def _create_shim(canonical: Path, source: Path, strategy: str) -> str:
     except (OSError, PermissionError):
         if strategy == "symlink":
             raise
-        shutil.copytree(source, canonical, dirs_exist_ok=True)
+        guarded_copytree(source, canonical)
         return "copy (symlink failed)"
     else:
         return "symlink"
@@ -756,4 +755,7 @@ def _create_file_shim(canonical: Path, source: Path, strategy: str) -> str:
 #   place instead of being replaced by a copy. Both shim loops pass through
 #   here, so build_helpers.py (over its size limit) is untouched.
 #   (#TICKETLESS reason=quick-fix-ac-first) (ADR-018)
+# - 2026-12-24 12:00 [python-coder/BP-1500g-2-iii]: _create_shim copies through
+#   build_install_guard.guarded_copytree, so an edited family item is kept.
+#   (#TICKETLESS reason=fast-lane-bp-1500g-2-iii)
 # ====================================================================

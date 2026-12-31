@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkHandback illustrative mock-record design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.WorkHandback (field descriptions and stored records, v4). Design only: no run command answer or run record with this shape exists. Reason codes are proposed unless an acceptance criterion names one. Rules between fields are the dataset's invariants and are not checked here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string: wh-NN"
+    },
+    "run_id": {
+      "type": "string",
+      "description": "RunFeedbackView.id"
+    },
+    "sent_by": {
+      "type": "string",
+      "enum": [
+        "person",
+        "agent"
+      ],
+      "description": "enum: person | agent"
+    },
+    "role_or_name": {
+      "type": "string",
+      "description": "string: display name or agent role"
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "atlas",
+        "terminal",
+        "session",
+        "host_node"
+      ],
+      "description": "enum: atlas | terminal | session | host_node; session = a chat session (Claude Code or Codex), which always counts as an agent"
+    },
+    "from_step_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: where the run was; null after its end"
+    },
+    "to_step_id": {
+      "type": "string",
+      "description": "string: the earlier step that gets the work"
+    },
+    "feedback": {
+      "type": "string",
+      "description": "string: word for word"
+    },
+    "spot": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string"
+        },
+        "seen": {
+          "type": "string"
+        },
+        "expected": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "place",
+        "seen",
+        "expected"
+      ],
+      "description": "{path, place, seen, expected} | null: the exact spot that does not work"
+    },
+    "write_new_tests": {
+      "type": "boolean",
+      "description": "boolean: new tests are asked for"
+    },
+    "new_tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "before_fix": {
+            "type": "string",
+            "enum": [
+              "failed",
+              "passed"
+            ]
+          },
+          "after_fix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "passed",
+              "failed",
+              null
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "before_fix",
+          "after_fix"
+        ]
+      },
+      "description": "[{path, name, before_fix: failed|passed, after_fix: passed|failed|null}]"
+    },
+    "sent_at": {
+      "type": "string",
+      "description": "ISO-8601 UTC"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "waiting",
+        "running",
+        "finished",
+        "person_asked",
+        "refused"
+      ],
+      "description": "enum: waiting (a running step finishes first) | running | finished | person_asked | refused"
+    },
+    "takes_effect_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ISO-8601 UTC | null: start of the step that gets the work"
+    },
+    "settled_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ISO-8601 UTC | null"
+    },
+    "round": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "integer | null: agents only, counted per matter, whichever step or chat session sends; one that names no earlier item, spot or test counts toward the latest matter with the same target step, and only a different named spot or test starts a new matter; send-backs and questions are counted separately"
+    },
+    "round_limit": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "integer | null: agents only; 3 (decided by the user, 2026-12-25), then the person is asked; \"send it back once more\" allows exactly one further round, then the person is asked again; a person has no limit, and a person's own send-back gives the agents no new rounds on a used-up matter"
+    },
+    "furthest_step_before": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: how far the run had come"
+    },
+    "later_steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "step_id": {
+            "type": "string"
+          },
+          "again": {
+            "type": "string",
+            "enum": [
+              "redone",
+              "checked",
+              "asked"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "passed",
+              "failed",
+              "sent_back",
+              "waiting_human"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "step_id",
+          "again",
+          "result",
+          "note"
+        ]
+      },
+      "description": "[{step_id, again: redone|checked|asked, result: pending|passed|failed|sent_back|waiting_human, note}]: every step after the target that had already been reached, in order"
+    },
+    "step_start_tokens": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "integer | null: start of the step that gets the work"
+    },
+    "allowance_tokens": {
+      "type": "integer",
+      "description": "integer"
+    },
+    "done_mark": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "type": "string"
+        },
+        "while_redoing": {
+          "type": "string"
+        },
+        "after": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "before",
+        "while_redoing",
+        "after"
+      ],
+      "description": "{before, while_redoing, after} | null: null when the requirement was not marked done yet"
+    },
+    "commit": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: new commit"
+    },
+    "pr_effect": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null"
+    },
+    "exchange_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "AgentExchange.id | null: the question that led to it"
+    },
+    "counts_as_approval": {
+      "type": "boolean",
+      "const": false,
+      "description": "boolean: always false"
+    },
+    "reason_code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: PROPOSED codes, except all_new_tests_green_at_baseline (DK-900b-1-ii); earlier_steps_being_redone = refused, because the target still waits to be redone, a send-back to it already waits, or the step that last got work back has not finished"
+    },
+    "detail": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: plain words"
+    }
+  },
+  "required": [
+    "id",
+    "run_id",
+    "sent_by",
+    "role_or_name",
+    "channel",
+    "from_step_id",
+    "to_step_id",
+    "feedback",
+    "spot",
+    "write_new_tests",
+    "new_tests",
+    "sent_at",
+    "state",
+    "takes_effect_at",
+    "settled_at",
+    "round",
+    "round_limit",
+    "furthest_step_before",
+    "later_steps",
+    "step_start_tokens",
+    "allowance_tokens",
+    "done_mark",
+    "commit",
+    "pr_effect",
+    "exchange_id",
+    "counts_as_approval",
+    "reason_code",
+    "detail"
+  ]
+}

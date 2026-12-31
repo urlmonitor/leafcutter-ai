@@ -1,0 +1,235 @@
+id: DK-900b-6-v
+title: The coder may ask once for one missing file
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a build run whose coder was sent the chosen files,
+  When the coder answers, instead of code, that a named file is missing and why,
+  Then the file is checked as a chosen one is, added, and the coder drafts again without
+    losing its own redraft after a failed check,
+  And this happens at most once in a run, and after that a person is asked,
+  And a named file that the run may not write or that is over the allowance stops the run and
+    names it,
+  And the run records the request, its reason and the added file.
+depends_on:
+  - DK-900b-6-iii
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b.yaml
+    relationship: parent
+    status: exists
+    relevance: Routine steps cost no model usage.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1.yaml
+    relationship: related
+    status: exists
+    relevance: The build run; says exactly four model steps.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/state.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_family.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_checks.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_authors.py
+    state: existing
+  - path: docs/product-truth/schemas/standalone-coder-output.schema.json
+    state: existing
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+  - path: tests/kernel/integration/build_run/conftest.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    state: existing
+it_requirements:
+  - 'Declared only to be read, leave them out of the answer: every file below tests/ and unit_tests/.'
+  - docs/product-truth/schemas/standalone-coder-output.schema.json gets an optional needs_file {path, reason}; then
+    files may be empty. build_authors and build_checks accept that reply without contents; the frame tells the coder
+    the form.
+  - The request goes back to implement under its own counter in the state; reuse the choice checks of file_choice.
+test_intent:
+  - clause: the file is checked as a chosen one is, added, and the coder drafts again without losing its own redraft
+      after a failed check
+    needs_test: true
+    reason: The choice step alone reached 72 % in a blind trial.
+  - clause: this happens at most once in a run, and after that a person is asked
+    needs_test: true
+    reason: A bound on cost.
+  - clause: a named file that the run may not write or that is over the allowance stops the run and names it
+    needs_test: true
+    reason: The request must not widen the write scope.
+  - clause: the run records the request, its reason and the added file
+    needs_test: true
+    reason: The data for improving the lookup.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Built by the fast lane (.json schema).
+test_spec:
+  - name: test_one_requested_file_is_added_and_the_redraft_is_kept
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/build_run/file_choice/test_dk_900b_6_v_one_more_file.py. SET-UP
+      as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install, tmp_path,
+      changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      The coder first answers needs_file, then code; a later red green check still gives it its one redraft.'
+    proves_clause: the file is checked as a chosen one is, added, and the coder drafts again without losing its
+      own redraft after a failed check
+    code_file: kernel/graphs/build_run/author_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+  - name: test_a_second_request_asks_a_person
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      Two needs_file answers: implement ran twice, the run waits with retry, redraft, cancel.'
+    proves_clause: this happens at most once in a run, and after that a person is asked
+    code_file: kernel/graphs/build_run/graph.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - drop the once-per-run condition
+      - the gate always allows
+  - name: test_a_request_for_a_forbidden_file_stops
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'needs_file naming config/a.json, a record of the AC store and a 500 KB file: stopped, the file
+      named, nothing written.'
+    proves_clause: a named file that the run may not write or that is over the allowance stops the run and names
+      it
+    code_file: kernel/graphs/build_run/author_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+  - name: test_the_request_is_recorded
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: After the run read_step_runs holds the path and the reason.
+    proves_clause: the run records the request, its reason and the added file
+    code_file: kernel/graphs/build_run/author_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/state.py
+  - kernel/standalone_agent/families/build_family.py
+  - kernel/standalone_agent/families/build_checks.py
+  - kernel/standalone_agent/families/build_authors.py
+  - docs/product-truth/schemas/standalone-coder-output.schema.json
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/conftest.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py
+file_findings:
+  - file: kernel/graphs/build_run/author_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It runs the coder
+    decision: null
+  - file: kernel/graphs/build_run/graph.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The way back to the coder is added here
+    decision: null
+  - file: kernel/graphs/build_run/state.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the counter
+    decision: null
+  - file: kernel/standalone_agent/families/build_family.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It admits the reply
+    decision: null
+  - file: kernel/standalone_agent/families/build_checks.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It checks the reply
+    decision: null
+  - file: kernel/standalone_agent/families/build_authors.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It reads the reply
+    decision: null
+  - file: docs/product-truth/schemas/standalone-coder-output.schema.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It requires at least one file
+    decision: null
+  - file: tests/kernel/integration/build_run/_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/_answers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/conftest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/state.py
+  - kernel/standalone_agent/families/build_family.py
+  - kernel/standalone_agent/families/build_checks.py
+  - kernel/standalone_agent/families/build_authors.py
+  - docs/product-truth/schemas/standalone-coder-output.schema.json
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/conftest.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py

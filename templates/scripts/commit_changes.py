@@ -17,6 +17,9 @@ ARCHITECTURE: Stdlib only. The commit is built in a PRIVATE temporary index
     the shared index are re-synced to HEAD. Structural parents are derived with the
     canonical scripts/ac_store/ac_parent_id.py (never a private copy).
 
+    During a merge, cherry-pick or revert (commit_step_operation.py) the call must
+    cover everything the operation brought in, else it is refused (BO-4500a-6).
+
 CLI: commit_changes.py --message-file FILE [--workspace DIR] PATH [PATH ...]
     (workspace = --workspace DIR, else the current directory)
 
@@ -60,6 +63,10 @@ DECISION HISTORY:
   - 2026-12-23 [python-coder/BO-4500a-4-ii]: The held-index check, staging, checks and
     recording run inside git_write_guard (BO-1600a-1), so overlapping calls in one workspace
     each record only their own commit; an untakeable guard answers step_serialisation_unavailable.
+  - 2026-12-24 12:00 [python-coder/BO-4500a-6]: A call during a merge, cherry-pick or revert must
+    cover everything the operation brought in (commit_step_operation.py). Unlisted files are
+    now found against the first parent and dropping them keeps every parent, because
+    diff-tree lists nothing for a merge commit. (#TICKETLESS reason=fast-lane-BO-4500a-6)
 """
 
 from __future__ import annotations
@@ -84,6 +91,7 @@ from commit_step_base import require_attribution, run_without_input, time_limit
 from commit_step_base import load_contract, lock_refusal, refuse_protected_branch
 from commit_step_parents import parent_candidates
 from commit_step_guard import git_write_guard
+from commit_step_operation import Operation, naming_operation, read_operation, stage_named
 
 _USAGE = (
     "usage: commit_changes.py --message-file FILE [--workspace DIR] [--supervised (--run ID | --ac-id ID)] PATH [PATH ...]\n"
@@ -251,7 +259,7 @@ def _drop_unlisted(root: Path, env: dict, base: str | None, unlisted: list[str],
     old = _git_out(["rev-parse", "HEAD"], root).strip()
     who = _git_out(["log", "-1", "--format=%an%n%ae%n%aI", old], root).splitlines()
     author = {**os.environ, "GIT_AUTHOR_NAME": who[0], "GIT_AUTHOR_EMAIL": who[1], "GIT_AUTHOR_DATE": who[2]}
-    parent_args = ["-p", base] if base else []
+    parent_args = [arg for parent in _git_out(["log", "-1", "--format=%P", old], root).split() for arg in ("-p", parent)]
     proc = _git(["commit-tree", tree, *parent_args], root, author, stdin=msg)
     if proc.returncode != 0:
         raise StepRefusal("step_vcs_error", f"commit-tree failed: {proc.stderr.strip()}")
@@ -314,26 +322,29 @@ def _check_message_file(message_file: str) -> None:
         raise StepRefusal("policy_message_empty", f"message file is empty: {message_file}")
 
 
-def _commit_in_private_index(root: Path, named: list[str], msg_file: str, scratch: Path, limit: float | None = None) -> dict:
+def _commit_in_private_index(root: Path, named: list[str], msg_file: str, scratch: Path, operation: Operation, limit: float | None = None) -> dict:
     """Build HEAD + named paths (+ parents) in a private index and commit it."""
     base_proc = _git(["rev-parse", "--verify", "-q", "HEAD"], root)
     base = base_proc.stdout.strip() if base_proc.returncode == 0 else None
     env, ignored = _scrub_environment(dict(os.environ))
     env = with_project_interpreter(env, root)
     env["GIT_INDEX_FILE"] = str(scratch / "index")
-    _git_out(["read-tree", base] if base else ["read-tree", "--empty"], root, env)
     parents = parent_candidates(named, root)
-    _git_out(["update-index", "--add", "--remove", "--", *named, *parents], root, env)
+    operation.require_usable([*named, *parents])
+    _git_out(["read-tree", base] if base else ["read-tree", "--empty"], root, env)
+    stage_named(root, env, operation, [*named, *parents])
     changed = _changed_vs_base(root, env, base)
     paths = [p for p in named if p in changed]
     if not paths:
         return _answer("nothing_to_commit", reason_code="nothing_changed", reason="named paths have no changes")
+    operation.require_complete([*named, *parents])
     added = [p for p in parents if p in changed]
     failure, fixed = _run_checks_and_commit(root, env, msg_file, [*named, *parents], limit)
     extra = {"autofixed": fixed, "skip_request_ignored": ignored}
     if failure is not None:
         return {**failure, **extra}
-    return {**_finish(root, env, base, paths, added, msg_file), **extra}
+    concluded = named if operation.name else []  # brought-in files left unchanged need the re-sync too
+    return {**_finish(root, env, base, paths, added, concluded), **extra}
 
 
 def _scrub_environment(env: dict) -> tuple[dict, list[str]]:
@@ -445,16 +456,17 @@ def _failed_commit(root: Path, env: dict, output: str, carried: list[str]) -> di
     return _answer("hook_failed", hook_name=check, failing_files=named_in_output, reason_code="check_failed", reason=output.strip()[-400:], hook_output=output, remedy=handoff["remedy"] if handoff else None, handoff=handoff)
 
 
-def _finish(root: Path, env: dict, base: str | None, paths: list[str], added: list[str], msg_file: str) -> dict:
+def _finish(root: Path, env: dict, base: str | None, paths: list[str], added: list[str], concluded: list[str]) -> dict:
     """Drop any check-staged strays from the commit, sync the shared index, answer."""
     listed = set(paths) | set(added)
-    files = _git_out(["diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-z", "HEAD"], root)
+    against = [base, "HEAD"] if base else ["--root", "HEAD"]  # the first parent, also for a merge commit
+    files = _git_out(["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", *against], root)
     unlisted = sorted(p for p in files.split("\0") if p and p not in listed)
     sha = _git_out(["rev-parse", "HEAD"], root).strip()
     if unlisted:
         message = _git_out(["log", "-1", "--format=%B", sha], root)
         sha = _drop_unlisted(root, env, base, unlisted, message)
-    _sync_shared_index(root, sorted(listed))
+    _sync_shared_index(root, sorted(listed | set(concluded)))
     return _answer("committed", sha=sha, paths=sorted(set(paths) | set(added)), added_parents=added, unlisted_changes=unlisted)
 
 
@@ -499,13 +511,16 @@ def _checked_run(request: Request) -> dict:
         except OSError as exc:
             raise StepRefusal("step_serialisation_unavailable", f"the git-write guard could not be taken: {exc}") from exc
         _refuse_held_index(root)
-        tracked = _known_paths(root)
-        named = validate_paths(entries, cwd, root, tracked)
-        scratch = Path(tempfile.mkdtemp(prefix="commit_changes_"))
-        try:
-            return _commit_in_private_index(root, named, str(Path(message_file).resolve()), scratch, limit)
-        finally:
-            shutil.rmtree(scratch, ignore_errors=True)
+        operation = read_operation(root)
+        with naming_operation(operation.name):
+            tracked = _known_paths(root) | operation.brought_in  # every missing file can be named
+            named = validate_paths(entries, cwd, root, tracked)
+            scratch = Path(tempfile.mkdtemp(prefix="commit_changes_"))
+            try:
+                result = _commit_in_private_index(root, named, str(Path(message_file).resolve()), scratch, operation, limit)
+            finally:
+                shutil.rmtree(scratch, ignore_errors=True)
+        return {**result, "operation": operation.name}
 
 
 def run(argv: list[str]) -> dict:
@@ -516,7 +531,7 @@ def run(argv: list[str]) -> dict:
         require_attribution(request.supervised, request.run, request.ac_id)  # before anything is staged
         return {**_checked_run(request), "run": request.run, "ac_id": request.ac_id}
     except StepRefusal as refusal:
-        return _answer("refused", reason_code=refusal.code, reason=refusal.reason)
+        return _answer("refused", reason_code=refusal.code, reason=refusal.reason, **refusal.fields)
 
 
 def _safe_run(args: list[str]) -> dict:

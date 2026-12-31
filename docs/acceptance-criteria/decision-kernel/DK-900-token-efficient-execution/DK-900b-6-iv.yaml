@@ -1,0 +1,181 @@
+id: DK-900b-6-iv
+title: What the run cannot build is named in the pull request or stops it early
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a build run that works from the chosen files,
+  When the choice holds more than the run can build,
+  Then a documentation page the change would need is not built and does not stop the run, and is
+    named as an open point in the pull request,
+  And a needed .json, .yml, .yaml or .js file still stops the run before any test is written and
+    is named,
+  And a choice that does not fit the authors' token allowance stops the run before any test is
+    written and says to split the requirement.
+depends_on:
+  - DK-900b-6-iii
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b.yaml
+    relationship: parent
+    status: exists
+    relevance: Routine steps cost no model usage.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1.yaml
+    relationship: related
+    status: exists
+    relevance: The build run; says exactly four model steps.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/build_run/file_choice/step.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/delivery_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/state.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+  - path: tests/kernel/integration/build_run/conftest.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    state: existing
+it_requirements:
+  - 'Declared only to be read, leave them out of the answer: every file below tests/ and unit_tests/.'
+  - Documentation means .md files. The open points are a state key that delivery_steps._body writes into the pull
+    request.
+  - The size is measured with the authors' own prompt functions before the first author step.
+test_intent:
+  - clause: a documentation page the change would need is not built and does not stop the run, and is named as an
+      open point in the pull request
+    needs_test: true
+    reason: Code and docs are two runs.
+  - clause: a needed .json, .yml, .yaml or .js file still stops the run before any test is written and is named
+    needs_test: true
+    reason: The run cannot write them.
+  - clause: a choice that does not fit the authors' token allowance stops the run before any test is written and
+      says to split the requirement
+    needs_test: true
+    reason: It would fail later and cost more.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Buildable by the build run once DK-900b-6-iii is merged (.py only).
+test_spec:
+  - name: test_a_needed_page_is_an_open_point_of_the_pull_request
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/build_run/file_choice/test_dk_900b_6_iv_open_points.py. SET-UP
+      as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install, tmp_path,
+      changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. change holds docs/how-to/x.md beside code: the run commits without it and
+      the pull request body names it under ''Open points''.'
+    proves_clause: a documentation page the change would need is not built and does not stop the run, and is named
+      as an open point in the pull request
+    code_file: kernel/graphs/build_run/delivery_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+  - name: test_a_configuration_file_still_stops
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. docs page plus config/a.json: stopped, the .json file named.'
+    proves_clause: a needed .json, .yml, .yaml or .js file still stops the run before any test is written and is
+      named
+    code_file: kernel/graphs/build_run/file_choice/step.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+    must_catch:
+      - treat every file the run cannot write as an open point
+      - the gate always allows
+  - name: test_a_choice_over_the_allowance_stops_before_the_tests
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. Chosen files of 500 KB: stopped before write_failing_tests, the remedy says
+      to split.'
+    proves_clause: a choice that does not fit the authors' token allowance stops the run before any test is written
+      and says to split the requirement
+    code_file: kernel/graphs/build_run/file_choice/step.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/graphs/build_run/delivery_steps.py
+  - kernel/graphs/build_run/state.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/conftest.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py
+file_findings:
+  - file: kernel/graphs/build_run/delivery_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It writes the pull request body
+    decision: null
+  - file: kernel/graphs/build_run/state.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the open points
+    decision: null
+  - file: tests/kernel/integration/build_run/_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/_answers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/conftest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/build_run/delivery_steps.py
+  - kernel/graphs/build_run/state.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/conftest.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py

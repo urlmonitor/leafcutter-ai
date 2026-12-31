@@ -302,6 +302,7 @@ class TestBP600WorkflowFullRunTopology:
         assert _labels(result) == [
             "resolve-maker-path",  # BO-4300a-1-ia: the one maker-path probe (consumer_drift)
             "workspace-ensure",
+            "catch-up-precheck",  # BO-4500d-6-iv: the install must hold the catch-up step
             "guard-checks",
             "ac-creation",
             # BO-4400f-1: the shell step that creates this run's labelled scratch

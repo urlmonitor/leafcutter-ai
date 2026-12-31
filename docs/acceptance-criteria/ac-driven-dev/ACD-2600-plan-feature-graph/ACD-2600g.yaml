@@ -1,0 +1,99 @@
+id: ACD-2600g
+title: "Plan big changes as reliably as small ones"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ac_store
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Large requests are planned as dependably as small ones, piece by piece.
+
+  Before anything is written, planning arranges the new requirements so they fit the
+  existing structure and shows you any split at the decision where you approve it,
+  so nothing you approved is turned away afterwards. Big requests are worked through
+  in pieces, and a piece that comes back lost or unreadable is reported to you,
+  never kept as if it were empty.
+depends_on:
+  - ACD-2600
+  - ACD-2600a
+  - ACD-2600c
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600g-1
+  - ACD-2600g-2
+  - ACD-2600g-3
+  - ACD-2600g-4
+  - ACD-2600g-5
+implemented_by: []
+documentation_triggers:
+  - how-to
+  - sequence-diagram
+change_target:
+  - code
+  - prompt
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 24 = gap G3 + gap G4 from the sizing audit of /plan-feature on
+  origin/main 2a908f231 (could one run derive ACs from three screenless workspace
+  flows, ~110 scenarios? No). Durable evidence:
+  ~/backups/plan-feature-graph/plan-feature-graph-gaps-1-6.md. Line numbers refer to
+  origin/main templates/workflows-js/plan-feature.js.
+
+  G3, THE TREE IS PLANNED TO FIT BEFORE ANYTHING IS WRITTEN.
+    - Limits: scripts/commit_guardian/check_ac_limits.py hard-blocks more than 7 L1s
+      per L0 and more than 5 L2s per L1 (tested as child_count > limit); a
+      child_limit_override is a temporary escape hatch and must not be used to make a
+      run fit.
+    - Before any record is written, the PO / BA plan places derived ACs under as many
+      L1s (and, when needed, a new sibling L0) as the limits require, using the
+      ac-tree-split skill's patterns (A: horizontal sibling L0; C: intermediate L1
+      split). The plan counts existing children in the store, not only the run's own.
+    - The split is part of the gate payload (decision 8: artifact_paths, BO-4600a, and
+      per-gate options), so the person approves the shape, not only the content.
+    - A commit refused after approval must not happen for a tree-limit reason: the
+      limits are checked on the planned tree before the gate, and again on the
+      proposal batch before ACS-1900 lands it.
+    - Evidence: flow-derived ACs are told to sit under the run's one parent_l1_id
+      (:2486-2491); a refused stage commit ends the run in error (:2602-2608), after
+      the person approved.
+
+  G4, AUTHORING IN BOUNDED UNITS, EACH REPLY CHECKED.
+    - The BA stage and test design run once per unit (per L1 of the planned tree, or
+      per flow slice), each unit sized to fit one agent invocation's context.
+    - Each unit's reply is validated (typed result, schema-valid proposal batch);
+      the ids each unit wrote are recorded in run state per unit.
+    - An unparseable or missing reply is a typed failure of THAT unit, handled by the
+      general failure modes (BO-4600e: M1 retry, M2 failure gate; decision 39), never
+      converted to "wrote nothing" (ACD-2600g-3). Completed units are kept; resume
+      re-runs only the failed unit.
+    - Approval, commit and the PR body list exactly the union of recorded unit ids.
+    - Flow v3 (plan-a-feature-langgraph) already runs authorBa and designTests once
+      per planned unit (their step scenarios say so) and has the unitReplyLost branch;
+      no flow change is still needed for the fan-out.
+    - Evidence: one BA dispatch per stage reads all flows (554 KB for the three
+      workspace flows), the 184 KB dataset and its 1,058-line template, and returns
+      one JSON (:2466-2501); business-analyst.md:667-680 assumes a checkpointing
+      orchestrator that does not exist; an unparseable reply becomes written = []
+      (:2503-2512), so committed files are never approved or listed in the PR
+      (:2729).
+    - Depends on DK-700 typed results (PARTIAL batches) through BO-4600e-5.
+
+  NEIGHBOURS. Contradicted existing ACs and multi-flow back-links are ACD-2600d (G6,
+  G2). The rule-check repair budget is ACD-2600a (G5).

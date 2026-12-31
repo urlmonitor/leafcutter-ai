@@ -50,6 +50,8 @@ FAMILY_RECORD_READABLE = "record readable"
 DISPOSITION_FIXED = "fixed"
 DISPOSITION_DECISION = "needs a decision"
 DISPOSITION_FAILED = "failed"
+#: The detail of a finding that says the check broke, not that the record is wrong (DK-900d-2-iv).
+CHECK_ERROR = {"kind": "check-error"}
 DISPOSITION_NOT_EVALUATED = "not evaluated"
 BLOCKERS = frozenset({DISPOSITION_DECISION, DISPOSITION_FAILED})
 

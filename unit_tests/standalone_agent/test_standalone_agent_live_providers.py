@@ -41,10 +41,10 @@ def _envelope():
         "total_cost_usd": 0.19,
         "result": json.dumps({"criteria": [
             {"node": "detail", "title": "Choose a plant", "given": "an in-stock plant",
-             "when": "the customer opens its detail page", "then": "they can add it to the cart"},
+             "when": "the customer opens its detail page", "then": ["they can add it to the cart"]},
             {"node": "notify", "title": "Ask about restocking", "given": "an out-of-stock plant",
              "when": "the customer opens its detail page",
-             "then": "the add-to-cart button is replaced by a Notify me action"},
+             "then": ["the add-to-cart button is replaced by a Notify me action"]},
         ]}),
     }
 
@@ -255,13 +255,13 @@ def test_failed_or_blocked_live_call_never_publishes_or_falls_back_to_scripted(
     elif defect == "duplicate_node":
         drafts[1]["node"] = "detail"
     elif defect == "blank_clause":
-        drafts[1]["then"] = "  "
+        drafts[1]["then"] = ["  "]
     elif defect == "requested_tool":
         response["permission_denials"] = [{"tool_name": "Bash"}]
     elif defect == "missing_turns":
         del response["num_turns"]
     elif defect == "extra_turn":
-        response["num_turns"] = 2
+        response["num_turns"] = 5  # one over the limit of an answer by tool
     elif defect == "invalid_turns":
         response["num_turns"] = True
     elif defect == "over_budget":

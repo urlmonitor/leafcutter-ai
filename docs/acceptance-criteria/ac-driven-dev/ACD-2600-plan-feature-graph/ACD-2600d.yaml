@@ -1,0 +1,135 @@
+id: ACD-2600d
+title: "New requirements fit what's already there"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+  - ac_store
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  New requirements point to the right flow and never quietly contradict old ones.
+
+  Before requirements are written, planning settles whether the request needs no
+  flow, uses an existing one (you confirm it with one quick question), extends one,
+  or needs a new one, and every new requirement shows the flow it was written
+  against. Any existing requirement the new work contradicts is named to you, and
+  with your approval it is retired, replaced or amended in the same planning.
+depends_on:
+  - ACD-2600
+  - DK-700a
+  - ACS-1800
+doc_links:
+  - path: docs/architecture/adrs/ADR-023-product-truth-flow-first-upstream-layer.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by:
+- reason: 'broadened from "Requirements linked to the right flow, or deliberately to none"
+    to "New requirements fit what''s already there": keeps the flow-link outcome and adds
+    G6 (contradicted existing requirements are named and, with the person''s approval,
+    retired, superseded or amended in the same run). G1, G2 and draft-flow handling
+    recorded as BA inputs for L2s under this L1.'
+  date: '2026-12-22'
+  by: product-owner
+  directed_by: user
+superseded_by: null
+covered_by:
+  - ACD-2600d-1
+  - ACD-2600d-2
+  - ACD-2600d-3
+  - ACD-2600d-4
+  - ACD-2600d-5
+implemented_by: []
+documentation_triggers:
+  - sequence-diagram
+  - reference-doc
+change_target:
+  - code
+  - prompt
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 10 (three kinds of BA run), decision 15 (flow relation), decision
+  16 (JS link bug), decision 25 (broadened to G6), decisions 26-27 (G1, G2 and draft
+  flows as L2s under this L1). Gap evidence: ~/backups/plan-feature-graph/
+  plan-feature-graph-gaps-1-6.md (line numbers refer to origin/main plan-feature.js).
+
+  1. FLOW RELATION (decision 15).
+    - A deterministic lookup node collects candidate flows and flow nodes from the
+      links of the parent AC and its siblings, plus entity overlap. It must not rely
+      only on index.json by_component, which lacks ac-store and build-orchestration.
+    - pt-classifier then sets flow_relation (none / cite / extend / create) with
+      reference_flow and nodes.
+    - A "cite" is confirmed by the person at a light gate (same answer path as every
+      gate, DK-900f-1 and DK-900f-5).
+    - What the BA receives: none -> no flow; cite -> the flow plus at least one node;
+      extend or create -> flow-author runs first.
+    - Reconciliation runs whenever a flow is in the assignment. Trigger: "any stage
+      wrote a .flow.json" (not "the flow stage ran").
+    - The classifier's needs_flow definition and its eval set must cover data flows.
+    - New ACs carry the link to the cited or written flow: the graph-side fix for the
+      JS link bug.
+    DK-700 SIDE (another session; depends_on DK-700a): the runner and assignment
+    schema make flow fields depend on flow_relation and check mock_data only when the
+    flow declares a mock_data_ref. Closes the flow's authorBa missing binding
+    "Business-analyst assignment on the no-product-truth path".
+
+  2. CONTRADICTED REQUIREMENTS, G6 (decision 25).
+    - When the new work changes behaviour existing ACs specify, the BA names each
+      contradicted AC and proposes retire, supersede or amend per AC.
+    - The person approves per AC at the BA gate (the proposals are part of the gate
+      payload with their repo paths, decision 8; artifact_paths is BO-4600a's).
+    - Approved changes are applied in the same run and committed with the new ACs,
+      parent staged with child (CLAUDE.md "AC-store commits"). Field changes on
+      existing records (superseded_by, status, req_status, amended_by) go through the
+      ACS-1800 writer; new records land through ACS-1900.
+    - Write-locked fields (criteria, title, depends_on, req_status) may only be
+      changed by an authorized writer identity (check_ac_governance.py); the graph
+      must run the change under the BA / PO identity, not a step-script identity.
+    - Evidence: only the covered -> amend route lets it-po edit existing records
+      (:2096-2097, :2498); the BA gets no amend list; nothing sets superseded_by except
+      an it-po split (it-po.md:581). Live example: the workspace redesign contradicts
+      BO-4300g(-1..3), BO-4400a-1, -1-i, -3, -3-i and BO-4400g-4, all todo or approved.
+
+  3. BA INPUTS FOR L2s UNDER THIS L1 (decisions 26-27).
+    - G1, a flow without screens is its own route. A request whose product truth is a
+      flow plus mock data but no screen (CLI, pipeline, maker verbs) gets flow
+      authoring and flow-derived ACs, and NO mockup step. Evidence:
+      OUTCOME_TO_STAGES (:950-956) has flow only in "full-set", which forces a mockup;
+      pt-classifier.md:91-104 defines a flow as a journey "across more than one
+      screen"; with outcome mock-data-only or none, ptFlowProduced stays false, so the
+      BA gets no flow instruction (:2478) and reconciliation never runs. The
+      classifier's stage set must offer flow without mockup.
+    - G2, several flows per run. One run may derive ACs from N flows and write
+      back-links into each, keyed by (flow id, node id), never node id alone.
+      Evidence: recoverFlowRefFromCommit returns the first .flow.json of the newest
+      FLOW commit (:1257-1299); reconciliation runs once with one --flow and a map
+      keyed by node id only (:1321-1339); apply_flow_backlinks.py:197 skips unknown
+      ids with a warning; node ids repeat across flows (4 shared ids in the workspace
+      flows).
+    - Draft flows are not approved. The BA must treat a flow with readiness: draft as
+      a draft: it may derive from it only after the flow was approved at its gate in
+      this run, or cite it as draft. Evidence: flows are readiness: draft, but
+      business-analyst.md:277-283 calls them approved.
+
+  EVIDENCE, no-flow study (do NOT bake these figures into criteria): 29 runs, about 15
+  needed no flow, about 9 should have cited an existing flow (0 linked), 5 created or
+  extended one (DK-700a-5 went wrong). JS defects not to carry over:
+  plan-feature.js:2141 ignores classifier.decision and classifier.extends; the BA gets
+  a flow only when ptFlowProduced (:2478-2492, set only at stage "flow");
+  runFlowReconciliation runs only when ptFlowProduced (:2615). 19 of 33 flows have no
+  mock_data_ref.
+
+  NOT HERE. Filing the KI for the JS link bug (decision 16) is a known-issues task, not
+  an AC. The backfill of the roughly 224 unlinked existing ACs is a separate one-off
+  job to be scheduled later. Fitting new ACs inside the tree limits is ACD-2600g.

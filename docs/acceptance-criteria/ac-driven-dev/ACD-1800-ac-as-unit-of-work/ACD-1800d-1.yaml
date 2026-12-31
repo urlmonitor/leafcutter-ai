@@ -2,7 +2,7 @@ id: ACD-1800d-1
 components:
   - ac_driven_dev
   - ac_store
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "A requirement records, per deliverable, the concrete artifact that delivered it, navigable both ways"
 component: ac-driven-dev
@@ -12,16 +12,17 @@ req_status: draft
 work_status: todo
 roadmap_phase: phase_acbuild_2a_unit_of_work
 criteria: |
-  Given a requirement with a code deliverable and a tests deliverable that have both
-    been produced,
+  Given a requirement with a code deliverable and a documentation deliverable that
+    have both been produced,
   When the requirement is inspected after the work is done,
   Then the requirement records, for the code deliverable, the concrete artifact that
     delivered it,
-  And it records, for the tests deliverable, the concrete artifact that delivered it,
+  And it records, for the documentation deliverable, the concrete artifact that
+    delivered it,
   And each recorded reference points at the canonical source per ACD-1600d,
   And following the recorded reference connects the requirement to its delivering
     artifact, and the artifact back to the requirement it satisfied.
-depends_on: [ACD-1800d]
+depends_on: [ACD-1800d, ACD-1800a-1]
 doc_links:
   - path: docs/reference/ac-schema.md
     relationship: describes
@@ -31,42 +32,138 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: config/ac_store_schema.json
+    state: existing
+  - path: scripts/ac_store/_gtfa_implemented_by.py
+    state: existing
+  - path: scripts/ac_store/generate_ticket_from_ac.py
+    state: existing
 it_requirements:
-  - "Each deliverable on a completed requirement must record the concrete artifact that delivered it (implemented_by at deliverable grain); the record must be navigable both ways (requirement->artifact and artifact->requirement)."
-  - "Each recorded reference MUST resolve to the canonical hand-edited source under templates/ or scripts/ per ACD-1600d -- never a build-output/deployed copy under .claude/ or the workspace-parent mirror. Reuse the ACD-1600d canonical-source resolver; do NOT inline a second copy (drift risk)."
-  - "Carry-forward + reframing of ACD-400b-2 (implemented_by back-reference) at AC/deliverable grain; ACD-400b-2 stays active and is not superseded."
+  - "THE FIELD, AND WHO OWNS IT. The per-deliverable back-reference (the 'implemented_by at deliverable grain' that delivers_to names) is a new optional key on each deliverables[] item, delivered_by: a non-empty list of repo-root-relative canonical paths. This record owns it: ACD-1800a-1 creates the item ({kind, craft}, additionalProperties false) and ACD-1800b-1a adds only signoff, so this record adds delivered_by to that item shape in config/ac_store_schema.json, additively (ADR-026 rule 1), and both validation paths (jsonschema and the fallback) accept and type-check it the same way they treat the item's other keys. The top-level implemented_by keeps its ticket-path meaning (ACD-400b-2), unchanged."
+  - "DIRECTIONS. Requirement to artifact is the only stored data: deliverables[i].delivered_by on the AC record. Artifact to requirement is derived, never stored: a lookup over the AC store's deliverables[].delivered_by returns, for a canonical path, the requirement id and deliverable kind it delivered. Nothing is written into the artifact, and no second index file or reverse copy is kept (one owner)."
+  - "Each recorded path MUST be the canonical hand-edited source under templates/ or scripts/ -- never a build-output/deployed copy under .claude/ or the workspace-parent mirror. Reuse the canonicaliser that _gtfa_implemented_by.py already applies to the ticket-grain implemented_by write (_canonicalise_to_repo_relative, aliased from _gtfa_paths.py; test-designer file finding) for relativising; do NOT inline a second copy. That function only relativises, so after it the write REFUSES (names the path, writes nothing) any path under .claude/ or the workspace-parent mirror rather than mapping it to its source: refusing is the smaller, fail-loud choice, and mapping deployed copies back to templates/ or scripts/ is left to the unbuilt ACD-1600d resolver. The ACD-1600d canonical-source resolver named before is not built (ACD-1600d-1 and ACD-1600d-2 are todo; their pointer-quality check is planned in scripts/ac_store/validate_ac.py, resolved from the build deploy map), so this record does not wait for it and does not add it."
+  - "Carry-forward + reframing of ACD-400b-2 (implemented_by back-reference) at AC/deliverable grain; ACD-400b-2 stays active and is not superseded, and the existing ticket-grain write (targeted block rewrite, canonicalise-then-dedup, no-op when unchanged) keeps its behaviour."
   - "Ship advisory (warn) before required, and grandfather schema_version < 2 (ADR-026 rules 3-4)."
-  - "Canonical source only: scripts/ac_store/ (the writer in generate_ticket_from_ac.py plus the resolver/validator); never a deployed copy."
+  - "Canonical source only: config/ac_store_schema.json and scripts/ac_store/; never a deployed copy. New write and lookup logic goes in a _gtfa_* sibling (_gtfa_implemented_by.py), not in generate_ticket_from_ac.py, which stays under its 400-line limit and keeps every existing name re-exported (tests and ac_coverage_resolver.py reach into it by attribute)."
+  - "A delivering-artifact reference is not a proof (decisions D3 and D6). Deliverable kinds are the shared change_target vocabulary with no tests kind, so test files are never recorded as a deliverable or as the delivering artifact of one; the proof of a code item stays with the existing done proof (its covering tests), and a recorded proof for a non-code deliverable lives only in BO-3500c-1's path-keyed proof_receipts[]. This record writes no receipt and copies no proof content into the back-reference."
 delivers_to:
   agent: python-coder
-  contract: "Per-deliverable back-reference (implemented_by at deliverable grain) that resolves to canonical hand-edited source and is navigable both ways; consumed by the canonical-source edge case ACD-1800d-1-i."
+  contract: "Per-deliverable back-reference (deliverables[].delivered_by, the implemented_by at deliverable grain) that resolves to canonical hand-edited source and is navigable both ways; consumed by the canonical-source edge case ACD-1800d-1-i."
 expects_from:
   ac_id: ACD-1800a-1
-  contract: "deliverables[] checklist items ({kind, craft}) that each per-deliverable back-reference attaches to."
+  contract: "deliverables[] checklist items ({kind, craft}, kind resolved by $ref to the shared change_target $defs enum: code|schema|ui|infrastructure|pipeline|prompt|model|config|docs|dependency|diagram, no tests) that each per-deliverable back-reference attaches to."
+test_intent:
+  - clause: 'the requirement records, for the code deliverable, the concrete artifact that delivered it'
+    needs_test: true
+    reason: The per-deliverable write is new behaviour, and only re-reading the record from disk shows the path landed on the code item and not elsewhere.
+  - clause: 'it records, for the documentation deliverable, the concrete artifact that delivered it'
+    needs_test: true
+    reason: Each deliverable keeps its own reference, and a write that targets only the first item or overwrites a sibling would be missed without a second deliverable.
+  - clause: 'each recorded reference points at the canonical source per ACD-1600d'
+    needs_test: true
+    reason: A deployed .claude/ copy or a mirror path given as input must be stored as the canonical source, which only feeding such a path to the writer shows.
+  - clause: 'following the recorded reference connects the requirement to its delivering artifact, and the artifact back to the requirement it satisfied'
+    needs_test: true
+    reason: The reverse direction is derived by a lookup over the store, so only resolving an artifact path back to its requirement id shows the link works both ways.
 test_spec:
   - name: test_code_deliverable_records_delivering_artifact
+    proves_clause: "the requirement records, for the code deliverable, the concrete artifact that delivered it"
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "A completed requirement records, for its code deliverable, the concrete artifact that delivered it."
-  - name: test_tests_deliverable_records_delivering_artifact
+    angle: reachability
+    description: "Real CLI as a subprocess (python scripts/ac_store/generate_ticket_from_ac.py --ac <id> --ac-root <tmp store> --tickets-root <tmp tickets>) on a record whose checklist holds a code and a docs deliverable: the AC file re-read from disk records, in the code item's delivered_by list, the repo-relative path of the artifact that delivered it, and every line outside the written block is byte-identical to before."
+    code_file: scripts/ac_store/generate_ticket_from_ac.py
+  - name: test_docs_deliverable_records_delivering_artifact
+    proves_clause: "it records, for the documentation deliverable, the concrete artifact that delivered it"
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "A completed requirement records, for its tests deliverable, the concrete artifact that delivered it."
-  - name: test_backref_resolves_to_canonical_source
+    angle: criterion
+    description: "Replaces test_tests_deliverable_records_delivering_artifact. On the same record the documentation deliverable also records its own delivering artifact (a docs/ path), independently of the code item: recording one leaves the other's slot untouched."
+    code_file: scripts/ac_store/_gtfa_implemented_by.py
+  - name: test_deliverable_backref_resolves_to_canonical_source
+    proves_clause: "each recorded reference points at the canonical source per ACD-1600d"
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "Each recorded per-deliverable reference resolves to the canonical source per ACD-1600d, not a build-output copy."
-  - name: test_backref_navigable_both_ways
+    angle: criterion
+    description: "Renamed from test_backref_resolves_to_canonical_source (that name is also used by ACD-1800d-1-i). An absolute, ./-prefixed or backslash form of a templates/ or scripts/ path is stored as the same repo-relative string wherever the checkout or worktree sits, and a delivering artifact given as a deployed .claude/ copy or a workspace-parent mirror path is never stored as such (refused, or stored as the templates/ or scripts/ source). The existing _canonicalise_to_repo_relative only relativises paths and extracts a tickets/ segment, so mapping a .claude/ copy to its source is new logic that this test pins."
+    code_file: scripts/ac_store/_gtfa_implemented_by.py
+  - name: test_deliverable_backref_navigable_both_ways
+    proves_clause: "following the recorded reference connects the requirement to its delivering artifact, and the artifact back to the requirement it satisfied"
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "Following the reference connects the requirement to its delivering artifact, and the artifact back to the requirement it satisfied."
+    angle: real_artifact
+    description: "Renamed from test_backref_navigable_both_ways. Against the AC file the CLI actually wrote: following the recorded reference from the requirement reaches an existing file, and from that artifact the requirement id is recoverable, so the link works in both directions."
+    code_file: scripts/ac_store/generate_ticket_from_ac.py
+  - name: test_delivered_by_key_is_accepted_and_type_checked_by_both_validation_paths
+    proves_clause: "the requirement records, for the code deliverable, the concrete artifact that delivered it"
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: "A record whose deliverables[] item carries delivered_by as a non-empty list of strings validates through both the jsonschema path and the manual fallback of validate_ac_schema.py; a string instead of a list, an empty list, or a non-string entry is refused by both paths with the same verdict, and a record whose items omit delivered_by stays valid (the key is optional, ADR-026 rule 1)."
+    code_file: config/ac_store_schema.json
+  - name: test_deliverable_backref_never_records_a_test_file_or_proof_content
+    proves_clause: "each recorded reference points at the canonical source per ACD-1600d"
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Decisions D3 and D6: handing the writer a unit_tests/ path as a deliverable's delivering artifact is refused or not recorded as a deliverable's artifact, and a recorded back-reference carries only the artifact path, with no outcome, instrument or invocation fields."
+    code_file: scripts/ac_store/_gtfa_implemented_by.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_gtfa_implemented_by.py
+  - scripts/ac_store/generate_ticket_from_ac.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - scripts/ac_store/_gtfa_paths.py
+  - config/ac_store_schema.json
+  - scripts/ac_store/validate_ac_schema.py
+file_findings:
+  - file: config/ac_store_schema.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the AC record schema (top-level additionalProperties false, top-level implemented_by a plain string array of ticket-grain paths) and has no deliverables[] item yet, so delivered_by is added to the item that ACD-1800a-1 creates and never to the top-level implemented_by, which must keep its meaning."
+    decision: null
+  - file: scripts/ac_store/_gtfa_implemented_by.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It holds the ticket-grain implemented_by write (targeted block rewrite, dedup, no-op when unchanged) and aliases the canonicaliser _canonicalise_to_repo_relative from _gtfa_paths.py, which the per-deliverable write must reuse rather than copy; that function only relativises a path and extracts a tickets/ segment, so rejecting or mapping a .claude/ copy is new logic and the existing ticket-grain behaviour must not change."
+    decision: null
+  - file: scripts/ac_store/generate_ticket_from_ac.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the shell that wires and re-exports the _gtfa_* siblings and calls the back-reference write, and its docstring says about 80 tests and ac_coverage_resolver.py reach into it by attribute and that it must stay under 400 lines, so new logic goes in a sibling and every existing name stays re-exported."
+    decision: null
+file_findings_opened_files:
+  - config/ac_store_schema.json
+  - scripts/ac_store/_gtfa_paths.py
+  - scripts/ac_store/_gtfa_implemented_by.py
+  - scripts/ac_store/generate_ticket_from_ac.py
 origin_agent: BrainCandy
 created: 2026-08-11
-amended_by: []
+amended_by:
+  - date: 2026-12-23
+    agent: business-analyst
+    reason: "User decision D3 (recorded on BO-3500c-2 and ACD-1800a-1): a test is never a deliverable kind. The scenario used 'a code deliverable and a tests deliverable' and recorded a delivering artifact for the tests deliverable. Replaced with a documentation deliverable. Behaviour unchanged: each produced deliverable records its delivering artifact at the canonical source, navigable both ways. The test files that prove the code item are its proof, not a deliverable; where a proof is recorded is BO-3500c-1's path-keyed proof_receipts (user decision D6), not this back-reference. criteria only. Stale for the IT PO: test_spec test_tests_deliverable_records_delivering_artifact (name and description) still names a tests deliverable."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Aligned with the BA's 2026-12-23 rewording (documentation deliverable replaces the tests deliverable) and decisions D1, D3 and D6. criteria, readiness, work_status, depends_on and test_spec untouched. it_requirements: new entry that a delivering-artifact reference is not a proof, test files are never a deliverable or its delivering artifact, and receipts live only in BO-3500c-1's proof_receipts. expects_from: kind resolved to the eleven-value shared change_target $defs, no tests. No other field named a tests deliverable. Still stale, for the test-designer: test_spec test_tests_deliverable_records_delivering_artifact (name and description) names a tests deliverable; per the criteria it should cover the documentation deliverable."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Grounding gaps from the test-designer. criteria, readiness, work_status, depends_on, test_spec, delivers_to and expects_from untouched. it_requirements: the back-reference is a new optional deliverables[] item key, delivered_by (non-empty list of canonical repo-relative paths), owned by this record and added to the item shape in config/ac_store_schema.json (ACD-1800a-1 owns the item, ACD-1800b-1a only signoff); requirement to artifact is stored, artifact to requirement is a store lookup with nothing written to the artifact and no reverse copy; canonicalisation reuses the canonicaliser in _gtfa_implemented_by.py, because the ACD-1600d resolver is unbuilt (ACD-1600d-1/-2 todo, planned in scripts/ac_store/validate_ac.py); new logic goes in the _gtfa_ sibling, generate_ticket_from_ac.py stays under 400 lines. declared_files: config/ac_store_schema.json (existing) added, block moved before it_requirements. notes updated."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Rule-check finding (no test_intent). test_intent added, one entry per Then/And clause of the criteria (4, all needs_test true). criteria, test_spec and file_findings untouched."
 superseded_by: null
 covered_by:
   - ACD-1800d-1-i
@@ -83,3 +180,9 @@ notes: |
   IT-PO enrichment (2026-08-12): writer + resolver surface in scripts/ac_store/
   (generate_ticket_from_ac.py plus the shared ACD-1600d canonical-source resolver);
   aligned with edge child ACD-1800d-1-i; added ac_store to graph components.
+
+  IT-PO re-grounding (2026-12-23): the back-reference is the deliverables[] item key
+  delivered_by, added by this record to config/ac_store_schema.json. Requirement to
+  artifact is stored; artifact to requirement is a lookup over the store. The ACD-1600d
+  resolver is unbuilt (ACD-1600d-1/-2 todo), so canonicalisation reuses the canonicaliser
+  in _gtfa_implemented_by.py.

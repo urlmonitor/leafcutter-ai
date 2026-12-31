@@ -1,0 +1,94 @@
+id: KM-400g-4
+title: "Agents in any project that has the package can find and use the question command"
+component: knowledge-management
+components: [knowledge_management, skills_system]
+level: L2
+status: active
+req_status: active
+readiness: approved
+priority: high
+work_status: done
+parent: KM-400g
+criteria: |
+  Given a project with the package installed
+  When an agent session starts in it
+  Then the installed skill list offers the graph questions, saying when to use them
+  And for the main session this list is the only hint; what the package's specialists are told is KM-400g-5
+  And the command written in that skill works as written from the project's top folder
+  And it finds the package by itself, also when the package folder has another name
+  When the package is missing or a needed Python package is not installed
+  Then the command says what is missing and how to get it, and ends as a failure
+depends_on: [KM-400g, KM-400g-1, KM-400g-2]
+doc_links:
+  - path: docs/how-to/run-knowledge-retrieval.md
+    relationship: context
+    status: exists
+  - path: docs/known-issues/knowledge-management/open-high-ki-km-20261009-knowledge-query-skill-documents-a-path-adopters-do-not-have.md
+    relationship: context
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: templates/scripts/graph_ask.py
+    state: existing
+  - path: templates/skills/graph-query/SKILL.md
+    state: existing
+  - path: config/skill_registry.json
+    state: existing
+it_requirements:
+  - "The launcher is a standalone script deployed to the output root's scripts folder; it holds no query logic."
+  - "The skill names the launcher through the output-root placeholder, never a source-tree path (KI-KM-20261009)."
+  - "CLAUDE.md and the leafcutter skill get no second hint."
+test_required: true
+test_spec:
+  - name: test_the_skills_own_command_runs_from_a_project_folder
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Take the command text from the skill, build a project folder with the launcher and a renamed package folder, run it from the top folder."
+    covers: [KM-400g-4]
+    code_file: templates/scripts/graph_ask.py
+    must_catch:
+      - "the documented path exists only in the source tree"
+  - name: test_missing_package_and_missing_dependency_are_named
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "Run the launcher without the package and with a dependency blocked."
+    covers: [KM-400g-4]
+    code_file: templates/scripts/graph_ask.py
+    must_catch:
+      - "a traceback instead of a next step"
+  - name: test_a_fresh_install_carries_skill_and_launcher
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: deployed
+    description: "Read the shared deployed layout: both files are there and the placeholder is resolved."
+    covers: [KM-400g-4]
+    code_file: templates/skills/graph-query/SKILL.md
+    must_catch:
+      - "the skill ships without its script"
+test_rationale: "The skill's own command text is executed, so a wrong path cannot pass."
+origin_agent: main-session (user-commissioned, 2026-12-23)
+created: '2026-12-23'
+amended_by:
+  - "2026-12-23: business-analyst review. criteria: the last line limited the hint to one place for every agent,
+    which contradicts KM-400g-5; it now speaks of the main session
+    only and stands with the list it is about. depends_on gains the parent KM-400g. No behaviour change; code and tests
+    stand."
+superseded_by: null
+covered_by:
+  - unit_tests/test_graph_query_skill.py
+implemented_by:
+  - templates/scripts/graph_ask.py
+  - templates/skills/graph-query/SKILL.md
+  - config/skill_registry.json
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  User instruction 2026-12-23: provide it as a command and as a skill, for agents and for others.

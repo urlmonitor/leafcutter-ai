@@ -95,6 +95,7 @@ flowchart TD
 |-------|------|-----------|
 | `knowledge-query` | conditional | Use when you need to search a keyword across agents, skills, docs and ADRs for component context. |
 | `ac-tree-split` | conditional | When an L0 or L1 exceeds its child limit, load ac-tree-split for split patterns A and C. |
+| `graph-query` | conditional | When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them. |
 ---
 
 ## Configuration

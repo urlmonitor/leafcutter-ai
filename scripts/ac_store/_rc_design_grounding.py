@@ -4,8 +4,8 @@ GOAL: Rule family "test design grounding": a code-aware test design (a test_spec
     authorship mark) must be grounded in the tree. An entry naming a code file that is neither in
     the tree nor declared to-be-created, a design whose opened-files list is empty or missing, an
     entry without a proves_clause or with one that matches no test_intent clause, an entry whose
-    target_dir or cited convention test file is not in the tree: each is reported. Nothing is
-    repaired.
+    target_dir is neither in the tree nor announced by a declared new file, an entry whose cited
+    convention test file is not in the tree: each is reported. Nothing is repaired.
 BUSINESS CONTEXT: ACD-2500c-1-i (ADR-071, ADR-072; G4 architect note section 4, conflict 15). A
     design that names a file nobody opened is how a test-writer ends up asserting against code
     that does not exist. A markless test_spec with no test_intent (a true legacy design) is not judged;
@@ -15,18 +15,23 @@ ARCHITECTURE: One family object (NAME, pure `evaluate_record`), registered in
     (scripts/build_phases_ac_store_rc.py). Paths are judged against `ctx.repo_root`; a path with
     `..` or an absolute form is never in the tree. Declared files are read only through
     `declared_files.get_declared_files`: an entry's `to_be_created` flag alone never grounds a path,
-    only the record's declared to_be_created list does. Findings are `needs a decision` with
+    only the record's declared to_be_created list does. A target_dir that is not in the tree is
+    announced by a declared to_be_created file directly in it, not by one in a subfolder
+    (ACD-2500c-1-ii). Findings are `needs a decision` with
     `detail = {"kind", "entry", "path"}` (kind in absent | no-clause | dangling-clause |
     missing-dir | missing-convention; `entry` is the test_spec entry name; directories have no
-    trailing slash), and `detail = {"kind": "not-grounded"}` for the opened-files check. An entry
+    trailing slash), and `detail = {"kind": "not-grounded"}` for the opened-files check. A code_file
     flagged to_be_created on a record in the "no declared files" state is `not evaluated`
-    (declared_files.NOT_EVALUATED_LABEL): never passed, never rejected. Key names come from
+    (declared_files.NOT_EVALUATED_LABEL): never passed, never rejected; a missing target_dir is
+    `missing-dir` there. Key names come from
     _test_intent; only `name` and `target_dir` are the test_spec entry's own legacy keys.
 
 DECISION HISTORY:
   - 2026-10-14 [python-coder/ACD-2500c-1-i]: Created per the G4 architect note, section 4.
     "Every named file is in the opened list" is NOT adopted (it would reject files the pre-pass
     legitimately supplied); the empty-list check plus existence is the scope.
+  - 2026-12-30 [python-coder/ACD-2500c-1-ii]: A target_dir announced by a declared new file directly
+    in it is accepted (planning run gr-plan-37006868 was refused for a folder its file list announced).
 """
 
 from __future__ import annotations
@@ -59,7 +64,8 @@ _MESSAGES = {
     "not-grounded": "{record}: the test design is not grounded: {opened_key} is empty or missing",
     "no-clause": "{record}: test_spec entry {entry} has no {clause_key}",
     "dangling-clause": "{record}: test_spec entry {entry} proves a clause that matches no test_intent clause: {path}",
-    "missing-dir": "{record}: test_spec entry {entry} has target_dir {path}, which is not in the tree",
+    "missing-dir": "{record}: test_spec entry {entry} has target_dir {path}, which is not in the tree "
+                   "and in which no declared file is to be created",
     "missing-convention": "{record}: test_spec entry {entry} cites convention test file {path}, which is not in the tree",
 }
 
@@ -84,6 +90,11 @@ def _finding(record: Any, kind: str, entry: str = "", path: str = "") -> Finding
     )
 
 
+def _created_paths(declared: Any) -> set[str]:
+    """The paths a record's declared files mark `to_be_created`."""
+    return {str(e.get("path")) for e in declared if isinstance(e, dict) and e.get("state") == "to_be_created"}
+
+
 def _code_file_findings(ctx: Any, record: Any, entry: dict, name: str, declared: Any) -> list[Finding]:
     """`absent` for a code file in neither the tree nor the declared to_be_created list; `not evaluated`
     for a to_be_created entry on a record with no declared files."""
@@ -97,8 +108,7 @@ def _code_file_findings(ctx: Any, record: Any, entry: dict, name: str, declared:
             record, NAME, DISPOSITION_NOT_EVALUATED, f"{record['id']}: {NOT_EVALUATED_LABEL}",
             subject=f"not-evaluated:{name}:{path}",
         )]
-    created = {e.get("path") for e in declared if isinstance(e, dict) and e.get("state") == "to_be_created"}
-    return [] if path in created else [_finding(record, "absent", name, path)]
+    return [] if path in _created_paths(declared) else [_finding(record, "absent", name, path)]
 
 
 def _clause_findings(record: Any, entry: dict, name: str, intent_clauses: set[str] | None) -> list[Finding]:
@@ -112,12 +122,21 @@ def _clause_findings(record: Any, entry: dict, name: str, intent_clauses: set[st
     return []
 
 
-def _location_findings(ctx: Any, record: Any, entry: dict, name: str) -> list[Finding]:
-    """`missing-dir` for an absent target_dir; `missing-convention` for an absent cited convention file."""
-    found: list[Finding] = []
+def _target_dir_findings(ctx: Any, record: Any, entry: dict, name: str, declared: Any) -> list[Finding]:
+    """`missing-dir` for a target_dir neither in the tree nor holding a declared new file directly; without
+    declared files nothing announces it, whatever the entry's to_be_created flag says."""
     target = entry.get("target_dir")
-    if isinstance(target, str) and target and not _in_tree(ctx, target.rstrip("/")):
-        found.append(_finding(record, "missing-dir", name, target.replace("\\", "/").rstrip("/")))
+    if not isinstance(target, str) or not target or _in_tree(ctx, target.rstrip("/")):
+        return []
+    folder = target.replace("\\", "/").rstrip("/")
+    created = set() if isinstance(declared, NoDeclaredFiles) else _created_paths(declared)
+    announced = {PurePosixPath(path).parent.as_posix() for path in created}
+    return [] if folder in announced else [_finding(record, "missing-dir", name, folder)]
+
+
+def _location_findings(ctx: Any, record: Any, entry: dict, name: str, declared: Any) -> list[Finding]:
+    """The target_dir findings; `missing-convention` for an absent cited convention file."""
+    found = _target_dir_findings(ctx, record, entry, name, declared)
     convention = entry.get(ENTRY_CONVENTION_KEY)
     if isinstance(convention, str) and convention and not _in_tree(ctx, convention):
         found.append(_finding(record, "missing-convention", name, convention))
@@ -159,5 +178,5 @@ def evaluate_record(ctx: Any, record: Any) -> list[Finding]:
         name = str(entry.get("name", ""))
         found += _code_file_findings(ctx, record, entry, name, declared)
         found += _clause_findings(record, entry, name, clauses)
-        found += _location_findings(ctx, record, entry, name)
+        found += _location_findings(ctx, record, entry, name, declared)
     return found

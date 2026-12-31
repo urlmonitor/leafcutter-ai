@@ -1,0 +1,84 @@
+id: ACS-1900b-5-i
+title: "Undoing a failed batch puts a replaced record back to its exact previous bytes"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the workspace holds ACD-3150b-2.yaml with status active and CRLF line endings,
+  And a validated batch declares a change to ACD-3150b-2.yaml that sets its status to deprecated,
+    and also carries the new file plan-feature-failure-gate.mockup.json,
+  And ACD-3150b-2.yaml has already been replaced when placing plan-feature-failure-gate.mockup.json
+    fails,
+  When the shared apply step finishes,
+  Then the batch is refused naming plan-feature-failure-gate.mockup.json,
+  And ACD-3150b-2.yaml is byte-identical to the version that was in the workspace before the step
+    ran, with status active and CRLF line endings,
+  And no copy of either version of ACD-3150b-2.yaml is left beside it.
+depends_on:
+  - ACS-1900b-5
+  - ACS-1900a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: exists
+    relevance: "Flow step publishProposals."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: ACS-1900b-5
+  contract: "Batch rollback after a late placement failure."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_place.py
+    state: to_be_created
+it_requirements:
+  - "Before a replace entry is placed, the target's previous bytes are kept until the whole batch has been placed; the rollback writes exactly those bytes back atomically."
+  - "After a rollback no copy of the previous or the proposed version remains beside the record."
+test_intent:
+  - clause: >-
+      the batch is refused naming plan-feature-failure-gate.mockup.json
+    needs_test: true
+    reason: "The failure must be reported against the file that failed, not the replaced record."
+  - clause: >-
+      ACD-3150b-2.yaml is byte-identical to the version that was in the workspace before the step ran, with status active and CRLF line endings
+    needs_test: true
+    reason: "A rollback that only deletes what it placed would delete the replaced record instead of restoring it."
+  - clause: >-
+      no copy of either version of ACD-3150b-2.yaml is left beside it
+    needs_test: true
+    reason: "Keeping the previous bytes in a sibling file is a natural implementation that leaves debris behind."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: safety
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test: ACS-1900b-5 rolls back by removing newly created files; a rollback that only
+    deletes what it placed would delete ACD-3150b-2.yaml here instead of restoring it. The
+    previous bytes must be kept until the whole batch has been placed.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

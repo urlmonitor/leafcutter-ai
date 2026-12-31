@@ -30,14 +30,59 @@ estimated_complexity: S
 delivers_to: null
 expects_from: null
 declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: existing
   - path: scripts/ac_store/_ac_record_answer.py
-    state: to_be_created
+    state: existing
 it_requirements:
   - >-
     top_level is reported only when the record declares itself top-level (level L0) and
     has no explicit parent; a derivation that returns no parent for a record that is not
     L0 is never top_level (ACS-1800f-3). The parent outcome values are the three fixed
     strings found, top_level and not_determinable.
+  - >-
+    ANSWER SHAPE. In a landed answer whose parent outcome is top_level or not_determinable,
+    the existing key parent holds an object with exactly the keys outcome, id, path and
+    reason. For top_level, id, path and reason are null; for
+    not_determinable, id and path are null and reason is a sentence. Before this change
+    parent is null in every answer. The other fourteen answer keys and every answer that
+    is not landed stay as they are; stage stays [] (ACS-1800f-4).
+  - >-
+    SCOPE NEXT TO ACS-1800f-3 AND ACS-1800f-1, both unbuilt. The third clause needs a real
+    not_determinable value, so this change already reports not_determinable for one case:
+    the record is not level L0, has no explicit parent, and the id yields no parent
+    (ACD-1401: no level key, no parent key). ACS-1800f-3 still owns the exact reason text
+    and the case of a derived parent without a record. For a record that has an explicit
+    parent, or that is not level L0 and whose id yields a parent, parent stays null until
+    ACS-1800f-1 adds found and the lookup; never report top_level or not_determinable there.
+  - >-
+    The explicit parent is the record's top-level key parent. Whether an id yields a parent
+    is decided only by the existing function derive_parent_id(ac_id: str) -> str | None in
+    scripts/ac_store/ac_parent_id.py, a sibling module of ac_record.py that is already
+    deployed (import it as ac_record.py imports its other siblings). It returns None for a
+    bare PREFIX-NNN id: ACS-1800 and ACD-1401 both give None, ACS-1800f gives ACS-1800.
+    That file is only read; it is not changed and no copy of its rule is written.
+  - >-
+    COMMAND, for the tests: python <repo>/scripts/ac_store/ac_record.py set-field --id <ID>
+    --field <FIELD> --value-json <JSON>, where a string value is JSON text with its quotes
+    ("reviewed"). There is no store option: the store is docs/acceptance-criteria below the
+    nearest folder at or above the working directory, so run the command with cwd set to a
+    temporary folder that holds docs/acceptance-criteria/<any folder>/<ID>.yaml. The command
+    prints one JSON object on standard output and exits 0 for landed and already_set.
+  - >-
+    TEST DATA, for the tests: the frozen real records exist as
+    tests/fixtures/ac_record_writer/ACS-1800.yaml.frozen (level L0, readiness approved) and
+    tests/fixtures/ac_record_writer/ACD-1401.yaml.frozen (readiness reviewed, priority
+    medium), LF only; make the CRLF copy by replacing each LF byte. The existing module
+    unit_tests/ac_store/_ac_record_support.py (put its folder on sys.path) offers
+    frozen(ac_id) -> bytes, variant(data, "lf" or "crlf") -> bytes,
+    make_store(root, {ac_id: bytes}), which places the records below root, and
+    set_field(cwd, ac_id, field, value) -> (process, answer), which runs the real command
+    with cwd=root and JSON-encodes value.
+  - >-
+    Because parent is null before this change, a test first asserts that answer["parent"]
+    is an object and only then reads outcome. Reading it from null with .get raises
+    AttributeError, which the red gate refuses as proof for the discrimination test.
 test_intent:
   - clause: the answer reports the change landed
     needs_test: true
@@ -56,8 +101,7 @@ test_spec:
     angle: reachability
     description: Run the real command as a subprocess for readiness reviewed on the frozen real L0 ACS-1800 in a temporary store (LF and CRLF); outcome landed.
     proves_clause: the answer reports the change landed
-    code_file: scripts/ac_store/_ac_record_answer.py
-    to_be_created: true
+    code_file: scripts/ac_store/ac_record.py
     convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
   - name: test_l0_record_answers_parent_outcome_top_level
     target_dir: unit_tests/ac_store/
@@ -66,18 +110,22 @@ test_spec:
     angle: real_artifact
     description: answer.parent.outcome is top_level for a record declaring level L0 with no explicit parent, read from the real answer of a real landed change.
     proves_clause: the answer names the parent outcome as no parent because the record is top-level
-    code_file: scripts/ac_store/_ac_record_answer.py
-    to_be_created: true
+    code_file: scripts/ac_store/ac_record.py
     convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
   - name: test_top_level_outcome_differs_from_the_not_determinable_outcome
     target_dir: unit_tests/ac_store/
     framework: pytest
     type: behavioral
     angle: discrimination
-    description: Compare the top_level value with the not_determinable value produced for ACD-1401 in the same run; the two are unequal and both are members of the three fixed strings found, top_level, not_determinable.
+    description: >-
+      In one temporary store holding the frozen real ACS-1800 and ACD-1401 (LF and CRLF), set
+      readiness to reviewed on ACS-1800 and priority to high on ACD-1401 (it holds medium; it
+      already holds readiness reviewed, which would answer already_set). Both outcomes are
+      landed; parent.outcome is top_level for ACS-1800 and not_determinable for ACD-1401, so
+      the two values are unequal and both are members of the three fixed strings found,
+      top_level, not_determinable.
     proves_clause: that outcome value is different from the value used for a parent that is not determinable
-    code_file: scripts/ac_store/_ac_record_answer.py
-    to_be_created: true
+    code_file: scripts/ac_store/ac_record.py
     convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
     must_catch:
       - report top_level whenever the derivation returns no parent
@@ -95,6 +143,17 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-21'
+- agent: it-po
+  date: '2026-12-27'
+  reason: >-
+    Technical fields corrected before the first build run, whose authors see only this record
+    and the declared files. declared_files: added scripts/ac_store/ac_record.py, which builds
+    the landed answer, and set _ac_record_answer.py to existing. test_spec: code_file is now
+    ac_record.py, the untrue to_be_created flags are gone, and the third test changes
+    ACD-1401 to a value it does not hold (readiness reviewed answers already_set).
+    it_requirements: added the answer shape, the scope next to ACS-1800f-1 and ACS-1800f-3,
+    the parent id function, the command and the test data. Criteria, title, readiness,
+    priority, status, test_intent and the proved clauses unchanged.
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -13,6 +13,10 @@ import sys
 
 import pytest
 
+from tests.kernel.integration.run_feedback._no_watchers import no_real_gh_and_no_watchers
+
+__all__ = ["deployed", "no_real_gh_and_no_watchers", "workspace"]
+
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "eval" / "standalone-agent"
 

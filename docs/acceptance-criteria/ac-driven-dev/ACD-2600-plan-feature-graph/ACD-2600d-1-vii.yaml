@@ -1,0 +1,104 @@
+id: ACD-2600d-1-vii
+title: "The business analyst links a flow still marked draft only as related and derives no requirement from it as if it were approved"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A flow marked draft is cited, not derived from
+    Given an analyst assignment for parent ACD-3200a citing flow leafcutter/plan-a-feature-langgraph at node finalGate
+    And the assignment marks that flow as a draft that was not approved in this run
+    When the business analyst writes its criteria
+    Then no written record links leafcutter/plan-a-feature-langgraph as the flow it implements
+    And each written record that refers to the flow links it as related and states that the flow is a draft
+    And the analyst's reply lists no back-link from node finalGate to any written id
+
+  Scenario: A flow approved in this run is derived from
+    Given the same assignment, except that it marks the flow as approved in this run
+    When the business analyst writes its criteria
+    Then each record derived from node finalGate links leafcutter/plan-a-feature-langgraph as the flow it implements and names node finalGate
+    And the analyst's reply lists the back-link from node finalGate to those record ids
+depends_on:
+  - ACD-2600d-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from step authorBa ('It treats draft flows as drafts, not as approved')."
+  - path: templates/agents/business-analyst.md
+    relationship: describes
+    status: exists
+    relevance: "Section 1 step 8 calls product-truth flows hand-reviewed and approved; that wording is what this record changes."
+  - path: docs/product-truth/schemas/plan-feature-flow-backlinks.schema.json
+    relationship: describes
+    status: exists
+    relevance: "The back-link rows (flow id, node id) -> written ids that the analyst lists only for a flow approved in this run."
+assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+  - path: templates/agents/business-analyst.md
+    state: existing
+it_requirements:
+  - "The analyst must decide draft or approved only from the typed flow marking in its assignment (draft | approved_in_run, computed by ACD-2600d-1-iii); it must never infer approval from the flow file's readiness or from earlier wording that calls every flow approved."
+  - "On draft: every link to that flow uses relationship related with a stated draft marking, no doc_links entry uses implements for it, and the reply carries no flow_backlinks row for it. On approved_in_run: derived records use implements naming the node, and the reply carries one back-link row per (flow id, node id)."
+  - "The prompt must state explicitly what the analyst does when the assignment carries no flow marking (the legacy JS route before the ADR-086 cutover); that behaviour is open (see caveat) and must not be left implicit."
+  - "Only section 1 step 8 and the sections that restate it change; the analyst's other authoring rules stay as they are."
+test_required: false
+test_rationale: "Prompt-only deliverable for the business analyst's draft-flow rule: whether a live model links a draft flow as related and lists no back-link is LLM behaviour no unit test can run, so it is proved by running the real prompt, while the marking it acts on is computed and tested in ACD-2600d-1-iii."
+delivers_to:
+  - agent: python-coder
+    ac_id: ACD-2600d-1-iii
+    contract: "Analyst behaviour keyed on the assignment's flow marking (draft | approved_in_run, computed by ACD-2600d-1-iii): draft -> doc_links relationship related plus a draft statement, no implements link, no flow_backlinks rows for that flow; approved_in_run -> implements link naming the node, and a flow_backlinks row (flow id, node id) -> ids."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  GAP CLOSED. Prompt side of "draft flows are not approved" (decision 27). ACD-2600d-1-iii
+  (graph side) computes and passes the draft / approved-in-run marking and says the prompt
+  wording "belongs to an llm-expert-owned record"; this is that record. Under ACD-2600d-1
+  because ACD-2600d-1-iii is an L3 and the tree has no L4.
+
+  RESOLVES ACD-2600d-1-iii's OPEN item ("what 'cite it as draft' changes in the analyst's
+  output"), as an ASSUMPTION for the user to confirm at the final gate: citing as draft
+  means a related link plus a stated draft marking, no implements link and no back-link;
+  deriving (implements link, back-link, scenarios taken into criteria) needs approval of the
+  flow in this run. Source: decision 27 "it may derive from it only after the flow was
+  approved at its gate in this run, or cite it as draft".
+
+  WORK. templates/agents/business-analyst.md section 1 step 8: drop "hand-reviewed /
+  approved" for every flow; derive from a flow only when the assignment marks it approved
+  in this run; otherwise cite it as draft as above. The marking's field name comes from
+  the assignment (DK-700a result and assignment shapes; another session).
+
+  NOTE. The flow this tree derives from (plan-a-feature-langgraph) is itself readiness
+  draft on this branch; it serves here only as the example.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: authorBa
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-23'

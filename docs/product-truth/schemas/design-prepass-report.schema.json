@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Design pre-pass report, partial (source-reviewed documentation)",
+  "description": "Partial, source-reviewed transcription of the one JSON document scripts/ac_store/design_prepass.py prints for --ids (build_report and record_report). Only in-scope leaf records appear; test_dirs and reference_files entries are objects whose keys are not described here. Any error prints nothing on stdout and exits non-zero. Manual review only: no automatic parity with the script.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["batch", "records"],
+  "properties": {
+    "batch": {"type": "array", "items": {"type": "string"}},
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "declared_files", "test_dirs", "reference_files"],
+        "properties": {
+          "id": {"type": "string"},
+          "declared_files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "state"],
+              "properties": {
+                "path": {"type": "string"},
+                "state": {"type": "string", "enum": ["exists", "to_be_created", "neither"]}
+              }
+            }
+          },
+          "test_dirs": {"type": "array"},
+          "reference_files": {"type": "array"}
+        }
+      }
+    }
+  }
+}

@@ -27,7 +27,17 @@ from pydantic import BaseModel, ValidationError
 
 from kernel.contracts.interaction import HostWorkRequest, HumanQuestion
 from kernel.contracts.run import RunEvent
-from kernel.persistence.base import RunAlreadyExists, RunNotFound, RunRecord, SubmissionRecord
+from kernel.persistence.base import (
+    RunAlreadyExists,
+    RunNotFound,
+    RunRecord,
+    StepRun,
+    StepServed,
+    StoredInteraction,
+    SubmissionRecord,
+    with_raised_revision,
+)
+from kernel.persistence.recorded_cancel import require_cancel_kept
 from kernel.persistence.fsutil import (
     append_line,
     atomic_write_bytes,
@@ -51,6 +61,14 @@ class RunStoreCorrupt(ValueError):
         """Build the message from the file path and parse detail."""
         super().__init__(f"corrupt run store file {path}: {detail}")
         self.path = str(path)
+
+
+def _read(path: Path) -> str | None:
+    """Return the text of a store file, None if absent (RunStoreCorrupt if it is not UTF-8)."""
+    try:
+        return read_text_or_none(path)
+    except UnicodeDecodeError as exc:
+        raise RunStoreCorrupt(path, "the file is not UTF-8 text") from exc
 
 
 def _dump(model: BaseModel) -> bytes:
@@ -101,7 +119,7 @@ class FileRunStore:
     def get_run(self, run_id: str) -> RunRecord:
         """Return the run record (RunNotFound if absent, RunStoreCorrupt if unparseable)."""
         path = self._run_file(run_id)
-        text = read_text_or_none(path)
+        text = _read(path)
         if text is None:
             raise RunNotFound(run_id)
         try:
@@ -121,27 +139,98 @@ class FileRunStore:
         """Replace the record only if the stored state_revision equals expected_revision.
 
         Returns:
-            bool: True if written, False if the stored revision differs (caller is stale).
+            bool: True if written with a raised state_revision, False if the stored revision
+            differs (caller is stale).
+
+        Raises:
+            RunIsCancelled: If the write would not keep a recorded cancel.
         """
         with self._run_locked(record.run_id):
-            if self.get_run(record.run_id).state_revision != expected_revision:
+            replaced = self.get_run(record.run_id)
+            if replaced.state_revision != expected_revision:
                 return False
-            atomic_write_bytes(self._run_file(record.run_id), _dump(record))
+            require_cancel_kept(record, replaced)
+            stored = with_raised_revision(record, replaced)
+            atomic_write_bytes(self._run_file(record.run_id), _dump(stored))
             return True
 
-    def list_run_ids(self) -> list[str]:
-        """Return the ids of all runs that have a run.json, sorted."""
+    def list_run_dirs(self) -> list[str]:
+        """Return the name of every directory under runs/, sorted."""
         runs = self.run_root / "runs"
         try:
             children = list(runs.iterdir()) if runs.is_dir() else []
         except OSError:
             logger.exception("cannot list %s", runs)
             raise
-        return sorted(p.name for p in children if (p / "run.json").is_file())
+        return sorted(p.name for p in children if p.is_dir())
+
+    def list_run_ids(self) -> list[str]:
+        """Return the ids of all runs that have a run.json, sorted."""
+        runs = self.run_root / "runs"
+        return [name for name in self.list_run_dirs() if (runs / name / "run.json").is_file()]
 
     def is_cancelled(self, run_id: str) -> bool:
         """Return True if run.json carries a cancellation."""
         return self.get_run(run_id).cancel is not None
+
+    # ---- step runs ---------------------------------------------------
+    def append_step_run(self, run_id: str, step: StepRun) -> StepRun:
+        """Write <run>/<node>/attempt-<n>/result.json atomically under the run lock."""
+        with self._run_locked(run_id):
+            found = self.read_step_runs(run_id)
+            stored = step.model_copy(update={
+                "seq": 1 + max((s.seq for s in found), default=0),
+                "attempt": 1 + max((s.attempt for s in found if s.node_id == step.node_id),
+                                   default=0)})
+            atomic_write_bytes(self._step_file(run_id, stored), _dump(stored))
+        return stored
+
+    def _step_file(self, run_id: str, step: StepRun) -> Path:
+        """Return <run>/<node>/attempt-<n>/result.json."""
+        folder = self.run_dir(run_id) / safe_component(step.node_id)
+        return folder / f"attempt-{step.attempt}" / "result.json"
+
+    def settle_step_run(self, run_id: str, step_id: str, step: StepRun | None) -> StepRun | None:
+        """Rewrite a step's result.json, or delete it for None (LookupError if unknown).
+
+        The rewrite is atomic: when it fails, the old record stays as it was."""
+        with self._run_locked(run_id):
+            old = next((s for s in self.read_step_runs(run_id) if s.id == step_id), None)
+            if old is None:
+                msg = f"run {run_id} has no step run {step_id}"
+                raise LookupError(msg)
+            if step is None:
+                self._step_file(run_id, old).unlink(missing_ok=True)
+                return None
+            stored = step.model_copy(update={"seq": old.seq, "attempt": old.attempt})
+            atomic_write_bytes(self._step_file(run_id, old), _dump(stored))
+        return stored
+
+    def annotate_step_run(self, run_id: str, step_id: str, served: StepServed) -> bool:
+        """Rewrite a step's result.json once with who served it (LookupError if unknown)."""
+        with self._run_locked(run_id):
+            step = next((s for s in self.read_step_runs(run_id) if s.id == step_id), None)
+            if step is None:
+                msg = f"run {run_id} has no step run {step_id}"
+                raise LookupError(msg)
+            if step.served is not None:
+                return False
+            atomic_write_bytes(
+                self._step_file(run_id, step), _dump(step.model_copy(update={"served": served})))
+        return True
+
+    def read_step_runs(self, run_id: str) -> list[StepRun]:
+        """Return the step runs in appended order (RunStoreCorrupt if one is unreadable)."""
+        found = []
+        for path in self.run_dir(run_id).glob("*/attempt-*/result.json"):
+            text = _read(path)
+            if text is None:
+                continue
+            try:
+                found.append(StepRun.model_validate_json(text))
+            except ValidationError as exc:
+                raise RunStoreCorrupt(path, str(exc)) from exc
+        return sorted(found, key=lambda s: s.seq)
 
     # ---- events ------------------------------------------------------
     def append_event(self, event: RunEvent) -> None:
@@ -165,6 +254,43 @@ class FileRunStore:
                 events.append(event)
         return sorted(events, key=lambda e: e.seq)
 
+    def read_events_strict(self, run_id: str) -> list[RunEvent]:
+        """Return all events in seq order, refusing a log with a broken line.
+
+        Only a last line that is not yet terminated is left out: it is still being written.
+
+        Raises:
+            RunStoreCorrupt: A complete line cannot be parsed.
+        """
+        path = self._events_file(run_id)
+        try:
+            data = path.read_bytes()
+        except FileNotFoundError:
+            return []
+        except OSError:
+            logger.exception("read of %s failed", path)
+            raise
+        events = []
+        for number, line in enumerate(data.split(b"\n")[:-1], start=1):
+            if not line.strip():
+                continue
+            try:
+                events.append(RunEvent.model_validate_json(line))
+            except ValidationError as exc:
+                raise RunStoreCorrupt(path, f"line {number} is not an event") from exc
+        return sorted(events, key=lambda e: e.seq)
+
+    def read_report(self, run_id: str) -> dict | None:
+        """Return the outcome recorded in artifacts/report.json, or None if there is none."""
+        path = self.run_dir(run_id) / "artifacts" / "report.json"
+        try:
+            text = read_text_or_none(path)
+            outcome = json.loads(text)["outcome"] if text is not None else None
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            logger.warning("cannot read %s: %s", path, type(exc).__name__)
+            return None
+        return outcome if isinstance(outcome, dict) else None
+
     # ---- interactions ------------------------------------------------
     def save_interaction(self, run_id: str, packet: HostWorkRequest | HumanQuestion) -> None:
         """Persist the packet exactly as delivered, tagged with its type."""
@@ -178,7 +304,7 @@ class FileRunStore:
                          ) -> HostWorkRequest | HumanQuestion | None:
         """Return a saved packet or None."""
         path = self._child(run_id, "interactions", interaction_id)
-        text = read_text_or_none(path)
+        text = _read(path)
         if text is None:
             return None
         try:
@@ -186,6 +312,16 @@ class FileRunStore:
             return _PACKET_TYPES[body["packet_type"]].model_validate(body["packet"])
         except (ValueError, KeyError, TypeError) as exc:
             raise RunStoreCorrupt(path, str(exc)) from exc
+
+    def list_interactions(self, run_id: str) -> list[StoredInteraction]:
+        """Return every saved packet with whether it is answered (RunStoreCorrupt if broken)."""
+        found = []
+        for path in sorted((self.run_dir(run_id) / "interactions").glob("*.json")):
+            packet = self.load_interaction(run_id, path.stem)
+            if packet is not None:
+                answered = self._child(run_id, "submissions", path.stem).is_file()
+                found.append(StoredInteraction(packet, answered))
+        return found
 
     # ---- submission ledger -------------------------------------------
     def record_submission(self, record: SubmissionRecord) -> bool:
@@ -204,7 +340,7 @@ class FileRunStore:
     def get_submission(self, run_id: str, interaction_id: str) -> SubmissionRecord | None:
         """Return the ledger entry or None."""
         path = self._child(run_id, "submissions", interaction_id)
-        text = read_text_or_none(path)
+        text = _read(path)
         if text is None:
             return None
         try:
@@ -216,6 +352,15 @@ class FileRunStore:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: settle_step_run replaces or removes a step run. (#DK-900c-1-i)
+# - 2026-12-26 [python-coder]: A stored step run can be told once who served it. (#DK-900c-1)
+# - 2026-12-25 [python-coder]: An accepted compare_and_update raises state_revision inside the
+#   locked step. (#DK-900f-2-ii)
+# - 2026-12-25 [python-coder]: Step-run records, one atomic file each. (#DK-900d-1)
+# - 2026-12-24 [python-coder]: Run directory listing, a strict event read and the recorded
+#   outcome, so a run with a broken record is named instead of left out. (#DK-900e-2-ii)
+#   (#DK-900e-2-iv)
+# - 2026-12-24 [python-coder]: list_interactions for the run status. (#DK-900e-2)
 # - 2026-10-02 [python-coder]: mypy: the packet type table is annotated (#KernelBootstrapV0/GROUND)
 # - 2026-10-01 20:00 [python-coder]: run.json writers take an OS file lock besides the thread
 #   lock, because cancel and resume are separate processes and a thread lock cannot stop one

@@ -774,8 +774,8 @@
       "writes": [
         "Decomposition"
       ],
-      "impl_asof": "2026-10-09",
-      "impl_status": "in_progress",
+      "impl_asof": "2026-12-23",
+      "impl_status": "done",
       "implements": [
         "DK-400c-1",
         "DK-400c-1-ii"
@@ -5013,8 +5013,8 @@
         "choice_answer/confidence: null|number (optional; default null)"
       ],
       "outcome_kind": "alternative",
-      "impl_asof": "2026-10-09",
-      "impl_status": "in_progress",
+      "impl_asof": "2026-12-23",
+      "impl_status": "done",
       "implements": [
         "DK-400a-3",
         "DK-400a-3-i"
@@ -5541,8 +5541,8 @@
         "human_question/required_actor_kind: string (optional; default \"human\")"
       ],
       "outcome_kind": "alternative",
-      "impl_asof": "2026-10-09",
-      "impl_status": "in_progress",
+      "impl_asof": "2026-12-23",
+      "impl_status": "done",
       "implements": [
         "DK-400c-3",
         "DK-400c-3-i"
@@ -7159,11 +7159,11 @@
     }
   ],
   "impl_summary": {
-    "done": 17,
-    "in_progress": 8,
+    "done": 20,
+    "in_progress": 5,
     "not_started": 16,
     "total": 41,
-    "asof": "2026-10-12"
+    "asof": "2026-12-23"
   },
   "contract_definitions": {
     "choice_answer": {

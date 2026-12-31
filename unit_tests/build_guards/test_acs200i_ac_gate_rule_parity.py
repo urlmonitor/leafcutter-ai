@@ -18,6 +18,11 @@ ARCHITECTURE: Both sides are read from their REAL on-disk canonical sources —
 
     This is a config-to-config comparison, not a source grep: it fails when the
     two real configurations disagree, and cannot pass on dead code.
+
+    ACS-100a-6 added the first AC guardrail with no files pattern (it must run
+    on a change that only deletes records, so it is always_run). Such hooks are
+    recognised from manifest data: id prefix check-ac-, stage pre-commit, no
+    files key.
 """
 from __future__ import annotations
 
@@ -44,19 +49,33 @@ _COVERED_BY_ANOTHER_JOB = {
 }
 
 _AC_GATE_JOB_ID = "ac-store-valid"
+_WHOLE_STORE_JOB_ID = "ac-store-valid-whole-store"
+
+# An AC guardrail that has no files pattern is recognised by these two.
+_AC_HOOK_ID_PREFIX = "check-ac-"
+_AC_HOOK_STAGES = ["pre-commit"]
 
 
 def _ac_hook_ids_from_manifest() -> set[str]:
-    """Return every hook id in the tracked manifest scoped to AC YAML files."""
+    """Return every AC guardrail id: scoped to AC YAML files, or without a files key."""
     manifest = json.loads(_MANIFEST.read_text(encoding="utf-8"))
     hooks = manifest["hooks_manifest"]["hooks"]
-    return {h["id"] for h in hooks if h.get("files") == _AC_FILES_PATTERN}
+    return {
+        h["id"]
+        for h in hooks
+        if h.get("files") == _AC_FILES_PATTERN
+        or (
+            "files" not in h
+            and h["id"].startswith(_AC_HOOK_ID_PREFIX)
+            and h.get("stages") == _AC_HOOK_STAGES
+        )
+    }
 
 
-def _hook_ids_invoked_by_gate_job() -> set[str]:
-    """Return the hook ids the ac-store-valid job invokes via `pre-commit run`."""
+def _hook_ids_invoked_by_gate_job(job_id: str = _AC_GATE_JOB_ID) -> set[str]:
+    """Return the hook ids a CI job (ac-store-valid by default) invokes via `pre-commit run`."""
     workflow = yaml.safe_load(_CI_WORKFLOW.read_text(encoding="utf-8"))
-    job = workflow["jobs"][_AC_GATE_JOB_ID]
+    job = workflow["jobs"][job_id]
     run_bodies = " \n".join(
         step["run"] for step in job["steps"] if isinstance(step.get("run"), str)
     )
@@ -100,6 +119,20 @@ class TestAcGateRuleParity(unittest.TestCase):
             f"AC-scoped in the manifest. Merge-time and commit-time rule sets must "
             "match (ACS-200i).",
         )
+
+    def test_dangling_refs_hook_runs_in_both_ac_store_jobs(self) -> None:
+        # covers: ACS-100a-6
+        # angle: seam
+        """The reference check, which has no files key, must run in both AC store jobs."""
+        hook_id = "check-ac-dangling-refs"
+        self.assertIn(
+            hook_id,
+            _ac_hook_ids_from_manifest(),
+            f"{hook_id} is not in the manifest as an AC guardrail (stage pre-commit, no files key)",
+        )
+        for job_id in (_AC_GATE_JOB_ID, _WHOLE_STORE_JOB_ID):
+            # No subTest: the wrong-version gate cannot read a failure reported by one.
+            self.assertIn(hook_id, _hook_ids_invoked_by_gate_job(job_id), f"job {job_id!r}")
 
     def test_excluded_hooks_are_actually_covered_by_the_named_job(self) -> None:
         """An exclusion is only legitimate if the job it names really exists."""

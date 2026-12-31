@@ -1,7 +1,7 @@
 """
 MODULE: unit_tests/evals/tq200d1ii/_helpers.py
 GOAL: The registry, the page parser and the drift checks for the TQ-200d-1-ii assertion-kinds
-    reference (a hub page plus four family pages). Not a test file.
+    reference (a hub page plus five family pages). Not a test file.
 BUSINESS CONTEXT: The reference is worth having only while it cannot drift from the scorers
     (every registered kind has one entry) or from the agent templates (every quoted sentence is
     still there, word for word). The checks here return problem tuples ``(code, subject)`` so a
@@ -31,6 +31,7 @@ import designer_eval  # noqa: E402
 import produced_tests_db  # noqa: E402
 import produced_tests_scoring  # noqa: E402
 import sql_test_writer_eval  # noqa: E402
+import test_breaker_eval  # noqa: E402
 
 REF_DIR = "docs/reference"
 HUB = "produced-tests-eval-assertion-kinds.md"
@@ -39,6 +40,7 @@ FAMILY_PAGE = {
     "database-setting": "produced-tests-eval-assertion-kinds-database-setting.md",
     "sql-test-writer": "produced-tests-eval-assertion-kinds-sql-test-writer.md",
     "test-designer": "produced-tests-eval-assertion-kinds-test-designer.md",
+    "test-breaker": "produced-tests-eval-assertion-kinds-test-breaker.md",
 }
 ALL_PAGES = [HUB, *FAMILY_PAGE.values()]
 PARTS = ["Used by", "Reads", "Passes when", "Fails when", "Passing example", "Failing example", "Template sentence"]
@@ -49,10 +51,12 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 
 def family_of() -> dict[str, str]:
-    """Kind -> family, from the module that registers it (the db, sql and designer sub-registries)."""
+    """Kind -> family, from the module that registers it (the db, sql, designer and breaker sub-registries)."""
     out = {}
     for kind in produced_tests_scoring.KINDS:
-        if kind in designer_eval.KINDS:
+        if kind in test_breaker_eval.KINDS:
+            out[kind] = "test-breaker"
+        elif kind in designer_eval.KINDS:
             out[kind] = "test-designer"
         elif kind in sql_test_writer_eval.KINDS:
             out[kind] = "sql-test-writer"

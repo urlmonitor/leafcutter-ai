@@ -291,6 +291,21 @@ def _extract_resolvable_binop_paths(tree: ast.AST, script: Path) -> list[Path]:
     return candidates
 
 
+def _extract_module_path_constants(tree: ast.AST, script: Path) -> list[Path]:
+    """Return the module-level ``NAME = <path>.with_name("x")`` constants of *tree*.
+
+    Such a constant is a data dependency although the read may take it as a
+    parameter, which the read detector cannot follow (model_step_settings.py).
+    """
+    assignments = _scope_assignments(tree, tree)
+    candidates: list[Path] = []
+    for value in assignments.values():
+        if (isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute)
+                and value.func.attr == "with_name"):
+            candidates.extend(_eval_static_path(value, script, assignments) or [])
+    return candidates
+
+
 def _extract_data_file_literal_candidates(
     tree: ast.AST, root: Path, data_root: Path
 ) -> tuple[set[str], set[str]]:
@@ -530,6 +545,7 @@ def _analyse_script(
     # (family-relative vs. deploy-root-relative) rather than one.
     data_candidates = _extract_data_file_read_candidates(tree, script)
     data_candidates.extend(_extract_resolvable_binop_paths(tree, script))
+    data_candidates.extend(_extract_module_path_constants(tree, script))
     family_data: set[str] = set()
     deploy_data: set[str] = set()
     _add_data_file_candidates(data_candidates, root, data_root, family_data, deploy_data)
@@ -540,6 +556,17 @@ def _analyse_script(
     if closure_cache is not None:
         closure_cache[key] = result
     return result
+
+
+def direct_dependencies(script: Path, root: Path) -> set[str]:
+    """Return the root-relative modules and data files *script* itself resolves.
+
+    Raises:
+        ClosureAnalysisError: *script* cannot be read or parsed.
+    """
+    resolved = root.resolve()
+    entries, family_data, deploy_data = _analyse_script(script.resolve(), resolved, resolved, None)
+    return {rel for _candidate, rel in entries} | family_data | deploy_data
 
 
 def _closure_walk(
@@ -662,3 +689,5 @@ def _closure_walk(
 #   warning are unchanged: all 407 real roots gave byte-identical closures and
 #   the same 226 warnings before and after. (#BP-900g-8-iv)
 # ====================================================================
+# - 2026-12-25 [DK-900g-1]: Module constants built with Path.with_name count as data reads, and
+#   direct_dependencies gives one file's own dependencies. (#DK-900g-1)

@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 from _fcs_derive import git
+from _fcs_parents import close_parents
 from _fcs_records import (
     AC_ROOT, TICKET_ROOT, ac_work_status_of, read_ticket, set_digest, ticket_status_of,
 )
@@ -124,7 +125,7 @@ def _outcomes(worktree: Path, scripts: Path, records: list[dict]) -> dict[tuple[
         closed, reason = _close_ticket(worktree, scripts, record["path"])
         outcomes[("ticket", record["path"])] = ("closed" if closed else "refused", reason)
     delivered_by = _delivering_tickets(worktree, tickets)
-    for record in (r for r in records if r["kind"] == "ac"):
+    for record in (r for r in records if r["kind"] == "ac" and "closes_with" not in r):
         ticket = delivered_by.get(record["id"])
         if ticket is None or outcomes[("ticket", ticket)][0] != "closed":
             outcomes[("ac", record["path"])] = ("left_open", "ticket not closed")
@@ -169,6 +170,8 @@ def close(worktree: Path, set_file: str, scripts_root: Path) -> dict:
     records = data["records"]
     before = snapshot(worktree)
     outcomes = _outcomes(worktree, scripts_root, records)
+    parent_outcomes, parent_keys = close_parents(worktree, scripts_root, records)
+    outcomes.update(parent_outcomes)
     after = snapshot(worktree)
     changes, stray = _outside(before, after, {r["path"] for r in records})
     commit_paths = [] if stray else sorted(
@@ -178,9 +181,11 @@ def close(worktree: Path, set_file: str, scripts_root: Path) -> dict:
     return {
         "set_digest": data["set_digest"], "results": _results(records, outcomes, before, after),
         "outside_set_changes": changes, "commit_paths": commit_paths, "out_of_set_paths": stray,
+        **parent_keys,
     }
 
 
 # DECISION HISTORY
 # ================================================================================
 # - 2026-10-16 12:00 [python-coder]: Created closer that reads only the digest-checked persisted set and reports leaks. (#BO-400e/3-iii)
+# - 2026-12-24 22:00 [python-coder]: Listed parents close through the roll-up after tickets and criteria (ACD-600c-4, -4-i). (#TICKETLESS reason=acd-600c-4-ac-driven-no-ticket-file)

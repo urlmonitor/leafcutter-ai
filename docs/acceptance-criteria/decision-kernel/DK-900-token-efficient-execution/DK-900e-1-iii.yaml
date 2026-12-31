@@ -1,0 +1,517 @@
+id: DK-900e-1-iii
+title: "While a build run waits for the checks of its pull request, one small background process watches GitHub and wakes the run once when they have finished"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run gr-build-0301 was started with the run command and has opened pull request 1602,
+    whose repository requires 6 checks, and the project sets no interval of its own,
+  When the run starts to wait for the checks of pull request 1602,
+  Then exactly one background process watches pull request 1602 for this run: it looks at GitHub
+    every 60 seconds, calls no model, and keeps going after the terminal or agent session that
+    started the run is closed,
+  And while one of the 6 checks is still running or has not reported yet, the run is not woken and
+    keeps waiting,
+  And when all 6 checks have finished, the next look wakes the run once and the run carries on by
+    itself, whether the checks are green or red; a red check alone does not make the run failed,
+  And when pull request 1602 is merged or closed on GitHub while the run waits for it, the next look
+    wakes the run once in the same way,
+  And when the repository requires no checks, the first look wakes the run,
+  And when the project sets the interval to 120 seconds, a process started after that looks every 120
+    seconds,
+  And while GitHub cannot be reached or gives no readable answer, the run keeps waiting and is not
+    failed, its status says since when and why GitHub could not be read, and the process looks again
+    at every interval until GitHub answers,
+  And when the run was cancelled, was answered or has ended meanwhile, the process ends at its next
+    look at the latest, and it wakes nothing and changes nothing in the run.
+depends_on:
+  - DK-900e-1
+  - DK-900b-1-i
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+    relevance: 'Section 1.3 (a run has its own process) and section 5.3 (a waiting run goes on from its checkpoint in any later process).'
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: What the run does once it is told. This record is the one that tells it.
+  - path: docs/reference/skills-config-fields.md
+    relationship: related
+    status: exists
+    relevance: The github_delivery settings the interval joins.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/pr_watch/__init__.py
+    state: to_be_created
+  - path: kernel/graphs/pr_watch/watcher.py
+    state: to_be_created
+  - path: kernel/graphs/pr_watch/pull_request.py
+    state: to_be_created
+  - path: kernel/graphs/pr_watch/settings.py
+    state: to_be_created
+  - path: kernel/graphs/worker.py
+    state: existing
+  - path: kernel/graphs/run_control.py
+    state: existing
+  - path: kernel/graphs/build_run/api.py
+    state: existing
+  - path: config/skills_config.schema.json
+    state: existing
+  - path: docs/reference/skills-config-fields.md
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+it_requirements:
+  - 'Every run process that leaves a build run waiting for its pull request starts the watching, also the process that continued the run after an answer or a failure. The place is the end of the run process (main in kernel/graphs/worker.py), not the command that starts it (start_run, start_continuation), which returns long before the pull request exists. It uses the detached start that worker.py already has. worker.py has 374 of 400 allowed lines, so there it is one short call of start_watching; everything else is in kernel/graphs/pr_watch.'
+  - 'Python calls (kernel/graphs/pr_watch/watcher.py): watch(run_id, *, install_root, interval_seconds=None, call_timeout_seconds=None, sleep=time.sleep) watches in the calling process until it ends; start_watching(run_id, *, install_root, interval_seconds=None, call_timeout_seconds=None) is the one detached start. Files in the folder of the run: watch.lock (the lock), watch.json (last look, reported commit, unreadable since and why), watch.log (output of the process).'
+  - 'The run is woken only through resume_build_run (kernel/graphs/build_run/api.py) with the event DK-900b-1-i takes: {event: checks, checks_done, checks_total, merged, closed, pr_number}. No second way to continue a run. The process sends no event for checks that are still running. A repository without required checks is reported as 0 of 0.'
+  - 'At most one watcher per run: it holds an operating system lock on watch.lock in the folder of the run for its whole life (file_lock in kernel/persistence/fsutil.py), which a dying process releases. A second one waits a few seconds for the lock, then ends without looking at GitHub: the wait is needed because list and status (DK-900e-1-iv) take the lock for a moment to see whether it is free, and because an older process may just be ending. Never a stored process id.'
+  - 'Finished means every required check has a result of any kind (passed, failed, cancelled, skipped, timed out) on the newest commit of the pull request. The names of the required checks come from the rules of the repository for the target branch, from rulesets (rules/branches/<branch>) and from classic branch protection as the branch endpoint (branches/<branch>) shows it, not from its /protection address, which needs admin rights, and not from the checks that have reported so far: right after the pull request opens, some have not reported yet. gh pr checks --required lists only checks that have reported, so it cannot supply the names. If the rules cannot be read, that counts as GitHub not readable and never as "requires no checks"; a 404 is such a case too. The one exception is the clear answer that this repository cannot have such rules (HTTP 403 with the upgrade message of GitHub, private repository on a plan without them): that is "requires no checks", or the run would wait there for ever.'
+  - 'Pull request and repository come from the recorded answer of the push step, never from the current folder. The process does not run inside the workspace of the run, so that the workspace can be cleared.'
+  - 'Finished checks are reported once per commit of the pull request; what was reported is kept in watch.json. If the run still waits for its pull request after that, because the merge question (BO-4600i-1-vii) is not installed, the process goes on watching for the merge or the closing.'
+  - 'A cancel recorded by the person at the same moment as a wake-up wins: the run stays cancelled. Today resume_build_run reads the state and then lets set_run_status (kernel/graphs/runtime.py) write "running" without a second look, and the cancel holds another lock (answer.lock) than the drive (drive.lock). resume_build_run therefore writes "running" only if the run, in the same step, still waits and holds no cancel; the run store has compare_and_update for that.'
+  - 'If the run is held by another process at the moment of the wake-up, the process tries again at the next interval. A commit counts as reported only after the run took the notification.'
+  - 'The woken run goes on in a process that nobody watches: an error there is recorded as a failure of the run, as the run process does it today (worker_failed), and never leaves the run reading running.'
+  - 'The interval is github_delivery.checks_interval_seconds in skills_config.json, whole seconds, at least 10, default 60. The file is the one of the project the install belongs to (the folder that holds .leafcutter), found in the same order as in templates/scripts/open_pr_config.py, never the one of the workspace of the run. The process uses the default for an unusable value and says so in the status of the run (watch.setting_problem). The GitHub account is the one github_delivery names, as in the shared review step (BO-4500c-2); no token reaches the status or the log. Unlike that step, the process never switches the active account of gh: a switch every minute in the background would change the account the person is working with. If the named account cannot be used, that counts as GitHub not readable, with this reason. config/skills_config.default.json stays without the key (BO-4500c-5-vii).'
+  - 'Each call to GitHub has a time limit, so a hanging call counts as not readable. The process only reads from GitHub.'
+  - 'List and status carry one additional block for a run that waits for its pull request: watch {last_look_at: time|null, unreadable: {since, why}|null, setting_problem: str|null}. unreadable is set only while GitHub cannot be read. It is null for every other run. No seventh run state. A run waits for its pull request when it is a build run with the stored status waiting_host; the checkpoint is not opened for this. List and status still start without LangGraph (DK-900e-2), so the new package loads it only for the wake-up.'
+  - 'kernel/graphs has no free place for another file, so the new code goes into its own sub-folder kernel/graphs/pr_watch. Every new file is named in scripts/build_phases_graph_runs.py. BO-4600i-1-vii, -i, -ii and -vi use the reading in kernel/graphs/pr_watch/pull_request.py instead of a second one, so it stands alone: it knows neither the watcher nor the graph.'
+  - 'Must be provable offline with a stand-in for GitHub, a short interval and the scripted provider: no network, no credentials, no Atlas. The stand-in is the one shared with DK-1200b-3 and BO-4600i-1: tests/kernel/integration/run_feedback/_gh_stand_in.py; whichever record is built first creates it. It answers the calls of this record and those of BO-4600i-1-vii. A short interval for tests is passed by the Python caller, because the setting itself refuses less than 10 seconds.'
+test_intent:
+  - clause: 'exactly one background process watches pull request 1602 for this run: it looks at GitHub every 60 seconds, calls no model, and keeps going after the terminal or agent session that started the run is closed'
+    needs_test: true
+    reason: Without a process that outlives its caller nobody tells the run, and a second one could wake it twice.
+  - clause: while one of the 6 checks is still running or has not reported yet, the run is not woken and keeps waiting
+    needs_test: true
+    reason: A check that has not reported yet is easily missed and would bring the merge question too early.
+  - clause: when all 6 checks have finished, the next look wakes the run once and the run carries on by itself, whether the checks are green or red; a red check alone does not make the run failed
+    needs_test: true
+    reason: This is the purpose of the record, and waiting for green only would leave a run with a red check waiting for ever.
+  - clause: when pull request 1602 is merged or closed on GitHub while the run waits for it, the next look wakes the run once in the same way
+    needs_test: true
+    reason: The run would otherwise wait for checks of a pull request that is already settled.
+  - clause: when the repository requires no checks, the first look wakes the run
+    needs_test: true
+    reason: A project without required checks would otherwise never get the merge question.
+  - clause: when the project sets the interval to 120 seconds, a process started after that looks every 120 seconds
+    needs_test: true
+    reason: A setting that is read nowhere looks the same as a working one.
+  - clause: while GitHub cannot be reached or gives no readable answer, the run keeps waiting and is not failed, its status says since when and why GitHub could not be read, and the process looks again at every interval until GitHub answers
+    needs_test: true
+    reason: A short network failure must neither end the run nor be read as finished checks.
+  - clause: when the run was cancelled, was answered or has ended meanwhile, the process ends at its next look at the latest, and it wakes nothing and changes nothing in the run
+    needs_test: true
+    reason: A late wake-up could bring a cancelled run back to life.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-900e-1-iv
+    contract: 'The one start of the watching of a run, which does nothing when the run is already watched, and the time of the last look in the folder of the run.'
+  - agent: python-coder
+    ac_id: BO-4600i-1-vii
+    contract: 'One notification per commit once every required check of the pull request has a result, and the one reading of the pull request in kernel/graphs/pr_watch/pull_request.py.'
+expects_from:
+  - ac_id: DK-900b-1-i
+    contract: 'The notification of the checks for the pull request of this run: {event: checks, checks_done int, checks_total int, merged bool, closed bool|absent, pr_number int|absent}.'
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: 'Technical review against the code: place of the start, the lock with a short wait, both kinds of repository rules, cancel against wake-up in one step, no switch of the gh account, errors of the woken run, reading shared with BO-4600i-1. Open points replaced by the user decisions. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'Findings of the test design settled: Python calls, file names and the watch block written down as the design fixes them; place of the settings file; endpoints for the required checks, a 404 is not readable; one short call in worker.py; file finding on skills-config-fields.md decided. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  USER DECISION (2026-12-25): the command that starts the run leaves a small background process
+  running. It looks at the pull request at regular intervals and wakes the run, without a model.
+  Rejected: a person or an agent nudges the run by hand.
+  WHY HERE: DK-900b-1-i says what the run does once it is told and leaves "how a notification reaches
+  the runner" to DK-900e. DK-900e already has five children, the limit, so this is an edge case of
+  the one run command (DK-900e-1) and not a sixth child.
+  BOUNDARY: DK-900b-1-i says that a waiting run holds no process. That stays true for the run itself:
+  the watcher is a separate process that holds neither the run nor its checkpoint while it waits.
+  DECIDED BY THE USER (2026-12-25): the interval is 60 seconds, at least 10, and can be set per project;
+  a repository without required checks lets the run go on at the first look; while GitHub cannot be
+  read, the process keeps trying without a time limit and the status says why.
+test_spec:
+- name: test_the_started_run_gets_a_watcher_from_its_own_process_that_wakes_it
+  target_dir: unit_tests/standalone_agent/run_start/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'New install test (real run process, real detached watcher, no Python seam for the watcher). Private
+    copy of the deployed install; the three outward step stand-ins of build_run/_support.py, the push stand-in answering
+    pr_number 1602 and pr_url https://github.invalid/shop/plants/pull/1602; the shared GitHub stand-in run_feedback/_gh_stand_in.py
+    first on PATH. The project''s skills_config.json (<install>/../.claude/) sets github_delivery.checks_interval_seconds
+    10, the smallest value. The run is started with `run build-feature UXP-920a-1` through cli.main with a worker
+    command that only installs the scripted provider and then calls kernel.graphs.worker.main. One of 6 checks is
+    still running: the run reads waiting_host and watch.lock is held. Then the test lets the check finish: within
+    30 seconds the run has exactly one watch_merge step with checks_done 6, checks_total 6. Skip on Windows only
+    (the fake gh is a shebang script). Clean-up kills every process the test started. Today nothing is started and
+    the run waits for ever.'
+  proves_clause: 'exactly one background process watches pull request 1602 for this run: it looks at GitHub every
+    60 seconds, calls no model, and keeps going after the terminal or agent session that started the run is closed'
+  code_file: kernel/graphs/worker.py
+  convention_test_file: unit_tests/standalone_agent/run_start/test_dk_900e_1_launcher.py
+- name: test_one_run_gets_one_watcher_that_looks_every_60_seconds_and_calls_no_model
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'HARNESS (new folder pr_watch/: _support.py, conftest.py; one real build run driven to waiting_host
+    with the scripted provider; the shared run_feedback/_gh_stand_in.py, which this record creates if it does not
+    exist). Python interface fixed by this design: watcher.watch(run_id, *, install_root, interval_seconds=None,
+    call_timeout_seconds=None, sleep=time.sleep) runs the watching in the caller''s process until it ends; watcher.start_watching(run_id,
+    *, install_root, interval_seconds=None, call_timeout_seconds=None) is the one detached start; <run>/watch.lock
+    is its lock, <run>/watch.json its record (last_look_at), <run>/watch.log its output. A recording sleep sees
+    60 with no setting. While one watcher holds the lock, a second watch() returns without one line in the gh log.
+    The scripted provider counts no call and the run gets no model step or usage record. The workspace folder of
+    the run is removed before the look and the pull request is still read, by number and repository of the recorded
+    push answer; the watcher''s working directory is not inside the workspace.'
+  proves_clause: 'exactly one background process watches pull request 1602 for this run: it looks at GitHub every
+    60 seconds, calls no model, and keeps going after the terminal or agent session that started the run is closed'
+  code_file: kernel/graphs/pr_watch/watcher.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+- name: test_the_watcher_outlives_the_terminal_that_started_the_run
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: start_watching(interval_seconds=0.2) is called from a child process started in its own session; after
+    it returned, the child's process group gets SIGHUP and the child is gone. watch.json last_look_at still advances
+    and watch.lock stays held; then the checks finish and the run is woken. Linux only.
+  proves_clause: 'exactly one background process watches pull request 1602 for this run: it looks at GitHub every
+    60 seconds, calls no model, and keeps going after the terminal or agent session that started the run is closed'
+  code_file: kernel/graphs/pr_watch/watcher.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+- name: test_a_watcher_that_starts_while_the_lock_is_looked_at_still_watches
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'The test holds watch.lock for half a second, as list and status do to see whether it is free, and
+    starts watch() meanwhile: after the release the watcher takes the lock and looks. Held for longer than the wait,
+    watch() returns without a gh call. The same for an older watcher that is just ending.'
+  proves_clause: 'exactly one background process watches pull request 1602 for this run: it looks at GitHub every
+    60 seconds, calls no model, and keeps going after the terminal or agent session that started the run is closed'
+  code_file: kernel/graphs/pr_watch/watcher.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+  must_catch:
+  - drop the wait for the watch lock
+  - drop the watch-lock condition
+  - keep a stored process id instead of the lock
+- name: test_no_wake_up_while_a_required_check_runs_or_has_not_reported
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Parametrised over the stand-in: one of 6 checks queued or in progress; one commit status pending;
+    only 5 checks reported, all green, and the sixth required by name but absent; the 6 names split between a ruleset
+    and classic branch protection, the unfinished one once in each; a new commit after all 6 finished on the old
+    one. Over several looks: no watch_merge step, run record stays waiting_host and byte-identical. Then the last
+    check finishes on the newest commit and the run is woken once, so the test cannot pass because waking never
+    works.'
+  proves_clause: while one of the 6 checks is still running or has not reported yet, the run is not woken and keeps
+    waiting
+  code_file: kernel/graphs/pr_watch/pull_request.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+  must_catch:
+  - drop the every-required-check-finished condition
+  - drop the newest-commit condition
+  - count only the checks that have reported as the required ones
+  - read the required names from rulesets only
+  - read the required names from classic branch protection only
+  - the gate always allows
+- name: test_finished_checks_wake_the_run_once_green_or_red
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Parametrised: all success; one failure, cancelled, skipped, timed_out. The first look after the
+    sixth result records exactly one watch_merge step with {event: checks, checks_done: 6, checks_total: 6, merged:
+    false}; the merge question is not installed, so the run reads waiting_host again, not failed. Ten further looks,
+    and a fresh watcher reading watch.json, add no step. A new commit whose 6 checks finish adds exactly one more.
+    Proven by the count of watch_merge steps.'
+  proves_clause: when all 6 checks have finished, the next look wakes the run once and the run carries on by itself,
+    whether the checks are green or red; a red check alone does not make the run failed
+  code_file: kernel/graphs/pr_watch/watcher.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+  must_catch:
+  - drop the commit-not-yet-reported condition
+  - wake only when every check is green
+  - record the run as failed on a red check
+  - report finished checks once per run instead of once per commit
+  - keep the reported commit in memory only
+  - send an event for checks that are still running
+- name: test_a_commit_counts_as_reported_only_after_the_run_took_the_notification
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'The test holds <run>/drive.lock across the first look after the checks finished: no step, the watcher
+    keeps running and does not note the commit as reported. After the release the next interval wakes the run once.'
+  proves_clause: when all 6 checks have finished, the next look wakes the run once and the run carries on by itself,
+    whether the checks are green or red; a red check alone does not make the run failed
+  code_file: kernel/graphs/pr_watch/watcher.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+  must_catch:
+  - note the commit as reported before the run took the notification
+  - end the watcher when the run is held by another process
+- name: test_an_error_while_the_woken_run_goes_on_is_recorded_as_its_failure
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: The woken drive is made to raise (a test double around resume_build_run that sets running and then
+    raises; and one real error from a damaged checkpoint after the state was read). The run reads failed with code
+    worker_failed or the failure the drive recorded, never running, and watch.log names the error without a token.
+  proves_clause: when all 6 checks have finished, the next look wakes the run once and the run carries on by itself,
+    whether the checks are green or red; a red check alone does not make the run failed
+  code_file: kernel/graphs/pr_watch/watcher.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+- name: test_a_merge_or_close_on_github_wakes_the_run_once_in_the_same_way
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Parametrised: merged while checks run; closed while checks run; merged and closed after the finished
+    checks were already reported for that commit. The event carries merged or closed and pr_number 1602 and is accepted
+    by the real resume_build_run. Merged: the run reads completed. Closed: it reads failed with code pull_request_closed,
+    the behaviour that exists today. Exactly one added watch_merge step; the watcher then ends.'
+  proves_clause: when pull request 1602 is merged or closed on GitHub while the run waits for it, the next look
+    wakes the run once in the same way
+  code_file: kernel/graphs/pr_watch/watcher.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+- name: test_a_repository_without_required_checks_wakes_the_run_at_the_first_look
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Parametrised: no ruleset rule for required checks and an unprotected branch; the clear answer that
+    a private repository on its plan cannot have such rules (HTTP 403 with GitHub''s upgrade message). The first
+    look, before any sleep call, records one watch_merge step with checks_done 0, checks_total 0, merged false.'
+  proves_clause: when the repository requires no checks, the first look wakes the run
+  code_file: kernel/graphs/pr_watch/pull_request.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+- name: test_the_interval_comes_from_the_project_setting_for_processes_started_after_it
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'No setting: the recording sleep sees 60. skills_config.json of the project (<install>/../.claude/)
+    sets 120: a watcher started afterwards sleeps 120, the one already running keeps 60. 10 is taken. 9, 0, -5,
+    12.5, "120", true and a github_delivery that is no object: 60, and watch.setting_problem in the status names
+    the unusable value. config/skills_config.schema.json accepts 10 and refuses 9; config/skills_config.default.json has
+    no such key.'
+  proves_clause: when the project sets the interval to 120 seconds, a process started after that looks every 120
+    seconds
+  code_file: kernel/graphs/pr_watch/settings.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+- name: test_while_github_cannot_be_read_the_run_waits_status_says_why_and_looking_goes_on
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Parametrised over the stand-in: gh exits non-zero; HTTP 5xx; output that is no JSON; a call that
+    hangs past call_timeout_seconds=1; the rules refused with a 403 that is not the plan message, or answered 404,
+    while the pull request reads fine; gh missing. Over five looks: no watch_merge step, run waiting_host, no failure;
+    status carries watch.unreadable {since, why} with `since` of the first failed look unchanged, and sleep was
+    called after every look. Then GitHub answers: the block reads null and the run is woken once.'
+  proves_clause: while GitHub cannot be reached or gives no readable answer, the run keeps waiting and is not failed,
+    its status says since when and why GitHub could not be read, and the process looks again at every interval until
+    GitHub answers
+  code_file: kernel/graphs/pr_watch/pull_request.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+  must_catch:
+  - drop the rules-were-read condition and report no required checks
+  - read a failed reading of the pull request as merged or closed
+  - record the run as failed on a reading error
+  - stop looking after a number of failed looks
+  - call GitHub without a time limit
+  - restart the since time at every failed look
+  - the gate always allows
+- name: test_the_named_account_is_used_without_switching_the_active_account_of_gh
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'github_delivery.account names a second login while another is active. The stand-in''s log holds
+    no `auth switch`, its active account is unchanged after several looks, every read ran with the named account''s
+    token, and that token appears in no status output, watch.json or watch.log. A login gh does not know: run keeps
+    waiting, watch.unreadable.why names the account. Token variables of the caller''s environment do not override
+    the named account.'
+  proves_clause: while GitHub cannot be reached or gives no readable answer, the run keeps waiting and is not failed,
+    its status says since when and why GitHub could not be read, and the process looks again at every interval until
+    GitHub answers
+  code_file: kernel/graphs/pr_watch/pull_request.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+  must_catch:
+  - switch the active account of gh
+  - drop the named-account condition and read under the active account
+  - write the token to the log or the status
+- name: test_list_and_status_show_the_watch_block_of_a_waiting_run_without_langgraph
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'A real watcher writes watch.json into the run''s folder; `list` and `status`, each in a fresh process,
+    read it back: entry key `watch` with last_look_at and unreadable null or {since, why}. It is null for a waiting_human,
+    running, completed, decision and plan run. Both commands leave no langgraph module loaded, and the run keeps
+    one of the six states.'
+  proves_clause: while GitHub cannot be reached or gives no readable answer, the run keeps waiting and is not failed,
+    its status says since when and why GitHub could not be read, and the process looks again at every interval until
+    GitHub answers
+  code_file: kernel/graphs/run_control.py
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+- name: test_a_cancelled_answered_or_ended_run_ends_the_watcher_without_a_change
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Parametrised: cancelled through `cancel` with a terminal proof; status waiting_human (answered question
+    path); running; completed; failed. The checks are finished in the stand-in. The watcher returns at its next
+    look; run.json is byte-identical before and after and no watch_merge step is added.'
+  proves_clause: when the run was cancelled, was answered or has ended meanwhile, the process ends at its next look
+    at the latest, and it wakes nothing and changes nothing in the run
+  code_file: kernel/graphs/pr_watch/watcher.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+  must_catch:
+  - drop the run-still-waits condition
+  - drop the no-cancel condition
+  - keep looking after the run has ended
+  - the gate always allows
+- name: test_a_cancel_recorded_at_the_moment_of_the_wake_up_wins
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In process: a double around the snapshot read inside resume_build_run records the person''s cancel
+    after resume_build_run has read the waiting run and before it writes running (the cancel holds answer.lock,
+    the drive drive.lock, so both succeed today). resume_build_run is refused, the run reads cancelled with its
+    cancel info, no watch_merge step is recorded and no graph step runs. Today set_run_status writes running over
+    the cancel.'
+  proves_clause: when the run was cancelled, was answered or has ended meanwhile, the process ends at its next look
+    at the latest, and it wakes nothing and changes nothing in the run
+  code_file: kernel/graphs/build_run/api.py
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+  must_catch:
+  - revert the fix
+  - drop the still-waits condition of the write to running
+  - drop the holds-no-cancel condition of the write to running
+  - check the state and write running in two separate steps
+  - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/worker.py
+- kernel/graphs/run_control.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/runtime.py
+- kernel/persistence/fsutil.py
+- kernel/graphs/answering/operations.py
+- scripts/build_phases_graph_runs.py
+- config/skills_config.schema.json
+- docs/reference/skills-config-fields.md
+- templates/scripts/open_pr.py
+- templates/scripts/open_pr_session.py
+- templates/scripts/open_pr_config.py
+- config/open_pr_step.json
+- tests/kernel/integration/run_start/test_dk_900e_1_process.py
+- unit_tests/standalone_agent/run_start/test_dk_900e_1_launcher.py
+- tests/kernel/integration/run_start/_support.py
+- tests/kernel/integration/run_start/_driver.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/run_list_support.py
+- unit_tests/standalone_agent/run_list/_run_list_install.py
+file_findings:
+- file: kernel/graphs/worker.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its main is the end of every run process and it holds the detached start, which is where the watching
+    has to be started
+  decision: null
+- file: kernel/graphs/run_control.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It builds the list entry and the status that have to carry the block of a waiting run
+  decision: null
+- file: kernel/graphs/build_run/api.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: resume_build_run takes the checks notification and writes running without looking for a cancel again
+  decision: null
+- file: config/skills_config.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the github_delivery settings that the interval joins
+  decision: null
+- file: docs/reference/skills-config-fields.md
+  verdict: describes, does not implement
+  line_range: 118-120
+  found_in: null
+  reason: It only documents the github_delivery settings in a table and implements none of them, so it has to be
+    updated along with the code
+  decision:
+    choice: assignment stands
+    reason: The table must gain the new interval setting in the same change as the code, so the file stays declared and the work stays with the same agent.
+    by: it-po
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: GRAPH_RUN_FILES names every installed kernel file, so the new ones are added here
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/worker.py
+- kernel/graphs/run_control.py
+- kernel/graphs/build_run/api.py
+- config/skills_config.schema.json
+- docs/reference/skills-config-fields.md
+- scripts/build_phases_graph_runs.py

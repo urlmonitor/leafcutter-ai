@@ -1,0 +1,91 @@
+id: BO-4500a-4-x
+title: "A supervised commit that passes its time limit is ended with everything it started and answered as timed out, on Windows too"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: contract_boundary
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4.yaml"
+criteria: |
+  Given a supervised call of the shared commit step on Windows, Linux or macOS, with a
+    configured overall commit time limit,
+    and a check of that commit that has started a process of its own, both still running
+    when the limit runs out,
+  When the limit is reached,
+  Then the step prints its one answer, refused with the reason code step_timed_out and a reason
+    in plain words naming the limit,
+  And no commit is recorded,
+  And the commit, the check and the process the check started are all ended, so none of them
+    does any further work after the answer,
+  And the bug symptom ("On Windows, when a supervised commit passes commit_time_limit_seconds,
+    the commit step crashes with AttributeError: module 'os' has no attribute 'killpg' instead
+    of answering step_timed_out, and the git commit and the checks it started keep running
+    unattended") must not occur
+depends_on: [BO-4500a-4, BO-4500a-4-vii]
+doc_links:
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261223-commit-step-cannot-end-a-timed-out-commit-on-windows.md
+    relationship: describes
+    status: exists
+    relevance: "The known issue this requirement closes: symptom, reproduction and fix direction."
+  - path: templates/scripts/commit_step_base.py
+    relationship: modifies
+    status: exists
+    relevance: "_kill_group() calls os.killpg on every platform; run_without_input() calls it at the limit."
+  - path: templates/scripts/open_pr_session.py
+    relationship: related
+    status: exists
+    relevance: "Its _kill_group() already ends a whole process tree on Windows with taskkill /F /T /PID."
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+it_requirements:
+  - >-
+    ON WINDOWS _kill_group() in templates/scripts/commit_step_base.py ends the whole process tree
+    with taskkill /F /T /PID <pid>, the way templates/scripts/open_pr_session.py does. When
+    taskkill cannot be started, times out or fails, it falls back to proc.kill(), which ends only
+    git. The taskkill timeout leaves room for a heavily loaded machine.
+  - >-
+    POSIX BEHAVIOUR STAYS AS IT IS: os.killpg on the commit's own process group, with
+    proc.kill() when the group is already gone.
+  - >-
+    No change to the answer contract, config/commit_step.json or its schema: step_timed_out and
+    commit_time_limit_seconds already exist (BO-4500a-4-vii).
+delivers_to: null
+expects_from:
+  ac_id: BO-4500a-4-vii
+  contract: "The overall time limit commit_time_limit_seconds and the reason code step_timed_out, both read from config/commit_step.json."
+test_required: true
+test_spec:
+  - name: test_bo_4500a_4_x_timed_out_commit_is_answered_and_its_whole_process_tree_is_ended
+    target_dir: unit_tests/build_orchestration/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: "A real supervised commit_changes.py call in a scratch repo with a short commit_time_limit_seconds in a disposable config. A real pre-commit hook starts a child process that keeps writing a heartbeat to a file outside the repo, and both outlast the limit. The test first confirms the heartbeat had started, then asserts stdout is one JSON answer with status refused and reason_code step_timed_out, HEAD is unchanged, and the heartbeat file stops growing after the answer. It always ends its own leftover child. Runs unskipped on Windows and Linux; red on Windows before the fix (AttributeError, no answer)."
+    must_catch:
+      - "os.killpg called on Windows, so the step crashes without an answer"
+      - "only git is ended with proc.kill(), so the hook's child keeps writing its heartbeat"
+      - "a heartbeat that never started, so the test would pass without proving anything"
+test_rationale: >-
+  The defect is only visible with a real process tree: git, a hook and the hook's child. A
+  heartbeat that stops proves the grandchild was really ended, which an answer alone or a mocked
+  kill call cannot. On Windows the test is red before the fix; on Linux it passes before and
+  after, and guards the unchanged process-group behaviour.
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/build_orchestration/test_bo_4500a_4_x_timed_out_commit_process_tree.py
+implemented_by:
+  - templates/scripts/commit_step_base.py
+notes: |
+  Authored by /quick-fix. Root cause: _kill_group calls os.killpg, which Windows Python does not have, and catches only OSError, so the proc.kill() fallback is never reached; proc.kill() alone would also end only git and leave the checks it started running. On Windows the whole process tree must be ended, the way templates/scripts/open_pr_session.py _kill_group already does it (taskkill /F /T /PID; on this machine a tree kill on git also ended a hook's child, both as a plain child and through exec), with proc.kill() as the fallback; the taskkill timeout must leave room for a heavily loaded machine. POSIX behaviour stays as it is. Known issue: KI-BO-20261223-commit-step-cannot-end-a-timed-out-commit-on-windows. The broken done criterion is BO-4500a-4-vii; its parent BO-4500a-4 is the right parent for the new L3 criterion (next free id BO-4500a-4-x). The test must run on Windows and also be meaningful on Linux: a real hook whose child process keeps writing a heartbeat outlasts a short limit, the answer is refused / step_timed_out, no commit is recorded, and the heartbeat stops.

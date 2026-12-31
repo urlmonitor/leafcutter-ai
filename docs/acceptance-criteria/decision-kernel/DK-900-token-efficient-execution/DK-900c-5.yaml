@@ -14,9 +14,10 @@ roadmap_phase: phase_langgraph_migration
 criteria: |
   Given a completed live run and the baseline record it names,
   When the how-to guide is produced,
-  Then it walks through reading build run gr-build-0301's per-step breakdown, finding
-    its two model steps (24,900 and 45,200 tokens) and its 70,100-token total, and
-    setting that total beside gr-baseline-0300's 72,000,000 tokens and 107 wake-ups,
+  Then it walks through reading build run gr-build-0301's sixteen-step breakdown,
+    finding its four model steps (write failing tests, implement, review, prepare wrong
+    versions) and its run total, the sum of those four steps' usage, and setting that
+    total beside gr-baseline-0300's 72,000,000 tokens and 107 wake-ups,
   And it shows how to tell an offline practice run (model "scripted-offline", all
     counts 0, no baseline) from a live run,
   And it shows what an incomplete total looks like and which step caused it.
@@ -33,7 +34,7 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: "gr-build-0301, gr-build-0311 and gr-baseline-0300 are the worked example."
+    relevance: "gr-build-0301 (sixteen node runs in DK-900b-1's order, four model steps), gr-build-0311 (two test-writing attempts, two failed red gates, then waiting at the failure gate) and gr-baseline-0300 are the worked example; the guide quotes the per-step figures the mock records hold."
   - path: docs/architecture/components/agent-telemetry.md
     relationship: describes
     status: exists
@@ -62,6 +63,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'User decision (BrainCandy, 2026-12-23: keep DK-900b-1''s sixteen-step stage A list and fix the ripple in the same change): the walk-through reads a sixteen-step breakdown with four model steps and a run total that is the sum of their usage; the fixed 24,900 / 45,200 / 70,100 figures are dropped (no source gives figures for the new step list). Mock doc_link relevance updated to the new shape.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []

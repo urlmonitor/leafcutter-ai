@@ -1,0 +1,92 @@
+id: KM-400g-3
+title: "The hosted graph is reached on Windows without preparing certificates"
+component: knowledge-management
+components: [knowledge_management]
+level: L2
+status: active
+req_status: active
+readiness: approved
+priority: high
+work_status: done
+parent: KM-400g
+criteria: |
+  Given a Windows machine whose own certificate store lacks the public authority that signed the hosted graph's
+    certificate, and no certificate setting in the shell
+  When any knowledge command connects to the hosted graph
+  Then the connection is made and stays encrypted, and the server's certificate and name are still checked
+  And authorities trusted by the machine's own store stay trusted
+  When the person has named their own certificate file
+  Then that choice is used unchanged
+  And connections on other systems and to a local graph are unchanged
+depends_on: [KM-400g, KM-400d-4]
+doc_links:
+  - path: docs/how-to/run-knowledge-retrieval.md
+    relationship: context
+    status: exists
+  - path: docs/architecture/adrs/ADR-062-standalone-knowledge-retrieval.md
+    relationship: context
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: knowledge/adapters/connection/trust.py
+    state: existing
+  - path: knowledge/adapters/neo4j_backend.py
+    state: existing
+  - path: knowledge/requirements-neo4j.txt
+    state: existing
+it_requirements:
+  - "Never disable or loosen verification: CERT_REQUIRED and check_hostname stay on; TLS 1.2 is the minimum, as in the driver."
+  - "Do not change the process environment; pass a TLS context to the driver."
+  - "The driver refuses a TLS context together with the +s address schemes, so the plain scheme is only ever sent together with that context and encrypted=True."
+  - "Without certifi the previous behaviour stays, with a logged warning."
+test_required: true
+test_spec:
+  - name: test_windows_hosted_connection_verifies_with_added_public_authorities
+    target_dir: tests/knowledge/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The real driver accepts the settings; its effective TLS context checks certificate and name and holds the public authorities."
+    covers: [KM-400g-3]
+    code_file: knowledge/adapters/neo4j_backend.py
+    must_catch:
+      - "verification is switched off to make the connection work"
+      - "the plain scheme is sent without encryption"
+  - name: test_untrusted_server_is_still_refused
+    target_dir: tests/knowledge/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "A real local TLS server with a self-signed certificate is refused by the context."
+    covers: [KM-400g-3]
+    code_file: knowledge/adapters/connection/trust.py
+    must_catch:
+      - "any certificate is accepted"
+  - name: test_other_systems_local_graphs_and_own_certificate_files_are_untouched
+    target_dir: tests/knowledge/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "Address and settings are returned unchanged in those cases."
+    covers: [KM-400g-3]
+    code_file: knowledge/adapters/connection/trust.py
+    must_catch:
+      - "the person's own certificate file is overridden"
+test_rationale: "The live connection is checked by hand on Windows; the automated tests prove that verification stays on."
+origin_agent: main-session (user-commissioned, 2026-12-23)
+created: '2026-12-23'
+amended_by:
+  - "2026-12-23: business-analyst review. depends_on gains the parent KM-400g. Criteria unchanged."
+superseded_by: null
+covered_by:
+  - tests/knowledge/test_km_400g_3_trust.py
+implemented_by:
+  - knowledge/adapters/connection/trust.py
+  - knowledge/adapters/neo4j_backend.py
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Measured 2026-12-23: 'Unable to retrieve routing information' without SSL_CERT_FILE, success with it set to certifi.

@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RunControlEvent illustrative mock-record design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/work-hub.mock.json entities.RunControlEvent (field descriptions and stored records, v2). Design only: no Atlas work view, run-list answer or runtime validation with this shape exists. Atlas shows these values as the run command answers them and computes none of them. A field marked NO AC YET has no acceptance criterion yet. Rules between fields are the dataset's invariants and are not checked here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string: rc-NN"
+    },
+    "run_id": {
+      "type": "string",
+      "description": "WorkflowRun.id"
+    },
+    "action": {
+      "type": "string",
+      "description": "enum: start | pause | resume | cancel | archive | unarchive",
+      "enum": [
+        "start",
+        "pause",
+        "resume",
+        "cancel",
+        "archive",
+        "unarchive"
+      ]
+    },
+    "requested_by": {
+      "type": "string",
+      "description": "enum: person | agent session | unknown",
+      "enum": [
+        "person",
+        "agent session",
+        "unknown"
+      ]
+    },
+    "channel": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "enum: atlas | terminal | session | null: as verified by the runner; null when Atlas refused the request first",
+      "enum": [
+        "atlas",
+        "terminal",
+        "session",
+        null
+      ]
+    },
+    "at": {
+      "type": "string",
+      "description": "ISO-8601 UTC"
+    },
+    "outcome": {
+      "type": "string",
+      "description": "enum: applied | refused | lapsed (the run ended before the pause took effect)",
+      "enum": [
+        "applied",
+        "refused",
+        "lapsed"
+      ]
+    },
+    "refused_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "enum: runner | atlas | null",
+      "enum": [
+        "runner",
+        "atlas",
+        null
+      ]
+    },
+    "status_before": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "WorkflowRun.status | null (start)",
+      "enum": [
+        "running",
+        "waiting_human",
+        "waiting_host",
+        "completed",
+        "failed",
+        "cancelled",
+        null
+      ]
+    },
+    "status_after": {
+      "type": "string",
+      "description": "WorkflowRun.status",
+      "enum": [
+        "running",
+        "waiting_human",
+        "waiting_host",
+        "completed",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "markers_before": {
+      "type": "array",
+      "description": "[marker]",
+      "items": {
+        "type": "string",
+        "enum": [
+          "pausing",
+          "paused",
+          "archived",
+          "unreadable"
+        ]
+      }
+    },
+    "markers_after": {
+      "type": "array",
+      "description": "[marker]",
+      "items": {
+        "type": "string",
+        "enum": [
+          "pausing",
+          "paused",
+          "archived",
+          "unreadable"
+        ]
+      }
+    },
+    "reason_code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: stable refusal code; null where no AC names one"
+    },
+    "detail": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: the reason in plain words, set on every refusal"
+    },
+    "effect": {
+      "type": "string",
+      "description": "string: what changes"
+    },
+    "in_records": {
+      "type": "boolean",
+      "description": "boolean: true = already visible in the WorkflowRun records; false = an example after the snapshot"
+    }
+  },
+  "required": [
+    "id",
+    "run_id",
+    "action",
+    "requested_by",
+    "channel",
+    "at",
+    "outcome",
+    "refused_by",
+    "status_before",
+    "status_after",
+    "markers_before",
+    "markers_after",
+    "reason_code",
+    "detail",
+    "effect",
+    "in_records"
+  ]
+}

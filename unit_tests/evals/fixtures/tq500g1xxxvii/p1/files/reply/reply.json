@@ -1,0 +1,30 @@
+{
+ "work_key": "BO-9200",
+ "entries": [
+  {
+   "name": "skip the account check",
+   "status": "prepared",
+   "reason": null,
+   "replacements": [
+    {
+     "path": "open_pr.py",
+     "old": "    if not account_allowed(account):\n        return 1\n",
+     "new": "    pass\n"
+    }
+   ]
+  },
+  {
+   "name": "push before the account check",
+   "status": "prepared",
+   "reason": null,
+   "replacements": [
+    {
+     "path": "open_pr.py",
+     "old": "    account = active_account()\n",
+     "new": "    push_branch(branch)\n    account = active_account()\n"
+    }
+   ]
+  }
+ ],
+ "anomalies": []
+}

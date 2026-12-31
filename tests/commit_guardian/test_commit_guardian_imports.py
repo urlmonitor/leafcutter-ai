@@ -18,6 +18,7 @@ from __future__ import annotations
 import importlib
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -49,6 +50,23 @@ def _module_stems() -> list[str]:
         for p in CG_DIR.glob("*_validators.py")
     }
     return sorted(stems)
+
+
+def _restore_module(name: str, previous: ModuleType | None) -> None:
+    """Put ``sys.modules[name]`` back to what it was before a smoke import.
+
+    Only removing the entry is a leak: other test files hold functions of the
+    module they imported at collection, and ``patch("<name>.x")`` would then
+    patch a second copy that those functions never read.
+
+    Args:
+        name: Module name that was smoke-imported.
+        previous: The entry before the import, or None if there was none.
+    """
+    if previous is None:
+        sys.modules.pop(name, None)
+    else:
+        sys.modules[name] = previous
 
 
 @pytest.fixture(autouse=True)
@@ -88,6 +106,7 @@ def test_module_imports_cleanly(stem: str):
     A missing *optional third-party* package is an environment concern, not a
     packaging regression, so it is skipped rather than failed.
     """
+    previous = sys.modules.get(stem)
     try:
         importlib.import_module(stem)
     except ModuleNotFoundError as exc:
@@ -103,7 +122,7 @@ def test_module_imports_cleanly(stem: str):
             "(see GE-103)."
         )
     finally:
-        sys.modules.pop(stem, None)
+        _restore_module(stem, previous)
 
 
 def test_diagram_type_validators_present_and_callable():
@@ -111,6 +130,7 @@ def test_diagram_type_validators_present_and_callable():
 
     covers: GE-103
     """
+    previous = sys.modules.get("diagram_type_validators")
     mod = importlib.import_module("diagram_type_validators")
     try:
         assert hasattr(mod, "validate_diagram_type"), (
@@ -130,4 +150,4 @@ def test_diagram_type_validators_present_and_callable():
         sample = sorted(known.keys())[0]
         assert mod.validate_diagram_type({"diagram_type": sample}) == []
     finally:
-        sys.modules.pop("diagram_type_validators", None)
+        _restore_module("diagram_type_validators", previous)

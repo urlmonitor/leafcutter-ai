@@ -1,0 +1,136 @@
+id: DK-1200b-2
+title: "When a send-back takes effect, nothing after that step counts any more, and the step works again from the record with the feedback"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0323 waits for the merge answer and its requirement is marked done,
+  And the person has sent the work back to the test writer with feedback and a named spot,
+  When the send-back takes effect,
+  Then the requirement no longer counts as done,
+  And every step after the test writer that had run is shown as waiting to be redone, and its earlier
+    result no longer counts,
+  And the test writer starts from the run's recorded state with the feedback and the spot word for word,
+    and gets no part of its earlier conversation,
+  And all of this counts against the test writer's token allowance, as DK-900b-2 defines,
+  And the earlier results, commits and the pull request can still be read and are not undone.
+depends_on:
+  - DK-1200b
+  - DK-1200b-1-vi
+  - DK-900b-2
+  - DK-900d-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes reopen-later-work, redo-step."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.4 and 10.5."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+it_requirements:
+  - Built through its children. DK-1200b-2-iv holds the basic behaviour with its files, technical requirements,
+    contracts and tests and is built first.
+change_target: code
+risk_surface: safety
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+  - reason: 'Basic behaviour, declared files, technical requirements, contracts and test design moved to the new child DK-1200b-2-iv, because only records without children are built. DK-1200b-1 is replaced by its child DK-1200b-1-vi as prerequisite. New child DK-1200b-2-iii for a pull request that is already merged or closed. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by:
+  - DK-1200b-2-i
+  - DK-1200b-2-ii
+  - DK-1200b-2-iii
+  - DK-1200b-2-iv
+implemented_by: []
+notes: |
+  Feedback that would take the step over its allowance is handled like a too large input (DK-1200a-3-ii, DK-900b-2-i).
+  Lasting effect: the done mark of the requirement is withdrawn. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+  ADR-084 Amendment 3, 10.3, names only a run that waits for a person. The criteria need the same for a run that waits for the merge, so it is treated alike here.
+  IT-PO (2026-12-25): the one test entry left here is the end-to-end test of DK-1200b-2-iv. It is written once, there, and names both records; an approved record of this level must carry a test.
+test_spec:
+- name: test_the_test_writer_starts_from_the_record_with_feedback_and_spot_word_for_word
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'gr-build-0301 run to waiting_host (pushed, done). A send-back to write_failing_tests with feedback
+    and spot {path, place, seen, expected} is sent with the proven command; the command starts the run''s worker:
+    the harness passes worker_command = a new run_feedback/_feedback_worker.py that installs _answers, calls kernel.graphs.worker.main
+    and writes a marker file when it returns. Observations are taken inside the second test-writer call. Installed
+    copy, worker in its own process logging every assignment to a file: the second test-writer goal holds the
+    feedback and the four spot values exactly; the step''s state_keys_read are recorded keys only; the goal holds
+    nothing of the first pass reply (a marker the harness puts into the first reply''s evidence command).'
+  proves_clause: the test writer starts from the run's recorded state with the feedback and the spot word for
+    word, and gets no part of its earlier conversation
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - revert the fix
+  - adopt the first pass result of write_failing_tests instead of calling the test writer
+  - pass the earlier reply or conversation into the goal
+  - send the feedback without the spot
+  - remove the earlier test file before the redo (_take_back on attempt above 1)
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/drive.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/run_control.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/model_step.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: redo-step
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'
+  - flow: leafcutter/give-feedback-in-a-run
+    node: reopen-later-work
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

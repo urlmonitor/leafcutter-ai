@@ -334,7 +334,7 @@ from build_phases_reachability import (  # noqa: E402, F401  # re-exported for c
     _resolve_declared_workflows_enabled,
     check_command_reachability,
 )
-from build_phases_standalone_agent import build_standalone_agent_runtime  # noqa: E402, F401
+from build_phases_graph_runs import build_graph_runs_runtime, build_standalone_agent_runtime  # noqa: E402, F401
 from build_phases_collisions import (  # noqa: E402, F401  # re-exported for callers
     detect_deploy_collisions,
     _per_platform_mappings,

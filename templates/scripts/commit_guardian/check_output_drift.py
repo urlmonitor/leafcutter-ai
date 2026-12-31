@@ -89,6 +89,16 @@ ARCHITECTURE: Reads the ``output_mappings`` section of the
     missing=<X> unreadable=<Y>`` (``unreadable`` appended last so existing
     positional parsers of the earlier fields are unaffected).
 
+    KEPT EDITS (BP-1500g-2-iii): where the installed folders are copies,
+    build.py keeps an item the adopter edited and names it, so "re-run
+    build.py" cannot clear its drift. The build records what it kept in the
+    entry: ``kept_hash`` (the file's content), ``carried_hash`` (the same edit
+    copied into the ``.gemini`` mirror) and ``kept_absent`` (a file of a kept
+    item it did not install). A file in exactly that state is accepted and one
+    ``KEPT <item>`` line is printed. Any change since that build blocks again,
+    and an entry without these fields is judged as before. None of them is
+    ``expected_output_hash``: a kept edit never becomes the package's version.
+
     DRIFT-EXEMPT REPORTING: an output_mappings key that IS present, IS
     readable, and WAS hash-compared, but whose hash no longer matches, is
     normally a drift violation. When that same key carries a valid entry in
@@ -424,6 +434,47 @@ def _hash_recorded(out_key: str, out_path: Path) -> tuple[str, str | None]:
         return "unreadable", None
 
 
+def _kept_by_build(entry: object, out_path: Path, current_hash: str | None) -> bool:
+    """Whether the file is exactly what the last build kept (see KEPT EDITS).
+
+    Args:
+        entry: The key's output_mappings entry.
+        out_path: The recorded file.
+        current_hash: Its hash, or None to ask about a file that is not there.
+
+    Returns:
+        True only for the recorded kept or carried content, or for a file the
+        build left uninstalled inside a kept item and that is still absent.
+    """
+    if not isinstance(entry, dict):
+        return False
+    if current_hash is None:
+        absent = not out_path.exists() and not out_path.is_symlink()
+        return entry.get("kept_absent") is True and absent
+    return current_hash in (entry.get("kept_hash"), entry.get("carried_hash"))
+
+
+def _print_kept(accepted: dict[str, dict]) -> None:
+    """Print one non-blocking line per item accepted as kept by the build.
+
+    Args:
+        accepted: Accepted manifest entries by key; a skill folder is one item, and
+            so is its mirror, unless the mirror holds an edit of its own.
+    """
+    items = set()
+    for key, entry in accepted.items():
+        parts = key.split("/")
+        if len(parts) < 3:
+            items.add(key)
+            continue
+        family = "commands" if parts[:2] == [".gemini", "workflows"] else parts[1]
+        name = parts[2] if family == "skills" else "/".join(parts[2:])
+        own_edit = parts[0] == ".gemini" and "kept_hash" in entry and "carried_hash" not in entry
+        items.add(f".gemini/{parts[1]}/{name}" if own_edit else f"{family}/{name}")
+    for item in sorted(items):
+        _err(f"{_GATE_NAME}: KEPT {item} - your edited copy, kept by the last build (not blocking)")
+
+
 def _reconcile_recorded(
     output_mappings: dict, repo_root: Path, exemptions: dict[str, str]
 ) -> tuple[dict[str, int], int, list[tuple[str, str]]]:
@@ -449,6 +500,7 @@ def _reconcile_recorded(
     drift_exempt = 0
     violations: list[tuple[str, str]] = []
     location_keyed = 0
+    accepted: dict[str, dict] = {}
     for out_key, entry in output_mappings.items():
         if _is_location_keyed(out_key) and not (repo_root / out_key).exists():
             # BP-1500d-2: an entry keyed to the place the record was written
@@ -457,6 +509,9 @@ def _reconcile_recorded(
             counts["unreadable"] += 1
             location_keyed += 1
             continue
+        if _kept_by_build(entry, repo_root / out_key, None):
+            accepted[out_key] = entry
+            continue
         status, current_hash = _hash_recorded(out_key, repo_root / out_key)
         counts[status] += 1
         if status != "verified":
@@ -464,12 +519,16 @@ def _reconcile_recorded(
         fields = entry if isinstance(entry, dict) else {}
         if current_hash == fields.get("expected_output_hash", ""):
             continue
+        if _kept_by_build(entry, repo_root / out_key, current_hash):
+            accepted[out_key] = entry
+            continue
         ground = exemptions.get(out_key)
         if ground:
             drift_exempt += 1
             _err(f"DIRECT-DRIFT: EXEMPT {out_key} ground={ground}")
         else:
             violations.append((out_key, fields.get("template", "<unknown>")))
+    _print_kept(accepted)
     if location_keyed:
         _err(
             f"{_GATE_NAME}: UNREADABLE - COULD NOT READ the record {repo_root / '.build_manifest.json'} "
@@ -982,6 +1041,10 @@ if __name__ == "__main__":
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder/BP-1500g-2-iii]: A kept adopter edit blocked every
+#   commit, because the build no longer overwrites it. Entries the build marks
+#   kept_hash / carried_hash / kept_absent are accepted and named; see KEPT
+#   EDITS. (#TICKETLESS reason=fast-lane-bp-1500g-2-iii)
 # - 2026-08-26 [python-coder/EPIC-BuildPipelinePhantomRemediation, adversarial
 #   review round 2, B-1/B-2/H-1]: Three fixes to the same defect class.
 #   B-1: the ``verified == 0`` floor was gated on ``output_mappings`` being

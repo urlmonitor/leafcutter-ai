@@ -21,7 +21,9 @@ import logging
 import subprocess
 from pathlib import Path
 
+from _fcs_parents import forecast_parents
 from _fcs_records import (
+    AC_ROOT,
     find_ac_record, is_ac_path, is_ticket_path, listing_text, read_ticket, set_digest,
     ticket_record_status,
 )
@@ -192,12 +194,15 @@ def _persist(worktree: Path, reply: dict) -> None:
     reply["set_file"] = str(target)
 
 
-def _settle(worktree: Path, reply: dict, outcome: str, reason: str | None, records: list[dict] | None = None) -> dict:
+def _settle(
+    worktree: Path, reply: dict, outcome: str, reason: str | None,
+    records: list[dict] | None = None, note: str | None = None,
+) -> dict:
     """Stamp the outcome, records, digest and listing; persist the set unless undeterminable."""
     reply["outcome"], reply["reason_code"] = outcome, reason
     reply["records"] = records or []
     reply["set_digest"] = set_digest(reply["records"])
-    reply["listing_text"] = listing_text(reply["records"])
+    reply["listing_text"] = listing_text(reply["records"], note)
     if outcome != "undeterminable":
         _persist(worktree, reply)
     return reply
@@ -229,6 +234,32 @@ def _uncommitted_changes(worktree: Path, paths: list[str]) -> list[str]:
     return sorted(token for token in out.split("\0") if token)
 
 
+def _uncommitted_evidence(worktree: Path) -> list[str]:
+    """Criteria records and code files, new ones included, that differ from HEAD.
+
+    A parent is judged from its children's records and tests. When those are not committed, the
+    closing commit would hold the parent without what proves it. A covering test can have any
+    name, and it runs the code and the helpers beside it, so every code file counts.
+    """
+    out = _git_stdout(
+        worktree, "status", "--porcelain", "-z", "--untracked-files=all", "--", AC_ROOT,
+        ":(glob)**/*.py", ":(glob)**/*.ts", ":(glob)**/*.tsx", ":(glob)**/*.js", ":(glob)**/*.jsx",
+    )
+    return sorted(token[3:] for token in out.split("\0") if token)
+
+
+def _refuse_uncommitted(worktree: Path, reply: dict, paths: list[str]) -> dict | None:
+    """The undeterminable reply when *paths* cannot be trusted as committed, else None."""
+    try:
+        dirty = _uncommitted_changes(worktree, paths)
+    except GitCallFailed as exc:
+        logger.warning("uncommitted-record check failed: %s", exc)
+        return _undetermined(worktree, reply, "diff_failed", str(exc))
+    if dirty:
+        return _undetermined(worktree, reply, "uncommitted_record_changes", ", ".join(dirty))
+    return None
+
+
 def _evaluate(worktree: Path, reply: dict, bound: list[str], changed: list[str]) -> dict:
     """Pick the closable records among the in-bound changed tickets and settle the reply.
 
@@ -236,19 +267,28 @@ def _evaluate(worktree: Path, reply: dict, bound: list[str], changed: list[str])
     candidate record with uncommitted edits (a closure left behind by an earlier halted run)
     is undeterminable, never 'already done'.
     """
-    try:
-        dirty = _uncommitted_changes(worktree, _candidate_paths(worktree, bound))
-    except GitCallFailed as exc:
-        logger.warning("uncommitted-record check failed: %s", exc)
-        return _undetermined(worktree, reply, "diff_failed", str(exc))
-    if dirty:
-        return _undetermined(worktree, reply, "uncommitted_record_changes", ", ".join(dirty))
+    refused = _refuse_uncommitted(worktree, reply, _candidate_paths(worktree, bound))
+    if refused is not None:
+        return refused
     records, done = _select(worktree, bound)
+    parents, note = forecast_parents(worktree, records)
+    refused = _refuse_uncommitted(worktree, reply, [parent["path"] for parent in parents])
+    if refused is not None:
+        return refused
+    if parents:
+        try:
+            loose = _uncommitted_evidence(worktree)
+        except GitCallFailed as exc:
+            logger.warning("uncommitted-evidence check failed: %s", exc)
+            return _undetermined(worktree, reply, "diff_failed", str(exc))
+        if loose:
+            parents, note = [], f"parents could not be judged: uncommitted changes in {', '.join(loose)}"
+    records += parents
     in_set = {record["path"] for record in records}
     reply["already_done"] = done
     reply["changed_not_closable"] = [p for p in changed if p not in in_set and p not in done]
     if records:
-        return _settle(worktree, reply, "closable", None, records)
+        return _settle(worktree, reply, "closable", None, records, note)
     single = reply["branch_kind"] == "single_ticket"
     reason = ("built_for_already_done" if single else "all_already_done") if done else "no_records_changed"
     return _settle(worktree, reply, "nothing_to_close", reason)
@@ -295,3 +335,5 @@ def derive(worktree: Path, branch: str, base_ref: str) -> dict:
 # DECISION HISTORY
 # ================================================================================
 # - 2026-10-16 12:00 [python-coder]: Created merge-base derivation with the own-commit rule so main-only changes never enter the set. (#BO-400e/3-ii)
+# - 2026-12-24 22:00 [python-coder]: The set now also holds the parents the report-only roll-up would close (ACD-600c-4). (#TICKETLESS reason=acd-600c-4-ac-driven-no-ticket-file)
+# - 2026-12-24 23:30 [python-coder]: Review fix: no parent is listed while records or code are uncommitted. (#TICKETLESS reason=acd-600c-4-review-fix)

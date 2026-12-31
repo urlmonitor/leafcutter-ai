@@ -48,7 +48,21 @@ DECISION HISTORY:
     ``main`` only parses and prints; the authority and done gates stay in ``_change_locked``,
     shared by ``set_field`` / ``add_item`` and the command; every writer module is deployed.
     (#TICKETLESS reason=acs-1800e-ac-driven-no-ticket-file)
+  - 2026-12-28 [python-coder/ACS-1800f-2]: A landed answer now carries ``parent`` from
+    ``answers.parent_report`` for the record as changed: ``top_level`` for a level L0 record
+    with no explicit parent, ``not_determinable`` for a non-L0 record with no explicit parent
+    whose id yields no parent through the deployed sibling ``ac_parent_id.derive_parent_id``
+    (read only, rule not copied); every other case keeps ``parent`` null until ACS-1800f-1.
+    (#TICKETLESS reason=acs-1800f-ac-driven-no-ticket-file)
+  - 2026-12-31 [ACS-1800f-1, f-1-i, f-4]: ``parent_report`` is replaced by
+    ``answers.parent_object`` (explicit parent field first, else ``derive_parent_id``; adds
+    ``found``), taken from the record as it will be, after the authority check, for
+    ``already_set`` and ``landed`` alike; a landed answer also carries ``stage`` from
+    ``answers.stage_list``. The writer still stages nothing.
+    (#TICKETLESS reason=acs-1800f-ac-driven-no-ticket-file)
 """
+
+# Criterion: ACS-1800f
 
 from __future__ import annotations
 
@@ -307,12 +321,14 @@ def _change_locked(req: _Request, path: Path, store: Path, gate: done.Gate | Non
     guard.at_stage(guard.STAGE_AFTER_READ, path)
     _gate_under_lock(gate, path, store)
     old_text = original.decode("utf-8")
-    parent = answers.parent_object(ac_id, _loaded_record(old_text), partial(_find_parent, store))
     new_text, before, expected = _build(mode, old_text, field, req.payload)
     _require_gate(gate, old_text, new_text)
     # The authority check runs on the value the record will hold, for a replaced and for an
     # inserted key alike, before anything is written (ACS-1800d).
     authority.authorize(ac_id, field, expected, _loaded_record(old_text), req.evidence, req.protected)
+    expected_record = {**_loaded_record(old_text), field: expected}
+    # ACS-1800f: the parent of the record as it will be (read only; never written, locked or staged).
+    parent = answers.parent_object(ac_id, expected_record, partial(_find_parent, store))
     if new_text is None:
         return answers.build(mode, ac_id, field, "already_set", where=req.where,
                              parts={"value_before": before, "value_after": before, "parent": parent})
@@ -320,7 +336,7 @@ def _change_locked(req: _Request, path: Path, store: Path, gate: done.Gate | Non
     check_candidate(old_text, candidate, field, expected)
     guard.swap_in(path, original, candidate.encode("utf-8"))
     guard.at_stage(guard.STAGE_AFTER_SWAP, path)
-    after = _read_back(path, field, before, {**_loaded_record(old_text), field: expected})
+    after = _read_back(path, field, before, expected_record)
     return answers.build(mode, ac_id, field, "landed", where=req.where, parts={
         "value_before": before, "value_after": after, "verdict": gate.verdict if gate is not None else None,
         "parent": parent, "stage": answers.stage_list(req.where["store_root"], req.where["record_path"], parent)})

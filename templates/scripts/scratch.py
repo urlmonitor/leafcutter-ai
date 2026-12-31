@@ -184,17 +184,57 @@ def _read_label(item: str) -> dict | None:
     return label if isinstance(label, dict) else None
 
 
-def _pid_alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
+if sys.platform == "win32":
+    import ctypes
+    from ctypes import wintypes
+
+    _SYNCHRONIZE = 0x00100000
+    _WAIT_OBJECT_0 = 0
+    _WAIT_TIMEOUT = 258
+    _ERROR_ACCESS_DENIED = 5
+    _ERROR_INVALID_PARAMETER = 87
+
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    _kernel32.OpenProcess.restype = wintypes.HANDLE
+    _kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    _kernel32.WaitForSingleObject.restype = wintypes.DWORD
+    _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    def _pid_alive(pid: int) -> bool:
+        """Ask Windows whether ``pid`` still runs; in doubt say yes.
+
+        Never os.kill(pid, 0) here: signal 0 is CTRL_C_EVENT on Windows. An
+        ended process can still be opened while somebody holds a handle, so
+        only waiting on it tells whether it has ended.
+        """
+        handle = _kernel32.OpenProcess(_SYNCHRONIZE, False, pid)
+        if not handle:
+            error = ctypes.get_last_error()
+            if error not in (_ERROR_ACCESS_DENIED, _ERROR_INVALID_PARAMETER):
+                logger.warning("scratch: cannot probe pid %s: %s", pid, ctypes.WinError(error))
+            return error != _ERROR_INVALID_PARAMETER  # invalid parameter: no such process
+        state = _kernel32.WaitForSingleObject(handle, 0)
+        error = ctypes.get_last_error()
+        _kernel32.CloseHandle(handle)
+        if state not in (_WAIT_OBJECT_0, _WAIT_TIMEOUT):
+            logger.warning("scratch: cannot probe pid %s: %s", pid, ctypes.WinError(error))
+        return state != _WAIT_OBJECT_0
+
+else:
+
+    def _pid_alive(pid: int) -> bool:
+        """Probe ``pid`` with signal 0, which is not delivered on POSIX."""
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        except OSError as exc:
+            logger.warning("scratch: cannot probe pid %s: %s", pid, exc)
+            return False
         return True
-    except OSError as exc:
-        logger.warning("scratch: cannot probe pid %s: %s", pid, exc)
-        return False
-    return True
 
 
 def _under_durable(item: str) -> bool:
@@ -344,6 +384,12 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps(report))
     return 1 if report["errors"] else 0
 
+
+# DECISION HISTORY
+# ================================================================================
+# - 2026-12-25 [python-coder]: On Windows owner liveness is asked with OpenProcess
+#   and WaitForSingleObject; os.kill(pid, 0) sent Ctrl+C there and called ended
+#   processes alive. (#BO-4400f-1, #BO-4400f-2)
 
 if __name__ == "__main__":
     sys.exit(main())

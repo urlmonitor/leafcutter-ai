@@ -6,7 +6,7 @@ component: build-pipeline
 level: L1
 status: active
 req_status: active
-work_status: not_started
+work_status: done
 readiness: approved
 priority: high
 criteria: |

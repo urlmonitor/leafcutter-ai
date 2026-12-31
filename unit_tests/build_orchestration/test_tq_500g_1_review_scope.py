@@ -135,7 +135,7 @@ def test_all_caught_under_fix_undone_leaves_caught_rows_as_evidence(tmp_path):
 _MD_TEST = '''\
 import json
 from pathlib import Path
-WORK = {work!r}
+WORK = Path(__file__).resolve().parents[1]  # the tree this test file lies in
 LOG = {log!r}
 
 
@@ -164,7 +164,7 @@ def test_fix_undone_covers_non_test_markdown_but_not_ac_store(tmp_path):
               "unit_tests/ctl.txt": "c1\n"},
         final={"templates/agents/x.md": "v2\n", "docs/acceptance-criteria/c/AC.yaml": "v: 2\n",
                "unit_tests/ctl.txt": "c2\n"},
-        tests={"test_md.py": _MD_TEST.format(work=str(tmp_path / "work"), log=str(log))},
+        tests={"test_md.py": _MD_TEST.format(log=str(log))},
         must_catch={"test_md_is_read": [fx.WV_ALIAS]})
     proc, verdict = fx.run_runner(sb)
     rows = fx.rows(verdict, "test_md_is_read", fx.WV_UNDONE)

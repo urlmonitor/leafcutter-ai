@@ -38,6 +38,8 @@ from kernel.standalone_agent.graph.hooks import (
     DEFAULT_RIGHT, GraphConfiguration, HookContext, HookRejection, TrustedHook,
 )
 from kernel.standalone_agent.invocation import BaInput, build_invocation
+from kernel.standalone_agent.parent_lookup import RequestDetail
+from kernel.standalone_agent.schemas import FLOW_FIELDS
 
 logger = logging.getLogger(__name__)
 
@@ -164,6 +166,9 @@ def _new_record(index: int, kind: str) -> dict[str, Any]:
 
 def _run_round(settings: _Settings, rounds: list[dict[str, Any]]) -> dict[str, Any]:
     """Run one draft or correction through the generic graph and return its evidence."""
+    # Only acceptance writes a manifest, so one present before this round is foreign.
+    if (settings.output_dir / MANIFEST).exists():
+        fail_output_rejected(f"The output directory already holds a foreign {MANIFEST}")
     previous = rounds[-1] if rounds else None
     correction = None if previous is None else Correction(
         approved_facts={key: settings.assignment[key]
@@ -197,6 +202,16 @@ def _publish_manifest(settings: _Settings, record: dict[str, Any]) -> None:
     output.write_manifest(settings.output_dir, MANIFEST, text)
 
 
+def _check_own_manifest(settings: _Settings, accepted: dict[str, Any]) -> None:
+    """Refuse a present manifest whose repairs are not the accepted round's repairs."""
+    try:
+        content = json.loads((settings.output_dir / MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        fail_output_rejected(f"Unreadable {MANIFEST}: {exc}")
+    if not isinstance(content, dict) or content.get("repairs") != accepted["repairs"]:
+        fail_output_rejected(f"The {MANIFEST} present does not belong to the accepted round")
+
+
 def _replay(settings: _Settings, rounds: list[dict[str, Any]]) -> None:
     """Finish an interrupted publication from the accepted round's own evidence."""
     accepted = rounds[-1]
@@ -204,10 +219,13 @@ def _replay(settings: _Settings, rounds: list[dict[str, Any]]) -> None:
         settings.assignment, workspace=settings.workspace, install_root=settings.install_root,
         output_dir=settings.output_dir)
     proposals = [Proposal(name, yaml.safe_load(text)) for name, text in accepted["drafts"].items()]
+    flow = admitted.flow_ctx
+    if isinstance(flow, RequestDetail):
+        fail_admission("The lint loop needs an assignment with flow, nodes and mock_data")
     try:
         output.write_batch(
             admitted.output_target, proposals, [p.filename for p in proposals],
-            admitted.schemas["ac-store"], parent=admitted.parent_meta.id, flow=admitted.flow_ctx,
+            admitted.schemas["ac-store"], parent=admitted.parent_meta.id, flow=flow,
             catalog=admitted.ba_input["mock_data"], resume=True)
     except OutputRejectedError as exc:
         logger.warning("Replayed publication refused: %s", exc)
@@ -247,17 +265,23 @@ def run_ba_lint_loop(
             stopped-scope-breach or stopped-empty-diff, with the rounds run.
 
     Raises:
-        AdmissionError: If the assignment or evidence is invalid.
+        AdmissionError: If the assignment or evidence is invalid, or the assignment names no
+            flow with its nodes and mock data.
         ProviderUnavailableError: If the selected provider cannot run.
         OutputRejectedError: If publication is refused.
     """
+    if any(key not in assignment for key in FLOW_FIELDS):
+        fail_admission("The lint loop needs an assignment with flow, nodes and mock_data")
     settings = _Settings(assignment, workspace.resolve(), install_root.resolve(),
                          output_dir.resolve(), evidence_dir.resolve(), base, scope, provider)
     rounds = _load_rounds(settings.evidence_dir)
     if rounds:
         _check_same_input(settings, rounds)
-        if rounds[-1]["disposition"] == "accepted" and not (settings.output_dir / MANIFEST).exists():
-            _replay(settings, rounds)
+        if rounds[-1]["disposition"] == "accepted":
+            if (settings.output_dir / MANIFEST).exists():
+                _check_own_manifest(settings, rounds[-1])
+            else:
+                _replay(settings, rounds)
     while len(rounds) < MAX_SPECIALIST_CALLS and (
             not rounds or rounds[-1]["disposition"] == _FIXABLE):
         try:
@@ -276,4 +300,8 @@ def run_ba_lint_loop(
 #   the specialist again, so it can never consume the correction budget. (#DK-700f-5)
 # - 2026-12-23 [python-coder]: A round is persisted as accepted only after validation passed, and is
 #   turned into a rejection when publication is refused, so replay cannot publish it. (#DK-700f-5)
+# - 2026-12-24 [python-coder]: A manifest present before a round, or one on resume whose repairs differ
+#   from the accepted round's, is refused; its presence alone proves nothing. (#DK-700f-5-v)
+# - 2026-12-28 [python-coder]: An assignment without a flow is refused before any call; the loop
+#   corrects flow drafts only. (#DK-900d-1-ii)
 # ====================================================================

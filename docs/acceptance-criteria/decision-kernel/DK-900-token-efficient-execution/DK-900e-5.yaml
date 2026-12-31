@@ -14,16 +14,17 @@ readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given gr-build-0301 has completed with ten steps whose live usage records total 70,100 tokens
-    and which names baseline gr-baseline-0300, and gr-build-0311 has failed at its red gate,
+  Given gr-build-0301 has completed with sixteen steps, whose four live usage records give the
+    run total DK-900c-2 computes, and which names baseline gr-baseline-0300, and gr-build-0311
+    is waiting at its failure gate after its red gate failed on both test-writing attempts,
   When an agent session, the Atlas screen and a terminal each read the result of gr-build-0301,
-  Then each receives the outcome "completed", the ten steps in run order with their outcomes,
-    the per-step breakdown and run total of 70,100 tokens as DK-900c-2 defines, and the
-    comparison with gr-baseline-0300 as DK-900c-3 defines,
+  Then each receives the outcome "completed", the sixteen steps in run order with their
+    outcomes, the per-step breakdown and run total as DK-900c-2 defines, and the comparison
+    with gr-baseline-0300 as DK-900c-3 defines,
   And the figures are identical for all three callers,
-  And reading the result calls no model and leaves the run's usage total at 70,100 tokens,
-  And the result of gr-build-0311 reads "failed", naming the red gate as the step that failed
-    and the reason it recorded.
+  And reading the result calls no model and leaves the run's usage total unchanged,
+  And the result of gr-build-0311 reads "waiting for a person" at the failure gate, naming the
+    red gate as the step that failed and the reason it recorded.
 depends_on:
 - DK-900e
 - DK-900e-2
@@ -39,7 +40,7 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: 'Approved dataset: runs gr-plan-0203 (waiting on question-td-0203), gr-build-0301 (completed, 70,100 tokens), gr-build-0311 (failed at the red gate) and baseline gr-baseline-0300 used in the scenarios.'
+    relevance: 'Approved dataset: runs gr-plan-0203 (waiting on question-td-0203), gr-build-0301 (completed, sixteen node runs in DK-900b-1''s order, four live usage records), gr-build-0311 (two test-writing attempts, two failed red gates, then waiting at the failure gate) and baseline gr-baseline-0300 used in the scenarios.'
   - path: docs/architecture/components/decision-kernel.md
     relationship: describes
     status: exists
@@ -57,24 +58,24 @@ declared_files:
 it_requirements:
   - The result is read from the run-store files and step-run records; the per-step breakdown and baseline comparison come from kernel/observability/run_usage.py (DK-900c-2, DK-900c-3) unchanged, and run control adds no measurement and no figure of its own.
   - Reading a result must not append a usage record, a step run or an event, must not open the checkpoint database and must not import LangGraph.
-  - A failed run's result names the failing step's node id and the reason that step recorded, verbatim.
+  - 'A result whose run carries an open failure (the run record''s NodeFailure, ADR-084 Amendment 1 §9.2, §9.7) names the failing step''s node id and the reason that step recorded, verbatim, whether the run waits at a failure gate (M2) or is a restartable stop (M3).'
   - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
   - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file run control reads must be carried by the graph-run deploy phase of DK-900g-1 and covered by the intra-package closure guard (ADR-084 section 6.2).'
   - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j.
   - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
 test_intent:
-  - clause: each receives the outcome "completed", the ten steps in run order with their outcomes, the per-step breakdown and run total of 70,100 tokens as DK-900c-2 defines, and the comparison with gr-baseline-0300 as DK-900c-3 defines
+  - clause: each receives the outcome "completed", the sixteen steps in run order with their outcomes, the per-step breakdown and run total as DK-900c-2 defines, and the comparison with gr-baseline-0300 as DK-900c-3 defines
     needs_test: true
     reason: The result fields are assembled from several records, so a wrong join drops steps or misstates the total.
   - clause: the figures are identical for all three callers
     needs_test: true
     reason: Different figures per caller is the disagreement the L1 removes.
-  - clause: reading the result calls no model and leaves the run's usage total at 70,100 tokens
+  - clause: reading the result calls no model and leaves the run's usage total unchanged
     needs_test: true
     reason: A result read that adds usage would change the very total it reports.
-  - clause: the result of gr-build-0311 reads "failed", naming the red gate as the step that failed and the reason it recorded
+  - clause: the result of gr-build-0311 reads "waiting for a person" at the failure gate, naming the red gate as the step that failed and the reason it recorded
     needs_test: true
-    reason: Naming the failing step and its reason is what lets the person act on a failed run.
+    reason: Naming the failing step and its reason is what lets the person answer the failure gate, and reading the run as failed would tell them it ended when it waits for them.
 delivers_to: null
 expects_from:
   ac_id: DK-900e-2
@@ -89,6 +90,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'User decision (BrainCandy, 2026-12-23: keep DK-900b-1''s sixteen-step stage A list and fix the ripple in the same change; a failed red gate gets one redraft, then the failure gate, and the run is never ended): gr-build-0301 has sixteen steps and its total is the one DK-900c-2 computes (the fixed 70,100 is dropped, "unchanged" replaces "at 70,100"); gr-build-0311 now waits at its failure gate and reads "waiting for a person", not "failed" (ADR-084 Amendment 1 §9.1, §9.3). The failure it_requirement, test_intent, test_spec (two tests renamed) and the mock doc_link relevance updated.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -103,8 +107,8 @@ test_spec:
     framework: pytest
     type: integration
     angle: reachability
-    description: "Fixture gr-build-0301 with ten step-run records and usage records totalling 70,100 tokens, baseline gr-baseline-0300 (docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json holds the dataset); assert outcome completed, ten steps in run order, per-step breakdown and total equal run_usage's output and the baseline comparison equal run_usage's."
-    proves_clause: "each receives the outcome \"completed\", the ten steps in run order with their outcomes, the per-step breakdown and run total of 70,100 tokens as DK-900c-2 defines, and the comparison with gr-baseline-0300 as DK-900c-3 defines"
+    description: "Fixture gr-build-0301 with sixteen step-run records in DK-900b-1's order and four live usage records, baseline gr-baseline-0300 (docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json holds the dataset); assert outcome completed, sixteen steps in run order, per-step breakdown and total equal run_usage's output (no fixed figure) and the baseline comparison equal run_usage's."
+    proves_clause: "each receives the outcome \"completed\", the sixteen steps in run order with their outcomes, the per-step breakdown and run total as DK-900c-2 defines, and the comparison with gr-baseline-0300 as DK-900c-3 defines"
     code_file: kernel/standalone_agent/cli.py
   - name: test_result_figures_are_identical_for_all_three_callers
     target_dir: tests/kernel/integration/
@@ -116,23 +120,23 @@ test_spec:
     code_file: kernel/graphs/run_control.py
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
-  - name: test_reading_a_result_calls_no_model_and_leaves_the_usage_total_at_70100
+  - name: test_reading_a_result_calls_no_model_and_leaves_the_usage_total_unchanged
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Run result twice; usage total stays 70,100; no usage record, step run or event appended; checkpoints.sqlite not opened; langgraph not imported."
-    proves_clause: "reading the result calls no model and leaves the run's usage total at 70,100 tokens"
+    description: "Run result twice; the usage total read before equals the total read after both reads; no usage record, step run or event appended; checkpoints.sqlite not opened; langgraph not imported."
+    proves_clause: "reading the result calls no model and leaves the run's usage total unchanged"
     code_file: kernel/graphs/run_control.py
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py
-  - name: test_failed_run_result_names_the_red_gate_step_and_its_recorded_reason
+  - name: test_failure_gate_result_names_the_red_gate_step_and_its_recorded_reason
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Fixture gr-build-0311 failed at the red gate with a recorded reason; result state 'failed', failing step node id and reason verbatim."
-    proves_clause: "the result of gr-build-0311 reads \"failed\", naming the red gate as the step that failed and the reason it recorded"
+    description: "Fixture gr-build-0311 waiting at the failure gate (run.json status waiting_human, failure a NodeFailure on node red-gate with a recorded reason, after two test-writing attempts); result state 'waiting for a person', failing step node id and reason verbatim, and never 'failed'."
+    proves_clause: "the result of gr-build-0311 reads \"waiting for a person\" at the failure gate, naming the red gate as the step that failed and the reason it recorded"
     code_file: kernel/graphs/run_control.py
     to_be_created: true
     convention_test_file: tests/kernel/persistence/test_run_store.py

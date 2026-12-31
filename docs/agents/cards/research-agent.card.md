@@ -167,6 +167,7 @@ flowchart TD
 | Skill | Mode | Condition |
 |-------|------|-----------|
 | `knowledge-query` | conditional | Use when the question is about cross-surface knowledge graph queries (nodes, edges, surfaces) rather than code search. |
+| `graph-query` | conditional | When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them. |
 ---
 
 ## Configuration

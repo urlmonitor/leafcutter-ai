@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Closable-set close answer (finalize_closable_set.py close)",
-  "description": "Source-reviewed transcription of the one JSON object scripts/build_orchestration/finalize_closable_set.py close prints on stdout, built by _fcs_close.py close and _results, or the refusal object the CLI prints with exit 1 when the set file is untrustworthy (refused set, no set_digest). Manual review only: no automatic parity with the Python code.",
+  "description": "Source-reviewed transcription of the one JSON object scripts/build_orchestration/finalize_closable_set.py close prints on stdout, built by _fcs_close.py close and _results (open_parents and rollup_error by _fcs_parents.py), or the refusal object the CLI prints with exit 1 when the set file is untrustworthy (refused set, no set_digest). Manual review only: no automatic parity with the Python code.",
   "type": "object",
   "additionalProperties": false,
   "required": ["results", "outside_set_changes", "commit_paths", "out_of_set_paths"],
@@ -40,6 +40,22 @@
       }
     },
     "commit_paths": {"type": "array", "items": {"type": "string"}},
-    "out_of_set_paths": {"type": "array", "items": {"type": "string"}}
+    "out_of_set_paths": {"type": "array", "items": {"type": "string"}},
+    "open_parents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "path", "reason_code", "reason", "children"],
+        "properties": {
+          "id": {"type": "string"},
+          "path": {"type": "string"},
+          "reason_code": {"type": "string"},
+          "reason": {"type": "string"},
+          "children": {"type": "array", "items": {"type": "object"}}
+        }
+      }
+    },
+    "rollup_error": {"type": "string"}
   }
 }

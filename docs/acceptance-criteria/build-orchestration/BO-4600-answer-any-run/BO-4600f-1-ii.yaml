@@ -1,0 +1,176 @@
+id: BO-4600f-1-ii
+title: "Stage 1: Each entry of the run list says how many steps failed inside the run, at any depth, without counting an attempt that was tried again"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given bigger job bf-20261222-01a4 is running and one step failed inside its planning part "PDF
+    export", two levels below the run,
+  And build run pf-tq-700-run-tests-20261221 is running, and inside TQ-700b-4 the first coding
+    attempt left the tests red and a second attempt is running,
+  When any caller asks for the run list,
+  Then bf-20261222-01a4 carries 1 failed step,
+  And pf-tq-700-run-tests-20261221 carries 0 failed steps,
+  And the state of both runs still reads running.
+depends_on:
+  - BO-4600f-1
+  - BO-4600g-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes scan-runs-overview, failed-part."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_view.py
+    state: to_be_created
+  - path: kernel/graphs/run_levels.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - 'Only the innermost failed steps count: a level that is failed because of a part is not counted again, and an
+    attempt followed by another attempt is not counted.'
+test_intent:
+  - clause: bf-20261222-01a4 carries 1 failed step
+    needs_test: true
+    reason: A failure deep inside the run is found only by walking every level.
+  - clause: pf-tq-700-run-tests-20261221 carries 0 failed steps
+    needs_test: true
+    reason: Counting an attempt that was tried again would report a failure that no longer exists.
+  - clause: the state of both runs still reads running
+    needs_test: true
+    reason: Letting an inner failure change the state of the run would break the six-state rule of the run list.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600f-4
+    contract: 'Per run: failed_leaf_count int|null (null = unknown, only for an unreadable run).'
+expects_from:
+  - ac_id: BO-4600g-1
+    contract: Every level of a run with children[{id, status, is_subgraph, level_id|null}] down to the innermost
+      steps, superseded attempts marked as such.
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - A failed sub-graph is not counted on top of its failed step: only the innermost failed step
+    counts, so one failure is never shown as three.
+test_spec:
+  - name: test_failure_two_levels_down_is_counted_once
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'bf-20261222-01a4: one failed step inside the planning part ''PDF export'' two levels below the
+      run. failed_leaf_count is 1, not 0 (only top level read) and not 2 or 3 (failed levels counted on top). Rests
+      on kernel/graphs/run_view.py, which does not exist yet (not opened).'
+    proves_clause: bf-20261222-01a4 carries 1 failed step
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_attempt_that_was_tried_again_is_not_counted
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'TQ-700b-4 with a first coder attempt whose outcome is failed, superseded, and a second attempt
+      running: count 0. A control where the only attempt failed gives 1. Rests on kernel/graphs/run_levels.py, which
+      does not exist yet (not opened).'
+    proves_clause: pf-tq-700-run-tests-20261221 carries 0 failed steps
+    code_file: kernel/graphs/run_levels.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_inner_failure_leaves_the_run_state_running
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: status of both runs is 'running' in the list entry. Rests on kernel/graphs/run_view.py, which does
+      not exist yet (not opened).
+    proves_clause: the state of both runs still reads running
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_launcher_list_carries_the_failed_step_count
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. Asserts failed_leaf_count 1 and 0 and both states running.
+    proves_clause: bf-20261222-01a4 carries 1 failed step
+    code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: failed-part
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunGraphLevel
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: scan-runs-overview
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

@@ -1,0 +1,260 @@
+id: BO-4900a-5
+title: An agent session can ask for the next entry that can be started and gets the entries it passed over with what they
+  wait for
+component: build-orchestration
+components:
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+criteria: |
+  Given the order holds the run wf_9e362833-4f2 at place 1 that is working on a requirement which is not done, planned work A at place 2 that names a requirement whose depends_on lists that requirement, planned work B at place 3 that is a planning request without a requirement, and planned work C at place 4,
+  When an agent session asks for the next entry that can be started,
+  Then the answer names B as the next entry,
+  And it lists A as passed over with the statement that it waits for the id of the requirement the run is working on,
+  And planned work waits for everything that has to come before it and is not done, and the answer names each of these,
+  And a planning request without a requirement that the person has put behind no other entry waits for nothing,
+  And no field for waiting is stored,
+  And only planned work that has not started can be the next entry, so a run that already works, waits for a person or has stopped is never named as next and is not listed as passed over,
+  And when every not-started planned entry waits for something that is not done the answer names no entry and lists each with what it waits for,
+  And when no planned work has not started the answer says there is nothing to start,
+  And no entry is started, no state changes and the order stays the same after the question.
+depends_on:
+  - BO-4900a-1
+  - BO-4900b-1
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900a-1.yaml
+    relationship: related
+    status: exists
+    relevance: Creates the stored order and its command.
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900b-1.yaml
+    relationship: related
+    status: exists
+    relevance: Says what each entry needs first.
+  - path: docs/how-to/run-the-decision-kernel.md
+    relationship: related
+    status: exists
+    relevance: Names the run commands; gets one paragraph on order by hand after this record.
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_list/order_command.py
+    state: to_be_created
+  - path: tests/kernel/integration/run_list/test_bo_4900a_5_next_entry.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: existing
+it_requirements:
+  - 'order_command.py is created by BO-4900a-1 and extended here; it is marked to_be_created only because it does not exist
+    yet when this record is stored. New product code: about 30 lines there and the argument text of "order" in COMMANDS in
+    run_control.py.'
+  - 'Command: order next. It answers {"next": entry or null, "passed_over": [{**entry, "waits_for": needs_first of the entry}],
+    "text": sentence or null}; an entry has the keys that order gives it. It goes through the planned entries of order from
+    the first place on: one with needs_first goes to passed_over, the first without is next, and what stands behind it is
+    not looked at. Runs are left out of both.'
+  - What an entry waits for is needs_first of BO-4900b-1 as it is, so the board, order and order next never disagree. No requirement
+    is read here.
+  - 'text is set only when next is null: "There is nothing to start." without any planned work, "Every planned entry waits
+    for something that is not done." otherwise. Both exit with 0.'
+  - 'order next only reads: it does not call stored_order.change.'
+  - Each touched Python file names this id in one new DECISION HISTORY line; a new file has the module docstring and history
+    block of its neighbours.
+test_intent:
+  - clause: the answer names B as the next entry
+    needs_test: true
+    reason: The first entry that can be started is worked out, and a wrong check names the wrong one.
+  - clause: it lists A as passed over with the statement that it waits for the id of the requirement the run is working on
+    needs_test: true
+    reason: Without the id of what it waits for a passed-over entry looks forgotten.
+  - clause: planned work waits for everything that has to come before it and is not done, and the answer names each of these
+    needs_test: true
+    reason: A check of only the first dependency would start work too early.
+  - clause: a planning request without a requirement that the person has put behind no other entry waits for nothing
+    needs_test: true
+    reason: Without a requirement there is no record to look up, and that must not block the entry.
+  - clause: no field for waiting is stored
+    needs_test: true
+    reason: A stored reason would stay after the requirement is done.
+  - clause: only planned work that has not started can be the next entry, so a run that already works, waits for a person
+      or has stopped is never named as next and is not listed as passed over
+    needs_test: true
+    reason: A run named as next would be started a second time.
+  - clause: when every not-started planned entry waits for something that is not done the answer names no entry and lists
+      each with what it waits for
+    needs_test: true
+    reason: With no entry to start, a wrong default would name one that waits.
+  - clause: when no planned work has not started the answer says there is nothing to start
+    needs_test: true
+    reason: An empty order must not read like an error.
+  - clause: no entry is started, no state changes and the order stays the same after the question
+    needs_test: true
+    reason: A question that starts or moves something would take the decision from the person.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4900a-1
+    contract: The command order and its entries.
+  - ac_id: BO-4900b-1
+    contract: needs_first on every entry that needs something.
+origin_agent: business-analyst
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Overlap: BO-4600f-4 (the list says what a run waits for).
+  By hand after the run: one paragraph on order, order add, move, propose, link and next in docs/how-to/run-the-decision-kernel.md. A run of the python-coder takes no .md file.
+test_spec:
+  - name: test_the_first_entry_that_waits_for_nothing_is_next
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file test_bo_4900a_5_next_entry.py, used by all entries; make_install, call, ok, write_run and snapshot
+      of tests.kernel.run_list_support, make_repo, commit and git of tests.kernel.run_priority_support; monkeypatch.delenv(name,
+      raising=False) for both names in run_control.HOST_CLI_MARKERS, because the tests may themselves run inside an agent
+      session. Helper _records(project, {id: (work_status, depends_on)}) writes docs/acceptance-criteria/ui_experience/<id>.yaml
+      with id, title, priority medium, status active and these two fields, commits, and runs git update-ref refs/remotes/origin/main
+      HEAD. Helper _order(log_root, planned, first) writes run_order.json in the form BO-4900a-1 lays down; the ids in first
+      and then every planned entry stand in placed. Helper _case: the running run wf_9e362833-4f2 (ac_ids and subject_ids
+      ["UXP-1-2"], created 2026-12-20) at place 1, then planned A (UXP-1-1, depends_on ["UXP-1-2"]), B (no requirement) and
+      C (UXP-1-3); all requirements todo. With CLAUDECODE set, ok(["order", "next"]). Assert: next has the id of B, place
+      3 and its title, and text is null.'
+    proves_clause: the answer names B as the next entry
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - name the first planned entry without looking at what it waits for
+  - name: test_the_passed_over_entry_names_what_it_waits_for
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. _case. Assert: passed_over holds exactly one entry, that of A, with one item in waits_for whose
+      requirement is UXP-1-2; C is not in it.'
+    proves_clause: it lists A as passed over with the statement that it waits for the id of the requirement the run is working
+      on
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - list the entries behind the next one as passed over too
+  - name: test_everything_that_has_to_come_first_is_named
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. One planned entry for UXP-1-1 with depends_on ["UXP-1", "UXP-1-2", "UXP-1-3", "UXP-1-4"]: UXP-1
+      is its parent (todo), UXP-1-2 is done, UXP-1-3 is todo, UXP-1-4 is in_progress. Assert: next is null and the requirements
+      in waits_for are UXP-1-3 and UXP-1-4. After both are committed as done the entry is next.'
+    proves_clause: planned work waits for everything that has to come before it and is not done, and the answer names each
+      of these
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - name only the first thing it waits for
+  - name: test_a_planning_request_never_waits
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file. No git repository in the project folder: one planned entry without a requirement. Assert: exit
+      code 0, it is next, and passed_over is empty.'
+    proves_clause: a planning request without a requirement that the person has put behind no other entry waits for nothing
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+  - name: test_what_an_entry_waits_for_is_worked_out_anew
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. _case: ask, commit UXP-1-2 as done, ask again. Assert: the first time next is B, the second time
+      it is A and passed_over is empty; run_order.json has the same bytes as at the start.'
+    proves_clause: no field for waiting is stored
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - keep the answer of the first question for the next one
+  - name: test_runs_are_neither_next_nor_passed_over
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. The runs wf_9e362833-4f2 (running), gr-plan-00000002 (waiting_human) and gr-build-00000003 (failed,
+      with a restartable failure of tests.kernel.run_view_support) stand in placed before one planned entry without a requirement,
+      which has place 4 in order. Assert: next is this planned entry and passed_over is empty.'
+    proves_clause: only planned work that has not started can be the next entry, so a run that already works, waits for a
+      person or has stopped is never named as next and is not listed as passed over
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - name a stopped run as next
+  - name: test_when_all_wait_no_entry_is_named
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. Two planned entries whose requirements each depend on another open one. Assert: exit code 0,
+      next is null, passed_over holds both with their waits_for, and text contains "waits".'
+    proves_clause: when every not-started planned entry waits for something that is not done the answer names no entry and
+      lists each with what it waits for
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - name the first waiting entry when none can be started
+  - name: test_without_planned_work_there_is_nothing_to_start
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file. One running run and no run_order.json. Assert: exit code 0, next is null, passed_over is empty,
+      text contains "nothing to start".'
+    proves_clause: when no planned work has not started the answer says there is nothing to start
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+  - name: test_asking_changes_nothing
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Same file. _case: snapshot() of the log root and of the docs folder and the answer of order; then order
+      next twice. Assert: both answers are equal and name B; the snapshots and the answer of order are the same as before;
+      there is still exactly one run folder.'
+    proves_clause: no entry is started, no state changes and the order stays the same after the question
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/graphs/run_control.py
+  - tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+  - tests/kernel/run_list_support.py
+  - tests/kernel/run_priority_support.py
+  - tests/kernel/run_view_support.py
+file_findings:
+  - file: kernel/graphs/run_control.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: COMMANDS holds the argument text of every command.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/run_control.py

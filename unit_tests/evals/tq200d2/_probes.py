@@ -90,18 +90,18 @@ def check_readme_line(kind: str, family_page: str, *words: str) -> None:
     assert len(line) <= 500, f"the {kind!r} line states the rule in one sentence and does not restate the entry: {len(line)} characters"
 
 
-def counts_of_register() -> tuple[tuple[int, int, int, int], str]:
-    """``((blocker, high, low, resolved) counted from the directory, the register's count line)``."""
-    opened = {b: len(list(KI_DIR.glob(f"open-{b}-*.md"))) for b in ("blocker", "high", "low")}
+def counts_of_register() -> tuple[tuple[int, int, int, int, int], str]:
+    """``((blocker, high, medium, low, resolved) counted from the directory, the register's count line)``."""
+    opened = {b: len(list(KI_DIR.glob(f"open-{b}-*.md"))) for b in ("blocker", "high", "medium", "low")}
     resolved = len(list((KI_DIR / "resolved").glob("*.md")))
     line = next(ln for ln in KI_INDEX.read_text(encoding="utf-8").splitlines() if ln.startswith("**Open:"))
-    return (opened["blocker"], opened["high"], opened["low"], resolved), line
+    return (opened["blocker"], opened["high"], opened["medium"], opened["low"], resolved), line
 
 
 def register_counts_match_the_directory() -> None:
     """The index's Open / Resolved line equals the counts of the directory."""
-    (blocker, high, low, resolved), line = counts_of_register()
-    expected = f"**Open: {blocker + high + low}** ({blocker} blocker, {high} high, {low} low) · **Resolved: {resolved}**"
+    (blocker, high, medium, low, resolved), line = counts_of_register()
+    expected = f"**Open: {blocker + high + medium + low}** ({blocker} blocker, {high} high, {medium} medium, {low} low) · **Resolved: {resolved}**"
     assert line.startswith(expected), f"recount the register from the directory: expected {expected!r}, found {line!r}"
 
 

@@ -8,7 +8,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -248,3 +248,13 @@ notes: |
   Template-text tests are the strongest unit-level proof for an LLM surface (BO-2400a-1-i
   precedent); the behavioural half is each route's test that consumes the relayed answer
   (BO-4500c-5-i..-iv).
+
+  BUILT 2026-12-31 (test-writer, then llm-expert; tests first): templates/agents/pull-request.md
+  runs .leafcutter/scripts/open_pr.py once, in one fenced command with every path quoted, and
+  replies {status, review_answer, earlier_answers}. The route/person split is keyed on the stated
+  line "Dispatched by a route: the route's own gate has been passed." and never on context;
+  every route that dispatches this agent must state that line verbatim (plan-feature in
+  BO-4500c-5-i; /commit-push-pr and the /pull-request command were not changed here). The old
+  Confirmation Contract, push flow, gh pr create section, heredoc body and the hand commit and
+  push of ticket sign-offs are gone: sign-off edits are left staged for the caller's commit step,
+  which no AC here decides (see the PR for the follow-up).

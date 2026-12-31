@@ -48,7 +48,7 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Block-versus-announce is a per-check decision. This record decides 'announce, don't block' for check-feedback-id during an operation."
-  - path: docs/known-issues/commit-guardian/open-low-ki-cg-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change.md
+  - path: docs/known-issues/commit-guardian/resolved/resolved-low-ki-cg-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change.md
     relationship: describes
     status: exists
     relevance: "The shared-source defect this record fixes (person's gate decision, 2026-11-16): a git diff that exits non-zero is treated as an empty change. The fault-injection test here depends on an honest could-not-check result."

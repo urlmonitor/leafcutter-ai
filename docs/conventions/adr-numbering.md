@@ -3,7 +3,7 @@ title: 'Convention: ADR Numbering and Collision Prevention'
 type: how-to
 status: active
 created: 2026-05-17
-last_updated: 2026-08-18
+last_updated: 2026-12-23
 components:
 - commit_guardian
 - documentation_system
@@ -183,7 +183,7 @@ than post-merge — and the hook catches the common case (pushed feature branche
 | **Collision on origin/main** | Hook exits 1, prints next-free number | Rename your ADR file to the suggested number; update all cross-references; re-stage |
 | **Collision on in-flight branch** | Hook exits 1, prints next-free number | Coordinate with the owner of the sibling branch; one branch increments |
 | **Script exits 0 but collision exists** (visibility gap) | Hook passes; collision discovered at PR review | Manual rename at PR review time (same procedure as post-merge fix) |
-| **Script error** | Hook exits 0 with a stderr warning | Check that `git` is available; ignore if transient |
+| **Script error** (git cannot be read) | Hook exits 1 (`BLOCKED -- could not read the decision-number sequence`) | Run it from the workspace root and check that `git` is available, then retry |
 | **New project without `scripts/` directory** | Script not found; `adr-author` skips check | Install the leafcutter build by running `python leafcutter/scripts/build.py` |
 
 ---
@@ -191,6 +191,9 @@ than post-merge — and the hook catches the common case (pushed feature branche
 ## 6. Quick Reference
 
 ```
+# Run every command below from the workspace root: both scripts take the repository
+# from the current directory, and adr_refs.py run from a parent folder scans all of it.
+
 # 1. Find next candidate number
 python scripts/adr_refs.py
 # → read the "Unclaimed numbers" line; the first entry is your candidate NNN.

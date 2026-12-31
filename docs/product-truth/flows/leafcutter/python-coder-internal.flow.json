@@ -284,8 +284,8 @@
       "implements": [
         "BO-2000a"
       ],
-      "impl_status": "not_started",
-      "impl_asof": "2026-07-20",
+      "impl_status": "done",
+      "impl_asof": "2026-12-23",
       "io_contracts": {
         "consumes": [
           {
@@ -416,11 +416,11 @@
     }
   ],
   "impl_summary": {
-    "done": 0,
+    "done": 1,
     "in_progress": 0,
-    "not_started": 6,
+    "not_started": 5,
     "total": 6,
-    "asof": "2026-07-20"
+    "asof": "2026-12-23"
   },
   "contract_definitions": {
     "planner": {

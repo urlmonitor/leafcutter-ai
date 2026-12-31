@@ -1,0 +1,62 @@
+id: BO-4700a
+title: "Stage 3: See what each piece of work costs"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Tokens and estimated cost, from the whole job down to a single step.
+
+  You see how many tokens each step used and an estimate in US dollars, with the prices and
+  date it is based on. If a figure is not known, it says so and the total is marked as
+  incomplete instead of looking cheaper than it was.
+depends_on:
+  - BO-4700
+  - BO-4600g
+  - DK-900c-1
+  - DK-900c-2
+  - DK-900e-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700a-1
+  - BO-4700a-2
+implemented_by: []
+documentation_triggers: []
+documentation_rationale: "The Stage 3 how-to under BO-4700e covers this; a second guide would repeat it."
+change_target:
+  - code
+  - ui
+risk_surface: cost
+notes: |
+  FOR BA/IT-PO
+
+  STAGE: 3 of the Atlas work dashboard. SOURCE: user decisions 2026-12-22 and 2026-12-23.
+
+  BOUNDARY. DK-900c owns the token counts and DK-900e-5 the one way to read them. New here:
+  the dollar estimate, the totals per sub-graph, and showing both in Atlas. Atlas adds up
+  nothing itself. A practice run is marked as such and shows no live estimate.
+
+  DEPENDS ON BO-4600g for the levels inside a run that the figures are shown on.

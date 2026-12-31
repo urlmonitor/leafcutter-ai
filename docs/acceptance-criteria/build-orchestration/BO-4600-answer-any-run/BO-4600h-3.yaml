@@ -1,0 +1,107 @@
+id: BO-4600h-3
+title: "Stage 2: Atlas shows every open question of all runs in one place, and one action opens the first"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the three open questions of BO-4600h-1,
+  When the person opens the hub in Atlas,
+  Then exactly these three are listed in the order the run command gives, each with its title, its
+    run, its kind, its priority and its age,
+  And choosing one opens that question,
+  And "work next" opens the question of pf-20261222-4d1a, the first in the list,
+  And nothing else is listed: no failed run that can be restarted, no pull request that no run asked
+    about and no decision waiting to be published.
+depends_on:
+  - BO-4600h
+  - BO-4600a-1
+  - BO-4600h-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node open-hub-inbox."
+  - path: docs/product-truth/mockups/leafcutter/work-hub-item.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/app/hub/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/hub/hub-inbox.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/questions.ts
+    state: to_be_created
+  - path: leafcutter-web/components/shell/nav-links.tsx
+    state: existing
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'The hub keeps no list of its own: it shows the list of the run command as it is at the time of the read.'
+  - Every question text is shown as text, never as markup.
+test_intent:
+  - clause: exactly these three are listed in the order the run command gives, each with its title, its run, its
+      kind, its priority and its age
+    needs_test: true
+    reason: A re-sorted list or a wrong field would contradict the one order of open questions.
+  - clause: choosing one opens that question
+    needs_test: true
+    reason: Opening another question than the chosen one could lead to a wrong answer.
+  - clause: '"work next" opens the question of pf-20261222-4d1a, the first in the list'
+    needs_test: true
+    reason: '"Work next" has to follow the given order and not the last question seen.'
+  - clause: 'nothing else is listed: no failed run that can be restarted, no pull request that no run asked about
+      and no decision waiting to be published'
+    needs_test: true
+    reason: Any extra entry would turn the list of questions into a list of guesses.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600h-1
+    contract: 'questions[{interaction_id, run_id, run_name, title, kind: decide|approve|failure, priority critical|high|medium|low|null,
+      queue_position: int, age_minutes: int}] in display order; [] = nothing is open; unreadable runs are named
+      separately.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600h-3-i
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New: the hub. Atlas neither sorts nor filters; both come from the run command.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-hub-inbox
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

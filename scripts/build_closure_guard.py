@@ -46,6 +46,9 @@ from build_phases import (
     AGENT_SUPPORT_SCRIPT_FILES,
 )
 
+# build.py takes the graph-run guard from here, beside the other closure guard helpers.
+from build_phases_graph_runs import check_graph_run_closure  # noqa: F401
+
 _AC_STORE_DEST_TO_SOURCE: dict[str, str] = {
     dest_name: src_rel for src_rel, dest_name in AC_STORE_DEPLOY_MAP
 }
@@ -85,7 +88,7 @@ _CONFIG_FILE_PHASE_BY_NAME: dict[str, str] = {
     "paths.json": "build_ac_store", "surface_craft_map.yaml": "build_ac_store",
     "commit_step.json": "build_ac_store",
     "sync_step.json": "build_ac_store",  # BO-4500d-1
-    "open_pr_step.json": "build_ac_store",  # BO-4500c-1
+    "open_pr_step.json": "build_ac_store", "merge_pr_step.json": "build_ac_store",  # BO-4500c-1, BO-4600i-1-vii
     "fast_lane_roster.json": "build_ac_store",  # BO-3500a-1
     "commit_message_patterns.json": "build_ac_store",  # BP-900b-5
     "skills_config.default.json": "build_ac_store",  # BP-900b-5
@@ -271,3 +274,4 @@ def _source_file_for_deploy_path(
 #   `build._source_file_for_deploy_path` test access is unaffected.
 #   (#GE-127b-1/build-py-ratchet)
 # ===========================================================================
+# - 2026-12-25 [DK-900g-1]: Re-exports check_graph_run_closure for build.py. (#DK-900g-1)

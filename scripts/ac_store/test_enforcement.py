@@ -18,8 +18,8 @@ ARCHITECTURE: This module is the pure-logic layer called by conftest.py.
 
     Session-caching contract (TQ-100b-1-iii):
         This module is **stateless and pure**. It does NOT cache anything between
-        calls. Session-level caching — reading the AC store once per pytest process
-        and reusing the resulting dict for every subsequent test — is exclusively the
+        calls. Session-level caching — reading each needed record, and at most once the
+        whole store, per pytest process (``_work_status_lookup``) — is exclusively the
         responsibility of the plugin layer (``scripts.ac_store.pytest_ac_enforcement``).
         That plugin uses module-level ``_ac_cache`` / ``_cache_built`` globals guarded
         by ``_get_ac_cache()`` to ensure ``build_ac_work_status_cache`` is called at
@@ -47,9 +47,12 @@ import sys
 import tokenize
 import types
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import yaml
+
+if TYPE_CHECKING:
+    from _proof_run import ProofRun
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -390,6 +393,7 @@ def verify_done_eligible(
     *,
     ac_root: Path,
     test_root: Path,
+    proof_run: ProofRun | None = None,
 ) -> dict:
     """Check whether *ac_id* is eligible to be marked done via covers-tag linkage.
 
@@ -400,10 +404,15 @@ def verify_done_eligible(
         ac_id: The AC identifier string to evaluate.
         ac_root: Root directory of the AC YAML store.
         test_root: Root directory to scan for ``# covers:`` tags.
+        proof_run: Optional ``ProofRun``, handed on unchanged.
 
     Returns:
         Eligibility verdict dict; see ``done_proof.verify_done_eligible``.
     """
     from done_proof import verify_done_eligible as _impl  # noqa: PLC0415
 
-    return _impl(ac_id, ac_root=ac_root, test_root=test_root)
+    return _impl(ac_id, ac_root=ac_root, test_root=test_root, proof_run=proof_run)
+
+# DECISION HISTORY
+# ================================================================================
+# - 2026-12-24 16:00 [python-coder]: ACD-600c-2-i: the verify_done_eligible wrapper hands proof_run on unchanged. (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)

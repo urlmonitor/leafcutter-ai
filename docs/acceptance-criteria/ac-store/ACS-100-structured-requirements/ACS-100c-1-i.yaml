@@ -1,0 +1,81 @@
+id: ACS-100c-1-i
+components:
+  - ac_store
+readiness: approved
+priority: medium
+title: "The child cap also applies when the commit is made on Windows"
+component: ac-store
+level: L3
+status: active
+req_status: draft
+work_status: done
+criteria: |
+  Given an L1 AC has 6 L2 children, one more than its cap of 5,
+  And one of these children is staged,
+  And the records' file paths use backslashes, as on Windows, while git names the staged
+    file with forward slashes,
+  When the check-ac-tree-limits hook runs,
+  Then it fails and names the overcrowded parent, its child count 6 and the limit 5.
+
+  Given AC files are staged and none of them belongs to a loaded record,
+  When the hook runs,
+  Then it passes, and says on stderr that it checked none of them.
+depends_on: [ACS-100c-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+  - path: templates/scripts/commit_guardian/check_ac_limits.py
+    relationship: modifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: templates/scripts/commit_guardian/check_ac_limits.py
+    state: existing
+it_requirements:
+  - >-
+    Paths are compared with forward slashes on both sides. The behaviour on Linux stays as
+    it is.
+  - >-
+    check_ac_limits.py is long; the change must not make it longer.
+test_intent:
+  - clause: "it fails and names the overcrowded parent, its child count 6 and the limit 5"
+    needs_test: true
+    reason: "The hook passed 34 children under a cap of 5 on Windows without saying anything."
+  - clause: "says on stderr that it checked none of them"
+    needs_test: true
+    reason: "The silent pass is what kept the fault hidden."
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-26
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_spec:
+- name: test_cap_applies_when_record_paths_use_backslashes
+  target_dir: unit_tests/commit_guardian/
+  framework: unittest
+  type: unit
+  angle: criterion
+  description: 'File unit_tests/commit_guardian/test_ac_limits_staged_path_matching.py. Call main() with records whose
+    source_path is a PureWindowsPath and a staged path with forward slashes: exit 1, and stderr names
+    the parent, 6 and 5. Red on Linux as well before the fix. Control: 5 children pass.'
+  proves_clause: it fails and names the overcrowded parent, its child count 6 and the limit 5
+  code_file: templates/scripts/commit_guardian/check_ac_limits.py
+- name: test_staged_files_without_a_record_are_reported_as_unchecked
+  target_dir: unit_tests/commit_guardian/
+  framework: unittest
+  type: unit
+  angle: failure
+  description: 'File unit_tests/commit_guardian/test_ac_limits_staged_path_matching.py. A staged AC path that matches
+    no loaded record: exit 0 and a stderr line that says none was checked. Control: with a match that line
+    is absent.'
+  proves_clause: says on stderr that it checked none of them
+  code_file: templates/scripts/commit_guardian/check_ac_limits.py
+notes: |
+  Resolves KI-CG-20261221-ac-limits-path-separator-blind-on-windows.

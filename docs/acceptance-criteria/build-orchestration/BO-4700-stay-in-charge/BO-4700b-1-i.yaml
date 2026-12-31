@@ -1,0 +1,92 @@
+id: BO-4700b-1-i
+title: "Stage 3: A pause is refused for a run that is not running, and nothing changes"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given four runs: one waiting for a person, one waiting for a host node, one completed, and one
+    failed and restartable,
+  When the person asks to pause each of them,
+  Then each pause is refused as not running, naming the state the run is in,
+  And the state, the markers and the files of all four runs are unchanged,
+  And the waiting question of the first run can still be answered.
+depends_on:
+  - BO-4700b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node pause-refused."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 6.2."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/person_pause.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Pause and resume follow ADR-085 Amendment 1 (rules 6.1 to 6.8); only a request with the proof of a person channel
+    counts, checked by the one channel check, and the proof is bound to this run and this action.
+  - The refusal uses the reason code not_running.
+test_intent:
+  - clause: each pause is refused as not running, naming the state the run is in
+    needs_test: true
+    reason: Each of the four states has its own reason to refuse, and one accepted pause would block a run for good.
+  - clause: the state, the markers and the files of all four runs are unchanged
+    needs_test: true
+    reason: A refused pause that writes anything would change a run that is over.
+  - clause: the waiting question of the first run can still be answered
+    needs_test: true
+    reason: A pause must not get in the way of the question that is open.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ADR-085 Amendment 1 rule 6.2 (reason code not_running, also for a restartable run).
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: pause-refused
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

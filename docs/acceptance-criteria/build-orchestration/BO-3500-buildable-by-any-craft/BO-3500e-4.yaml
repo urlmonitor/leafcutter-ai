@@ -1,0 +1,217 @@
+id: BO-3500e-4
+title: A build run also takes requirement ids without a letter part, such as UXP-1001
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given an approved requirement whose id has no letter part after the number, such as UXP-1001 or UXP-1001-1,
+  When a build run is started for it,
+  Then the start accepts the id and the run goes on to the wait for its pull request, with the requirement marked done and committed under that id,
+  And this holds for a front-end requirement as for a Python one,
+  And the start and both authors take every id the requirement store takes, one with a two-part prefix such as KM-KGS-100b-1 included,
+  And an id the store does not take is refused by name before anything is claimed or paid for,
+  And every id a build run took before is still taken.
+depends_on:
+  - BO-3500e-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: The build run becomes the route for every requirement.
+  - path: docs/acceptance-criteria/build-orchestration/BO-3500-buildable-by-any-craft/BO-3500e-2.yaml
+    relationship: related
+    status: exists
+    relevance: It left the refusal of these ids as an open question.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/schemas.py
+    state: existing
+  - path: kernel/graphs/build_run/preflight.py
+    state: existing
+  - path: tests/kernel/integration/build_run/producers/test_bo_3500e_4_ids.py
+    state: to_be_created
+  - path: tests/kernel/integration/build_run/producers/test_bo_3500e_2_review.py
+    state: existing
+  - path: tests/kernel/integration/build_run/producers/_web_support.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+it_requirements:
+  - 'Files to change: kernel/standalone_agent/schemas.py and kernel/graphs/build_run/preflight.py. Make no new module.
+    Declared only to be read, leave them out of the coder''s answer: every file below tests/.'
+  - 'schemas.load_schema: for the two names build-assignment and build-input, the pattern of properties.ac becomes
+    "(?:<its own pattern>)|(?:<store pattern>)". The store pattern is properties.id.pattern of the installed schema
+    "ac-store", read with load_schema, so that the form of an id stays written down once. Write no third pattern. Both
+    names go through load_schema already: the start check reads build-assignment, validate_against checks the
+    assignment and the input of both authors. Every other schema name returns what it returns today.'
+  - 'The two JSON schemas are not changed: a build run may not write below docs/product-truth, and their pattern keeps
+    the ids taken today that the store pattern does not take (AB2-100a, AB-100ab-1).'
+  - 'preflight._id_supported keeps its check, its code requirement_id_not_supported and its place in the order. Only its
+    text changes: it names the id and says that it does not have the form of a requirement id, with AB-100, AB-100a and
+    AB-100a-1 as examples. It no longer says that a letter part is needed.'
+  - 'No other place needs a change. With only the change in load_schema, runs for UXP-1001, UXP-1001-1 and KM-KGS-100b-1
+    (Python) and for UXP-1001 and UXP-1001-1 (front-end) went through every step to the wait for the pull request on
+    2026-12-30: claim, covers tag, red check, green check, wrong-version runs, done mark, changelog entry, commit.'
+  - 'One existing test states the old rule. A build run may not change an existing test file, so it is changed by hand
+    on the branch after the run: test_an_id_the_authors_cannot_take_is_refused_before_the_claim in
+    tests/kernel/integration/build_run/producers/test_bo_3500e_2_review.py is parametrized with "UXP-1001_1" and
+    "uxp-1001" instead of "UXP-1000" and "UXP-1001-1" and no longer looks for the word letter.'
+test_intent:
+  - clause: the start accepts the id and the run goes on to the wait for its pull request, with the requirement marked done
+      and committed under that id
+    needs_test: true
+    reason: Today the start refuses the id. Accepting it at the start only would let the run fail at the test writer.
+  - clause: this holds for a front-end requirement as for a Python one
+    needs_test: true
+    reason: The requirements that need it first, UXP-1001 and its siblings, are front-end work.
+  - clause: the start and both authors take every id the requirement store takes, one with a two-part prefix such as
+      KM-KGS-100b-1 included
+    needs_test: true
+    reason: 659 of the 6,645 records of this repository have an id that is refused today.
+  - clause: an id the store does not take is refused by name before anything is claimed or paid for
+    needs_test: true
+    reason: The check must stay a check.
+  - clause: every id a build run took before is still taken
+    needs_test: true
+    reason: The store pattern alone is narrower in two points.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Decided by the user on 2026-12-30: ids without a letter part are to be built too.
+  The business-analyst role keeps its narrower id pattern; it is not part of a build run.
+  kernel/graphs/build_run/file_choice/search.py groups sibling requirements by a letter part. It only ranks file
+  proposals and is not called by a build run; for these ids it falls back to the id itself.
+test_spec:
+  - name: test_a_requirement_without_a_letter_part_is_built_to_its_pull_request
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/build_run/producers/test_bo_3500e_4_ids.py, used by all entries,
+      pytestmark = pytest.mark.shared_layout_reader. A helper _use(monkeypatch, ac_id) gives the plant-shop requirement
+      another id. It first replaces the old id by the new one in the texts _answers._HEADER and _web_support.AFTER, which
+      hold it since import; then it sets _web_support.AC_ID, _answers.RECORD ({**_answers.RECORD, "id": ac_id}),
+      _answers.RECORD_PATH (docs/acceptance-criteria/<COMPONENT>/<ac_id>.yaml) and _answers.AC_ID, all with
+      monkeypatch.setattr on the modules. Parametrized with UXP-1001 and UXP-1001-1: _use, then project =
+      sup.make_project(install, tmp_path), sup.scenario(project, monkeypatch), outcome = sup.start(project). Assert:
+      status waiting_host; project.requirement() has the id and work_status done; the last commit message
+      (sup.git(project.workspace, "log", "-1", "--format=%B")) holds the id and its files hold _answers.RECORD_PATH.'
+    proves_clause: the start accepts the id and the run goes on to the wait for its pull request, with the requirement marked
+      done and committed under that id
+    code_file: kernel/standalone_agent/schemas.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/producers/test_bo_3500e_2_review.py
+    must_catch:
+      - take the new ids in the assignment and not in the input of the authors
+  - name: test_a_front_end_requirement_without_a_letter_part_is_built
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. _use(monkeypatch, "UXP-1001"), project = web.make_web_project(install, tmp_path, monkeypatch),
+      web.answer_with(project, monkeypatch), outcome = sup.start(project), with web = _web_support and its stand-in
+      packages (real=False). Assert: status waiting_host; the requirement is done; the last commit holds web.SPEC and
+      web.SOURCE.'
+    proves_clause: this holds for a front-end requirement as for a Python one
+    code_file: kernel/standalone_agent/schemas.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/producers/test_bo_3500e_2_review.py
+    must_catch:
+      - revert the fix
+  - name: test_every_id_of_the_requirement_store_is_taken
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Same file. The ids are the file names without .yaml of the records below docs/acceptance-criteria of this
+      repository (Path(__file__).resolve().parents[5]) whose text has a line "id: <file name>", quoted or not. Assert first that
+      UXP-1001 and KM-KGS-100b-1 are among them. Then, for the names build-assignment and build-input: the pattern
+      schemas.load_schema(install, name)["properties"]["ac"]["pattern"] is found by re.search in each id; the list of ids
+      it is not found in equals [].'
+    proves_clause: the start and both authors take every id the requirement store takes, one with a two-part prefix such as
+      KM-KGS-100b-1 included
+    code_file: kernel/standalone_agent/schemas.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/producers/test_bo_3500e_2_review.py
+    must_catch:
+      - take ids without a letter part and refuse a two-part prefix
+  - name: test_an_id_the_store_does_not_take_is_refused_before_the_claim
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. Parametrized with "UXP-1001_1", "UXP-1001-" and "uxp-1001": _use, sup.make_project, sup.scenario,
+      sup.start. Assert: status failed; project.record().failure has node start and code requirement_id_not_supported; its
+      remedy holds the id and not the words "letter part"; project.calls is [] and project.requirement()["work_status"] is todo.'
+    proves_clause: an id the store does not take is refused by name before anything is claimed or paid for
+    code_file: kernel/graphs/build_run/preflight.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/producers/test_bo_3500e_2_review.py
+    must_catch:
+      - take any id
+  - name: test_an_id_taken_before_is_still_taken
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file. Parametrized with "AB-100a-1-ii", "AB2-100a" and "AB-100ab-1" (the store pattern takes only the
+      first): for build-assignment and build-input the pattern as in the entry above is found in the id.'
+    proves_clause: every id a build run took before is still taken
+    code_file: kernel/standalone_agent/schemas.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/producers/test_bo_3500e_2_review.py
+    must_catch:
+      - take the ids of the store pattern only
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/standalone_agent/schemas.py
+  - kernel/standalone_agent/runner.py
+  - kernel/standalone_agent/families/build_family.py
+  - kernel/graphs/build_run/preflight.py
+  - config/ac_store_schema.json
+  - docs/product-truth/schemas/standalone-build-assignment.schema.json
+  - docs/product-truth/schemas/standalone-build-input.schema.json
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/producers/_web_support.py
+  - tests/kernel/integration/build_run/producers/test_bo_3500e_2_review.py
+file_findings:
+  - file: kernel/standalone_agent/schemas.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: load_schema is the one reader of both schemas; validate_against already derives a variant of a schema there.
+    decision: null
+  - file: kernel/graphs/build_run/preflight.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: _id_supported reads its pattern through load_schema, so only its text and docstring change.
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/schemas.py
+  - kernel/graphs/build_run/preflight.py

@@ -1,0 +1,192 @@
+id: DK-900b-1-iv
+title: A test writer asked again is given its earlier test files and repairs them
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a build run whose test writer has drafted tests,
+  When the run takes those tests back and asks the test writer for them again,
+  Then the test writer is given, with the check's answer, the full text of every file of its latest test draft, each under its path, with its line breaks as they were,
+  And it is asked to repair what the answer shows is faulty, to leave the rest as it is and to give every file again,
+  And this is so after a failed green check, after a refused red check and after a person chose redraft, also when the run was continued for it,
+  And the first test draft of a run is given no earlier files.
+depends_on:
+  - DK-900b-1
+  - DK-900b-1-iii
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-iii.yaml
+    relationship: related
+    status: exists
+    relevance: When the green check gives the tests back.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2.yaml
+    relationship: related
+    status: exists
+    relevance: A step's context is built from the run's recorded state and stays within its allowance.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/models.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_redraft/conftest.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py
+    state: existing
+it_requirements:
+  - 'write_failing_tests, attempt above 1: read the previous attempt''s drafts of state[''test_files''] from the run''s own
+    folder (models.draft_of(env, node, attempt - 1, name)), not from the workspace, which has them removed before the call.'
+  - Hand them over as one text under the state key previous_tests on a copy of the state, the way prepare() hands over wrong_versions;
+    keys become requirement, the gate's answer, previous_tests. One sentence with the request of the criteria, then each file
+    as a line '### <path>' followed by its text; one string, so line numbers of the errors still point into it.
+  - 'Nothing new in BuildState or the checkpoint and no change to graph.py: a run stopped before this change continues and
+    finds its drafts. A draft file that is no longer there is left out.'
+  - 'The coder''s redraft stays as it is: it is told the gate''s answer and is given no earlier draft of its own.'
+  - 'Declared only to be read, leave them out of the answer: kernel/graphs/build_run/models.py and the files below tests/.
+    The one file to change is kernel/graphs/build_run/author_steps.py. Make no new module.'
+test_intent:
+  - clause: the test writer is given, with the check's answer, the full text of every file of its latest test draft, each
+      under its path, with its line breaks as they were
+    needs_test: true
+    reason: 'gr-build-05292260: the writer had only one assert and a line number of a file it could not see, and made the
+      same mistake again.'
+  - clause: it is asked to repair what the answer shows is faulty, to leave the rest as it is and to give every file again
+    needs_test: true
+    reason: Without the request the writer may draft anew, or return only the repaired file and lose the others.
+  - clause: this is so after a failed green check, after a refused red check and after a person chose redraft, also when the
+      run was continued for it
+    needs_test: true
+    reason: Three ways lead back to the test writer.
+  - clause: the first test draft of a run is given no earlier files
+    needs_test: true
+    reason: The first draft has nothing to repair and must cost what it costs today.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-29'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-29'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Seen in gr-build-05292260 (DK-900d-1-iii): a test asserted record['status'] == 'approved' where the field is
+  readiness; the redraft repeated it. Size there: 8,863 bytes of tests, about 4,400 estimated tokens on a step
+  that measured 61,000 of its 120,000. A context over the allowance stops restartably as for every step
+  (DK-900b-2-i); the earlier files are not cut short.
+test_spec:
+  - name: test_a_redraft_after_the_green_check_gets_the_earlier_test_text
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: New file tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iv_previous_tests.py. SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py
+      does (sup.scenario, then the wrapper around build_authors.scripted, then sup.start; pytestmark = pytest.mark.shared_layout_reader;
+      build each run once per module). The first test draft is BROKEN as in tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py.
+      The second test-writer call's goal holds '## previous_tests', then '### ' + _answers.TEST_PATH, then the whole BROKEN
+      text verbatim (real line breaks), and also 'failing_tests'.
+    proves_clause: the test writer is given, with the check's answer, the full text of every file of its latest test draft,
+      each under its path, with its line breaks as they were
+    code_file: kernel/graphs/build_run/author_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py
+    must_catch:
+      - revert the fix
+      - give only the paths of the earlier files
+      - give the file text as an escaped one-line value
+  - name: test_every_file_of_the_draft_is_given
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file. SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py does (sup.scenario,
+      then the wrapper around build_authors.scripted, then sup.start; pytestmark = pytest.mark.shared_layout_reader; build
+      each run once per module). The stand-in''s first test draft has two files: the broken one and a second test file unit_tests/test_helper_x.py
+      (append it to the returned files and to payload[''tests'']). The test writer''s admission takes only test files that name UXP-920a-1 and define a test function, so the second file does both. The second test-writer goal holds both paths and both texts.'
+    proves_clause: the test writer is given, with the check's answer, the full text of every file of its latest test draft,
+      each under its path, with its line breaks as they were
+    code_file: kernel/graphs/build_run/author_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py
+    must_catch:
+      - give only the first file of the draft
+  - name: test_the_writer_is_asked_to_repair_and_to_give_every_file_again
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Same run as the first entry. The previous_tests section of the second test-writer goal begins with a sentence
+      that holds 'repair', 'every file' and 'leave' (compare case-folded).
+    proves_clause: it is asked to repair what the answer shows is faulty, to leave the rest as it is and to give every file
+      again
+    code_file: kernel/graphs/build_run/author_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py
+  - name: test_a_refused_red_check_and_a_chosen_redraft_give_the_latest_draft
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py does (sup.scenario, then
+      the wrapper around build_authors.scripted, then sup.start; pytestmark = pytest.mark.shared_layout_reader; build each
+      run once per module). Test drafts 1 and 2 are _answers.test_file(''green'') with a distinct marker comment each, draft
+      3 is good: the red check refuses twice and the run asks. The second goal holds marker 1. Then resume_build_run(.., {''gate_id'':
+      ''gate_red_gate'', ''action'': ''redraft''}) as tests/kernel/integration/build_run/test_dk_900b_1_review.py answers
+      a gate: the third test-writer goal holds marker 2 and not marker 1.'
+    proves_clause: this is so after a failed green check, after a refused red check and after a person chose redraft, also
+      when the run was continued for it
+    code_file: kernel/graphs/build_run/author_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py
+    must_catch:
+      - give the first draft instead of the latest one
+      - give the earlier files only after a failed green check
+  - name: test_the_first_draft_is_given_no_earlier_files
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same run as the first entry: project.calls[0][''goal''] holds no ''previous_tests''.'
+    proves_clause: the first test draft of a run is given no earlier files
+    code_file: kernel/graphs/build_run/author_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py
+    must_catch:
+      - send the previous_tests section with the first draft
+  - name: test_the_earlier_tests_reach_the_writer_from_start_build_run
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Same run as the first entry, started through the public entry (sup.start): the second write_failing_tests
+      step in project.steps() names previous_tests in its state_keys_read and the first does not.'
+    proves_clause: this is so after a failed green check, after a refused red check and after a person chose redraft, also
+      when the run was continued for it
+    code_file: kernel/graphs/build_run/author_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-29'
+test_design_opened_files:
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/graphs/build_run/gate_steps.py
+  - kernel/graphs/build_run/models.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/model_step.py
+  - kernel/standalone_agent/families/build_family.py
+  - kernel/standalone_agent/families/build_authors.py
+  - tests/kernel/integration/build_run/test_redraft/conftest.py
+  - tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_comparison.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py

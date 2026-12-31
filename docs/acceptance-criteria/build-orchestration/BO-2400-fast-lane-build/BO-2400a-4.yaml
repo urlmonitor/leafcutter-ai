@@ -78,6 +78,8 @@ covered_by:
   - BO-2400a-4-ii
   - BO-2400a-4-iii
   - BO-2400a-4-iv
+  - BO-2400a-4-v
+  - BO-2400a-4-vi
 implemented_by:
   - "scripts/build_orchestration/fast_lane.py"
   - "templates/workflows-js/fast-lane-ship.js"

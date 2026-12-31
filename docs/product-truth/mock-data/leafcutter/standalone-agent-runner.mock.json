@@ -4,7 +4,7 @@
   "status": "active",
   "readiness": "draft",
   "superseded_by": null,
-  "version": 6,
+  "version": 7,
   "shape_version": 2,
   "reusable": true,
   "realization": "spec",
@@ -26,7 +26,8 @@
     "checkpoint-resume",
     "graph-orchestration",
     "token-usage",
-    "langgraph"
+    "langgraph",
+    "node-failure"
   ],
   "invariants": [
     "SpecialistResult.invocation resolves to a SpecialistInvocation.id (one result per invocation).",
@@ -36,7 +37,7 @@
     "SpecialistResult.status == 'failed' requires error != null; only a failed result with retry_permitted == true allows an automatic retry.",
     "SpecialistResult.status == 'completed' requires continuation_state_id == null and error == null.",
     "SpecialistResult.usage.cost_provenance is never 'unavailable' when usage.cost is a known number (it is 'reported' or 'estimated').",
-    "A SpecialistInvocation with attempt > 1 carries a continuation whose resume_reason == 'retry', and its retry reconciles the prior partial write rather than re-applying it (idempotent).",
+    "A SpecialistInvocation with attempt > 1 carries a continuation whose resume_reason is 'retry' or 'redraft'. A 'retry' reconciles the prior partial write rather than re-applying it (idempotent). A 'redraft' (ADR-084 Amendment 1 §9.3, output rejected for its content) carries continuation_state_id == null, runs in a fresh session, and its input_fingerprint differs from the rejected attempt's because its input adds the rejecting step's answer as feedback.",
     "A granted retrieval that had to wait for permission resumes the SAME session: the resuming invocation keeps the waiting invocation's session_id, carries a continuation whose continuation_state_id equals the WAITING result's continuation_state_id and whose resume_reason == 'interaction_answered', and its result is 'completed' with the granted RetrievalRequest's receipt (its result_reference ContextReference) incorporated as evidence — the pending request and its receipt are one linked trace, never two unrelated runs.",
     "Every RunnerEvalCase.independent_golden_ref points at an actual repo-relative expected file under eval/standalone-agent/expected/ — never an invented eval/golden/ path; the six pinned cases map to baseline.json, prepare.json, retrieve.json, compare.json, retry.json and installation.json as declared in eval/standalone-agent/cases.json.",
     "ContextPreparation.status == 'gathered' iff every ContextPreparation.mandatory_references id appears in resolved_references AND limitations is empty.",
@@ -70,10 +71,14 @@
     "A refused (stale) resume yields a SpecialistResult with status 'blocked' and zero model tokens; the runner never silently starts a fresh session in its place. A RunCheckpoint with status 'open' has resumed_by == null, resume_attempts == [] and its GraphRun is 'waiting'.",
     "A resumed model node run (trigger 'resume') reads the checkpoint's completed_steps and never repeats them; its context is built from checkpoint state plus the answer, so its output_tokens are lower than the paused node run's.",
     "RunCheckpoint.pause_ref appears in the paused SpecialistResult.requests; pause_kind 'handback' or 'question'.",
-    "GRAPH: GraphNodeRun.model_called == true iff node_kind == 'model' iff usage != null iff context_source == 'graph-state'. Steps red-gate, green-gate, wrong-version-check, commit, push, merge-watch, assemble-context and resume-check are always node_kind 'code'; author and code are always 'model'.",
+    "GRAPH: GraphNodeRun.model_called == true iff node_kind == 'model' iff usage != null iff context_source == 'graph-state'. Steps assemble-context, red-gate, green-gate, changelog-entry, knowledge-staging, wrong-version-check, mark-done, commit, catch-up-with-main, push, merge-watch, failure-gate and resume-check are always node_kind 'code'; author, code, review and prepare-wrong-versions are always 'model'.",
+    "BUILD STAGE A (DK-900b-1): a completed build-feature.test-first run lists sixteen node runs in this order: assemble-context, author (write failing tests), red-gate, code (implement), green-gate, review, changelog-entry, knowledge-staging, prepare-wrong-versions, wrong-version-check, mark-done, commit, catch-up-with-main, push, merge-watch, merge-watch; exactly four are model steps (write failing tests, implement, review, prepare wrong versions) and twelve are code steps.",
+    "ATTEMPTS (ADR-084 Amendment 1 §9.6): a model GraphNodeRun's attempt equals its SpecialistInvocation.attempt and names its <node_id>/attempt-<n>/ folder in the run directory, read from disk; its SpecialistResult.output_payload_ref points into that folder. A code GraphNodeRun has attempt == null.",
+    "A commit GraphNodeRun carries commit_set == the implement step's reported files + the changelog entry written by the run's changelog-entry step + the claimed AC record paths (ADR-086 §7.3, DK-900b-3), passed to the shared commit step; never a workspace sweep. commit_set is present only on commit steps and gate_answers only on failure-gate steps.",
     "A GraphNodeRun with trigger 'background-notification' is a code node (merge-watch) and never calls a model — waking up on a notification costs zero model tokens, unlike the session-driven baseline's wake-ups.",
     "A model GraphNodeRun's context_tokens <= context_budget_tokens and equals input_tokens + cache_write_tokens + cache_read_tokens of its NodeTokenUsage; a code node has context_tokens == 0 and context_budget_tokens == null.",
-    "GraphRun.node_runs lists exactly the GraphNodeRun records whose graph_run is that run, in execution order; model_node_runs and code_node_runs count them by node_kind. A failed red gate stops the run before any code, commit or push node.",
+    "GraphRun.node_runs lists exactly the GraphNodeRun records whose graph_run is that run, in execution order; model_node_runs and code_node_runs count them by node_kind. A failed red gate holds back every step after it in DK-900b-1's order (implement through the second merge watch); the test-writing node is redrafted once automatically as attempt 2 with the red gate's answer as feedback; when the red gate fails again a failure-gate code step opens with gate_answers exactly [retry, redraft, cancel] (never accept_partial), and the GraphRun is 'waiting' with finished_at == null and failure set (node red-gate, kind output_rejected, handling M2, restartable false). It is never 'failed' (ADR-084 Amendment 1 §9.1, §9.3; DK-900b-1-ii).",
+    "GraphRun.failure is non-null iff the run holds an open NodeFailure (ADR-084 Amendment 1 §9.2, §9.7). A failure with handling 'M2' leaves the run 'waiting' at a failure gate; status 'failed' is used only for a restartable stop (handling 'M3', restartable true).",
     "MEASURE: every model GraphNodeRun has exactly one NodeTokenUsage; total_tokens == input_tokens + output_tokens + cache_write_tokens + cache_read_tokens. The node's SpecialistResult.usage.tokens_in == input + cache_write + cache_read and tokens_out == output_tokens.",
     "NodeTokenUsage.reported_in_live_totals == true iff usage_kind == 'live' iff provider != 'scripted'. Scripted usage has model_id 'scripted-offline', all counts 0 and source 'scripted-fixture'; it is never reported as live usage, and its GraphRun has usage_kind 'offline-scripted' and baseline_ref == null.",
     "GraphRun.totals of a graph run == the per-field sum of its NodeTokenUsage records with reported_in_live_totals == true (code nodes contribute 0). A live graph run carries baseline_ref to the session-driven-baseline GraphRun so its per-node cost can be compared against it.",
@@ -99,7 +104,7 @@
         "input_schema_id": "string — declared input schema the payload is validated against",
         "input_fingerprint": "string — content hash of the validated input payload",
         "attempt": "integer — 1-based attempt counter",
-        "continuation": "object | null — { resume_reason, continuation_state_id } when resuming, else null. resume_reason is 'retry' (a new attempt that reconciles an interrupted write), 'interaction_answered' (same-session continuation of a WAITING result after an in-session retrieval was authorized) or 'handback_answered' (a langgraph-node run that paused on a question or handback continues from its saved RunCheckpoint in the same thread and session instead of a fresh session)",
+        "continuation": "object | null — { resume_reason, continuation_state_id } when resuming, else null. resume_reason is 'retry' (a new attempt that reconciles an interrupted write), 'interaction_answered' (same-session continuation of a WAITING result after an in-session retrieval was authorized) or 'handback_answered' (a langgraph-node run that paused on a question or handback continues from its saved RunCheckpoint in the same thread and session instead of a fresh session), or 'redraft' (ADR-084 Amendment 1 §9.3: a new attempt of a langgraph node whose output a later step rejected for its content; fresh session, input carries the rejecting step's answer as feedback, continuation_state_id null)",
         "session_id": "string — isolated session that cannot mutate shared run state",
         "versions": "object — pinned {registry_snapshot, role_template, input_schema} echoed into the result",
         "created_at": "string — ISO-8601 timestamp"
@@ -1435,6 +1440,69 @@
             "input_schema": "testwriter.propose-tests.input@1"
           },
           "created_at": "2026-12-21T13:20:05Z"
+        },
+        {
+          "id": "inv-graph-rev-0303",
+          "capability_id": "reviewer.review-patch",
+          "capability_version": "1.0.0",
+          "role": "pr-reviewer",
+          "surface": "langgraph-node",
+          "provider": "claude",
+          "context_mode": "curated",
+          "input_schema_id": "reviewer.review-patch.input@1",
+          "input_fingerprint": "sha256:3d7b1f5a9c2e6048b4d8f2a6c0e3179d5b9f3a7c1e4d8062b6a0c4f8e2d5b9a17",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-graph-build-0301-rev",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-21-01",
+            "role_template": "pr-reviewer@6",
+            "input_schema": "reviewer.review-patch.input@1"
+          },
+          "created_at": "2026-12-21T12:06:03Z"
+        },
+        {
+          "id": "inv-graph-tb-0304",
+          "capability_id": "testbreaker.prepare-wrong-versions",
+          "capability_version": "1.0.0",
+          "role": "test-breaker",
+          "surface": "langgraph-node",
+          "provider": "claude",
+          "context_mode": "curated",
+          "input_schema_id": "testbreaker.prepare-wrong-versions.input@1",
+          "input_fingerprint": "sha256:b8e2c6a0f4d91357c1a5e9b3d7f02468e0c4a8b2f6d13579a3c7e1b5d9f04826",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-graph-build-0301-tb",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-21-01",
+            "role_template": "test-breaker@2",
+            "input_schema": "testbreaker.prepare-wrong-versions.input@1"
+          },
+          "created_at": "2026-12-21T12:06:50Z"
+        },
+        {
+          "id": "inv-graph-tw-0312",
+          "capability_id": "testwriter.propose-tests",
+          "capability_version": "1.0.0",
+          "role": "test-writer",
+          "surface": "langgraph-node",
+          "provider": "scripted",
+          "context_mode": "curated",
+          "input_schema_id": "testwriter.propose-tests.input@1",
+          "input_fingerprint": "sha256:6f0a4e8c2b7d1359a5e9c3f7b1d04682c8e2a6f0b4d93571e7c1a5f9d3b08e62",
+          "attempt": 2,
+          "continuation": {
+            "resume_reason": "redraft",
+            "continuation_state_id": null
+          },
+          "session_id": "sess-graph-build-0311-tw-2",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-21-01",
+            "role_template": "test-writer@9",
+            "input_schema": "testwriter.propose-tests.input@1"
+          },
+          "created_at": "2026-12-21T13:20:10Z"
         }
       ]
     },
@@ -2397,7 +2465,7 @@
           "invocation": "inv-graph-tw-0301",
           "status": "completed",
           "output_schema_id": "test-proposal@1",
-          "output_payload_ref": "runs/gr-build-0301/tests/",
+          "output_payload_ref": "runs/gr-build-0301/write_failing_tests/attempt-1/",
           "blocked_prerequisite": null,
           "requests": [],
           "continuation_state_id": null,
@@ -2425,7 +2493,7 @@
           "invocation": "inv-graph-coder-0302",
           "status": "completed",
           "output_schema_id": "patch-proposal@1",
-          "output_payload_ref": "runs/gr-build-0301/patch/",
+          "output_payload_ref": "runs/gr-build-0301/implement/attempt-1/",
           "blocked_prerequisite": null,
           "requests": [],
           "continuation_state_id": null,
@@ -2452,7 +2520,7 @@
           "invocation": "inv-graph-tw-0311",
           "status": "completed",
           "output_schema_id": "test-proposal@1",
-          "output_payload_ref": "runs/gr-build-0311/tests/",
+          "output_payload_ref": "runs/gr-build-0311/write_failing_tests/attempt-1/",
           "blocked_prerequisite": null,
           "requests": [],
           "continuation_state_id": null,
@@ -2471,6 +2539,81 @@
           "findings": [],
           "retry_permitted": false,
           "finished_at": "2026-12-21T13:20:06Z"
+        },
+        {
+          "id": "res-graph-0303",
+          "invocation": "inv-graph-rev-0303",
+          "status": "completed",
+          "output_schema_id": "review-verdict@1",
+          "output_payload_ref": "runs/gr-build-0301/review/attempt-1/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 31000,
+            "tokens_out": 2600,
+            "cost": 0.132,
+            "cost_provenance": "reported",
+            "wall_ms": 35940
+          },
+          "evidence": [
+            "ev-l1-anchor"
+          ],
+          "findings": [],
+          "retry_permitted": false,
+          "finished_at": "2026-12-21T12:06:39Z"
+        },
+        {
+          "id": "res-graph-0304",
+          "invocation": "inv-graph-tb-0304",
+          "status": "completed",
+          "output_schema_id": "wrong-version-set@1",
+          "output_payload_ref": "runs/gr-build-0301/prepare_wrong_versions/attempt-1/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 24100,
+            "tokens_out": 3100,
+            "cost": 0.1105,
+            "cost_provenance": "reported",
+            "wall_ms": 40620
+          },
+          "evidence": [
+            "ev-l1-anchor"
+          ],
+          "findings": [],
+          "retry_permitted": false,
+          "finished_at": "2026-12-21T12:07:31Z"
+        },
+        {
+          "id": "res-graph-0312",
+          "invocation": "inv-graph-tw-0312",
+          "status": "completed",
+          "output_schema_id": "test-proposal@1",
+          "output_payload_ref": "runs/gr-build-0311/write_failing_tests/attempt-2/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 590
+          },
+          "evidence": [
+            "ev-l1-anchor"
+          ],
+          "findings": [],
+          "retry_permitted": false,
+          "finished_at": "2026-12-21T13:20:11Z"
         }
       ]
     },
@@ -3609,7 +3752,8 @@
         "goal": "string — what the run was for",
         "provider": "enum: scripted | claude | codex — provider behind the model nodes",
         "usage_kind": "enum: live | offline-scripted | session-transcript — live == measured from provider responses per node; offline-scripted == the scripted provider (zero tokens, never reported as live); session-transcript == totals read back from the orchestrating session's transcript",
-        "status": "enum: running | waiting | completed | blocked | failed",
+        "status": "enum: running | waiting | completed | blocked | failed — a build route graph writes only waiting | completed | failed (ADR-084 Amendment 1 §9.7); 'blocked' appears only on the older plan-feature stale-resume record",
+        "failure": "object | null — the open NodeFailure on the run record (ADR-084 Amendment 1 §9.2, §9.7): { node, kind, code, attempt, input_fingerprint, handling, restartable, remedy, artifact_paths, step_answer, provider }; null when no failure is open",
         "node_runs": "array of string — GraphNodeRun ids in execution order; [] for the baseline",
         "model_node_runs": "integer | null — how many node runs called a model; null for the baseline",
         "code_node_runs": "integer | null — how many node runs were deterministic code; null for the baseline",
@@ -3629,6 +3773,7 @@
           "provider": "claude",
           "usage_kind": "session-transcript",
           "status": "completed",
+          "failure": null,
           "node_runs": [],
           "model_node_runs": null,
           "code_node_runs": null,
@@ -3661,6 +3806,7 @@
           "provider": "claude",
           "usage_kind": "live",
           "status": "completed",
+          "failure": null,
           "node_runs": [
             "nr-0201-1",
             "nr-0201-2",
@@ -3689,6 +3835,7 @@
           "provider": "claude",
           "usage_kind": "live",
           "status": "waiting",
+          "failure": null,
           "node_runs": [
             "nr-0203-1",
             "nr-0203-2"
@@ -3716,6 +3863,7 @@
           "provider": "claude",
           "usage_kind": "live",
           "status": "blocked",
+          "failure": null,
           "node_runs": [
             "nr-0205-1",
             "nr-0205-2",
@@ -3740,10 +3888,11 @@
           "graph_id": "build-feature.test-first",
           "execution_mode": "graph",
           "thread_id": "thread-build-0301",
-          "goal": "Build UXP-920a-1 (availability badge) test-first: write failing tests, implement, gate, commit, push and watch the merge.",
+          "goal": "Build UXP-920a-1 (availability badge) test-first as stage A of the AC-driven build graph: write failing tests, implement, gate, review, write the changelog entry, stage knowledge, prepare and check the 2 owed wrong versions, mark done, commit, catch up with main, push and watch the merge.",
           "provider": "claude",
           "usage_kind": "live",
           "status": "completed",
+          "failure": null,
           "node_runs": [
             "nr-0301-1",
             "nr-0301-2",
@@ -3754,16 +3903,22 @@
             "nr-0301-7",
             "nr-0301-8",
             "nr-0301-9",
-            "nr-0301-10"
+            "nr-0301-10",
+            "nr-0301-11",
+            "nr-0301-12",
+            "nr-0301-13",
+            "nr-0301-14",
+            "nr-0301-15",
+            "nr-0301-16"
           ],
-          "model_node_runs": 2,
-          "code_node_runs": 8,
+          "model_node_runs": 4,
+          "code_node_runs": 12,
           "totals": {
-            "input_tokens": 13300,
-            "output_tokens": 11300,
-            "cache_write_tokens": 33100,
-            "cache_read_tokens": 12400,
-            "total_tokens": 70100
+            "input_tokens": 23400,
+            "output_tokens": 17000,
+            "cache_write_tokens": 63600,
+            "cache_read_tokens": 26900,
+            "total_tokens": 130900
           },
           "baseline_observations": null,
           "baseline_ref": "gr-baseline-0300",
@@ -3775,17 +3930,60 @@
           "graph_id": "build-feature.test-first",
           "execution_mode": "graph",
           "thread_id": "thread-build-0311",
-          "goal": "Offline scripted run of the same graph; the red gate fails because the proposed test already passes, so the run stops before any coding, commit or push.",
+          "goal": "Offline scripted run of the same graph; the red gate fails because all 3 proposed tests already pass on the unchanged code, the test-writing step is redrafted once automatically, the red gate fails again, and the run waits at the failure gate. No later step runs and the run is not ended.",
           "provider": "scripted",
           "usage_kind": "offline-scripted",
-          "status": "failed",
+          "status": "waiting",
+          "failure": {
+            "node": "red-gate",
+            "kind": "output_rejected",
+            "code": "all_new_tests_green_at_baseline",
+            "attempt": 2,
+            "input_fingerprint": "sha256:6f0a4e8c2b7d1359a5e9c3f7b1d04682c8e2a6f0b4d93571e7c1a5f9d3b08e62",
+            "handling": "M2",
+            "restartable": false,
+            "remedy": "Redraft the tests so that at least one proposed test fails on the unchanged code, retry the red gate, or cancel the run.",
+            "artifact_paths": [
+              "runs/gr-build-0311/write_failing_tests/attempt-1/result.json",
+              "runs/gr-build-0311/write_failing_tests/attempt-2/result.json"
+            ],
+            "step_answer": {
+              "gate_passed": false,
+              "reason": "all_new_tests_green_at_baseline",
+              "red": [],
+              "green_at_baseline": [
+                {
+                  "nodeid": "unit_tests/test_x.py::test_in_stock_plant_shows_in_stock_badge",
+                  "ac_id": "UXP-920a-1",
+                  "outcome": "passed"
+                },
+                {
+                  "nodeid": "unit_tests/test_x.py::test_low_stock_plant_shows_low_stock_badge",
+                  "ac_id": "UXP-920a-1",
+                  "outcome": "passed"
+                },
+                {
+                  "nodeid": "unit_tests/test_x.py::test_out_of_stock_plant_shows_out_of_stock_badge",
+                  "ac_id": "UXP-920a-1",
+                  "outcome": "passed"
+                }
+              ],
+              "inconclusive": [],
+              "preexisting": [],
+              "refused": []
+            },
+            "provider": "scripted"
+          },
           "node_runs": [
             "nr-0311-1",
             "nr-0311-2",
-            "nr-0311-3"
+            "nr-0311-3",
+            "nr-0311-4",
+            "nr-0311-5",
+            "nr-0311-6"
           ],
-          "model_node_runs": 1,
-          "code_node_runs": 2,
+          "model_node_runs": 2,
+          "code_node_runs": 4,
           "totals": {
             "input_tokens": 0,
             "output_tokens": 0,
@@ -3796,7 +3994,7 @@
           "baseline_observations": null,
           "baseline_ref": null,
           "started_at": "2026-12-21T13:20:01Z",
-          "finished_at": "2026-12-21T13:20:09Z"
+          "finished_at": null
         }
       ]
     },
@@ -3806,7 +4004,10 @@
         "graph_run": "string — GraphRun.id",
         "node_id": "string — the graph node that ran (a node can run more than once, e.g. on resume or on a second notification)",
         "node_kind": "enum: code | model — code == deterministic step that never calls a model; model == real authoring or coding work",
-        "step": "enum: assemble-context | author | code | red-gate | green-gate | wrong-version-check | commit | push | merge-watch | resume-check",
+        "step": "enum: assemble-context | author | code | red-gate | green-gate | review | changelog-entry | knowledge-staging | prepare-wrong-versions | wrong-version-check | mark-done | commit | catch-up-with-main | push | merge-watch | failure-gate | resume-check",
+        "attempt": "integer | null — model node only: the ADR-084 Amendment 1 §9.6 attempt number, equal to its SpecialistInvocation.attempt and naming its <node_id>/attempt-<n>/ folder in the run directory (read from disk); null for a code node",
+        "commit_set": "array of string — commit step only (omitted on every other step): the exact paths passed to the shared commit step, computed from the implement step's reported files, the changelog entry and the claimed AC record paths (ADR-086 §7.3, DK-900b-3)",
+        "gate_answers": "array of string — failure-gate step only (omitted on every other step): the answers the M2 failure gate offers, a subset of retry | redraft | accept_partial | cancel allowed for the failure kind (ADR-084 Amendment 1 §9.3)",
         "trigger": "enum: graph-edge | background-notification | resume — what started the node run",
         "model_called": "boolean — true iff node_kind == model",
         "context_source": "enum: graph-state | none — a model node's context is built fresh from graph state, never from a growing conversation; none for a code node",
@@ -3827,6 +4028,7 @@
           "node_id": "assemble_context",
           "node_kind": "code",
           "step": "assemble-context",
+          "attempt": null,
           "trigger": "graph-edge",
           "model_called": false,
           "context_source": "none",
@@ -3850,6 +4052,7 @@
           "node_id": "itpo_enrich",
           "node_kind": "model",
           "step": "author",
+          "attempt": 1,
           "trigger": "graph-edge",
           "model_called": true,
           "context_source": "graph-state",
@@ -3874,6 +4077,7 @@
           "node_id": "itpo_enrich",
           "node_kind": "model",
           "step": "author",
+          "attempt": 1,
           "trigger": "resume",
           "model_called": true,
           "context_source": "graph-state",
@@ -3897,6 +4101,7 @@
           "node_id": "assemble_context",
           "node_kind": "code",
           "step": "assemble-context",
+          "attempt": null,
           "trigger": "graph-edge",
           "model_called": false,
           "context_source": "none",
@@ -3920,6 +4125,7 @@
           "node_id": "design_tests",
           "node_kind": "model",
           "step": "author",
+          "attempt": 1,
           "trigger": "graph-edge",
           "model_called": true,
           "context_source": "graph-state",
@@ -3943,6 +4149,7 @@
           "node_id": "assemble_context",
           "node_kind": "code",
           "step": "assemble-context",
+          "attempt": null,
           "trigger": "graph-edge",
           "model_called": false,
           "context_source": "none",
@@ -3966,6 +4173,7 @@
           "node_id": "itpo_enrich",
           "node_kind": "model",
           "step": "author",
+          "attempt": 1,
           "trigger": "graph-edge",
           "model_called": true,
           "context_source": "graph-state",
@@ -3990,6 +4198,7 @@
           "node_id": "check_resume",
           "node_kind": "code",
           "step": "resume-check",
+          "attempt": null,
           "trigger": "resume",
           "model_called": false,
           "context_source": "none",
@@ -4012,6 +4221,7 @@
           "node_id": "assemble_context",
           "node_kind": "code",
           "step": "assemble-context",
+          "attempt": null,
           "trigger": "graph-edge",
           "model_called": false,
           "context_source": "none",
@@ -4026,7 +4236,7 @@
           "invocation": null,
           "usage": null,
           "outcome": "passed",
-          "detail": "Built the test-writer assignment: UXP-920a-1 text, flow fern-and-fig/customer-buys-a-plant, mock data fern-and-fig/catalog, target tests/test_availability.py.",
+          "detail": "Built the test-writer assignment: UXP-920a-1 text (2 owed wrong versions named), flow fern-and-fig/customer-buys-a-plant, mock data fern-and-fig/catalog, target files scripts/x.py (availability badge logic) and unit_tests/test_x.py.",
           "started_at": "2026-12-21T12:00:30Z",
           "finished_at": "2026-12-21T12:00:40Z"
         },
@@ -4036,6 +4246,7 @@
           "node_id": "write_failing_tests",
           "node_kind": "model",
           "step": "author",
+          "attempt": 1,
           "trigger": "graph-edge",
           "model_called": true,
           "context_source": "graph-state",
@@ -4050,7 +4261,7 @@
           "invocation": "inv-graph-tw-0301",
           "usage": "nu-0301-2",
           "outcome": "completed",
-          "detail": "test-writer proposed 3 failing tests for in-stock, low-stock and out-of-stock badges.",
+          "detail": "test-writer proposed 3 failing tests in unit_tests/test_x.py for the in-stock, low-stock and out-of-stock badges.",
           "started_at": "2026-12-21T12:00:41Z",
           "finished_at": "2026-12-21T12:01:17Z"
         },
@@ -4060,6 +4271,7 @@
           "node_id": "red_gate",
           "node_kind": "code",
           "step": "red-gate",
+          "attempt": null,
           "trigger": "graph-edge",
           "model_called": false,
           "context_source": "none",
@@ -4071,7 +4283,7 @@
           "invocation": null,
           "usage": null,
           "outcome": "passed",
-          "detail": "Ran pytest tests/test_availability.py: 3 failed with AssertionError on the missing badge, 0 errors. Red for the right reason.",
+          "detail": "Ran fast_lane.py verify_red_baseline as a command: the 3 new tests in unit_tests/test_x.py failed with AssertionError on the missing badge, 0 errors, gate_passed true. Red for the right reason.",
           "started_at": "2026-12-21T12:01:18Z",
           "finished_at": "2026-12-21T12:01:31Z"
         },
@@ -4081,6 +4293,7 @@
           "node_id": "implement",
           "node_kind": "model",
           "step": "code",
+          "attempt": 1,
           "trigger": "graph-edge",
           "model_called": true,
           "context_source": "graph-state",
@@ -4095,7 +4308,7 @@
           "invocation": "inv-graph-coder-0302",
           "usage": "nu-0301-4",
           "outcome": "completed",
-          "detail": "python-coder produced a patch to the availability badge component; context built from the red-gate report, not the test-writer conversation.",
+          "detail": "python-coder produced a patch to the availability badge logic and reported changing scripts/x.py and unit_tests/test_x.py; context built from the red-gate report, not the test-writer conversation.",
           "started_at": "2026-12-21T12:04:12Z",
           "finished_at": "2026-12-21T12:05:10Z"
         },
@@ -4105,6 +4318,7 @@
           "node_id": "green_gate",
           "node_kind": "code",
           "step": "green-gate",
+          "attempt": null,
           "trigger": "graph-edge",
           "model_called": false,
           "context_source": "none",
@@ -4124,54 +4338,208 @@
         {
           "id": "nr-0301-6",
           "graph_run": "gr-build-0301",
-          "node_id": "wrong_version_check",
+          "node_id": "review",
+          "node_kind": "model",
+          "step": "review",
+          "attempt": 1,
+          "trigger": "graph-edge",
+          "model_called": true,
+          "context_source": "graph-state",
+          "context_budget_tokens": 40000,
+          "context_tokens": 31000,
+          "state_keys_read": [
+            "ac_text",
+            "patch",
+            "new_tests",
+            "green_gate_report"
+          ],
+          "invocation": "inv-graph-rev-0303",
+          "usage": "nu-0301-6",
+          "outcome": "completed",
+          "detail": "pr-reviewer reviewed the patch to scripts/x.py and the 3 new tests against UXP-920a-1: approved, no blocking findings; context built from the patch and the green-gate report, not the coder conversation.",
+          "started_at": "2026-12-21T12:06:03Z",
+          "finished_at": "2026-12-21T12:06:39Z"
+        },
+        {
+          "id": "nr-0301-7",
+          "graph_run": "gr-build-0301",
+          "node_id": "changelog_entry",
           "node_kind": "code",
-          "step": "wrong-version-check",
+          "step": "changelog-entry",
+          "attempt": null,
           "trigger": "graph-edge",
           "model_called": false,
           "context_source": "none",
           "context_budget_tokens": null,
           "context_tokens": 0,
           "state_keys_read": [
+            "changed_files",
+            "ac_ref",
+            "run_started_at"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "scripts/x.py is releasable, so a changelog entry is owed: ran changelog_payload and emit_entry.py as commands and wrote changelogs/2026-12-21-1200-uxp-920a-1.md.",
+          "started_at": "2026-12-21T12:06:40Z",
+          "finished_at": "2026-12-21T12:06:44Z"
+        },
+        {
+          "id": "nr-0301-8",
+          "graph_run": "gr-build-0301",
+          "node_id": "stage_knowledge",
+          "node_kind": "code",
+          "step": "knowledge-staging",
+          "attempt": null,
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "step_answers",
+            "review_verdict"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Ran the knowledge-routing step script on the run's step answers: 1 learning staged for later routing, nothing published; no model call.",
+          "started_at": "2026-12-21T12:06:45Z",
+          "finished_at": "2026-12-21T12:06:49Z"
+        },
+        {
+          "id": "nr-0301-9",
+          "graph_run": "gr-build-0301",
+          "node_id": "prepare_wrong_versions",
+          "node_kind": "model",
+          "step": "prepare-wrong-versions",
+          "attempt": 1,
+          "trigger": "graph-edge",
+          "model_called": true,
+          "context_source": "graph-state",
+          "context_budget_tokens": 40000,
+          "context_tokens": 24100,
+          "state_keys_read": [
+            "ac_text",
+            "owed_wrong_versions",
             "patch",
+            "new_tests"
+          ],
+          "invocation": "inv-graph-tb-0304",
+          "usage": "nu-0301-9",
+          "outcome": "completed",
+          "detail": "test-breaker prepared the 2 wrong versions the criterion names (the badge reads 'In stock' at 0 units; the low-stock threshold is off by one) as alterations for wrong_version_writer.",
+          "started_at": "2026-12-21T12:06:50Z",
+          "finished_at": "2026-12-21T12:07:31Z"
+        },
+        {
+          "id": "nr-0301-10",
+          "graph_run": "gr-build-0301",
+          "node_id": "wrong_version_check",
+          "node_kind": "code",
+          "step": "wrong-version-check",
+          "attempt": null,
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "wrong_versions",
             "new_tests",
             "base_sha"
           ],
           "invocation": null,
           "usage": null,
           "outcome": "passed",
-          "detail": "Ran the 3 new tests against the pre-patch base: all fail there, so they catch the wrong version.",
-          "started_at": "2026-12-21T12:06:03Z",
-          "finished_at": "2026-12-21T12:06:40Z"
+          "detail": "Ran wrong_version_writer and wrong_version_gate as commands: each of the 2 wrong versions was applied in a scratch copy and the 3 new tests fail on both, so they catch them.",
+          "started_at": "2026-12-21T12:07:32Z",
+          "finished_at": "2026-12-21T12:08:10Z"
         },
         {
-          "id": "nr-0301-7",
+          "id": "nr-0301-11",
           "graph_run": "gr-build-0301",
-          "node_id": "commit",
+          "node_id": "mark_done",
           "node_kind": "code",
-          "step": "commit",
+          "step": "mark-done",
+          "attempt": null,
           "trigger": "graph-edge",
           "model_called": false,
           "context_source": "none",
           "context_budget_tokens": null,
           "context_tokens": 0,
           "state_keys_read": [
-            "patch",
+            "claimed_ac_ids",
+            "gate_reports"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Ran mark_done for the claimed record UXP-920a-1 after the red, green and wrong-version gates passed: work_status set to done in docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a-1.yaml.",
+          "started_at": "2026-12-21T12:08:11Z",
+          "finished_at": "2026-12-21T12:08:14Z"
+        },
+        {
+          "id": "nr-0301-12",
+          "graph_run": "gr-build-0301",
+          "node_id": "commit",
+          "node_kind": "code",
+          "step": "commit",
+          "attempt": null,
+          "commit_set": [
+            "scripts/x.py",
+            "unit_tests/test_x.py",
+            "changelogs/2026-12-21-1200-uxp-920a-1.md",
+            "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a-1.yaml"
+          ],
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "files_modified",
+            "changelog_entry_path",
+            "claimed_ac_paths",
             "commit_message"
           ],
           "invocation": null,
           "usage": null,
           "outcome": "passed",
-          "detail": "Committed 2 files on ac/UXP-920a-1 after the pre-commit hooks passed.",
-          "started_at": "2026-12-21T12:06:41Z",
-          "finished_at": "2026-12-21T12:07:15Z"
+          "detail": "Called the shared commit step templates/scripts/commit_changes.py with the message file and exactly the commit set (2 reported files, the changelog entry, the claimed record UXP-920a-1); answer status committed, kept unchanged in the run record. The 4 regenerated agent cards and docs/INDEX.md were not committed.",
+          "started_at": "2026-12-21T12:08:15Z",
+          "finished_at": "2026-12-21T12:08:49Z"
         },
         {
-          "id": "nr-0301-8",
+          "id": "nr-0301-13",
+          "graph_run": "gr-build-0301",
+          "node_id": "catch_up_with_main",
+          "node_kind": "code",
+          "step": "catch-up-with-main",
+          "attempt": null,
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "branch",
+            "base_ref"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Ran sync_with_main.py as a command: ac/UXP-920a-1 merged origin/main cleanly, no conflicts.",
+          "started_at": "2026-12-21T12:08:50Z",
+          "finished_at": "2026-12-21T12:09:02Z"
+        },
+        {
+          "id": "nr-0301-14",
           "graph_run": "gr-build-0301",
           "node_id": "push",
           "node_kind": "code",
           "step": "push",
+          "attempt": null,
           "trigger": "graph-edge",
           "model_called": false,
           "context_source": "none",
@@ -4184,16 +4552,17 @@
           "invocation": null,
           "usage": null,
           "outcome": "passed",
-          "detail": "Pushed ac/UXP-920a-1 and opened the pull request.",
-          "started_at": "2026-12-21T12:07:16Z",
-          "finished_at": "2026-12-21T12:07:29Z"
+          "detail": "Delivered ac/UXP-920a-1 through the shared pull-request step open_pr.py: answer opened, naming the branch and the pull request.",
+          "started_at": "2026-12-21T12:09:03Z",
+          "finished_at": "2026-12-21T12:09:16Z"
         },
         {
-          "id": "nr-0301-9",
+          "id": "nr-0301-15",
           "graph_run": "gr-build-0301",
           "node_id": "watch_merge",
           "node_kind": "code",
           "step": "merge-watch",
+          "attempt": null,
           "trigger": "background-notification",
           "model_called": false,
           "context_source": "none",
@@ -4211,11 +4580,12 @@
           "finished_at": "2026-12-21T12:21:51Z"
         },
         {
-          "id": "nr-0301-10",
+          "id": "nr-0301-16",
           "graph_run": "gr-build-0301",
           "node_id": "watch_merge",
           "node_kind": "code",
           "step": "merge-watch",
+          "attempt": null,
           "trigger": "background-notification",
           "model_called": false,
           "context_source": "none",
@@ -4238,6 +4608,7 @@
           "node_id": "assemble_context",
           "node_kind": "code",
           "step": "assemble-context",
+          "attempt": null,
           "trigger": "graph-edge",
           "model_called": false,
           "context_source": "none",
@@ -4262,6 +4633,7 @@
           "node_id": "write_failing_tests",
           "node_kind": "model",
           "step": "author",
+          "attempt": 1,
           "trigger": "graph-edge",
           "model_called": true,
           "context_source": "graph-state",
@@ -4276,7 +4648,7 @@
           "invocation": "inv-graph-tw-0311",
           "usage": "nu-0311-2",
           "outcome": "completed",
-          "detail": "Scripted provider returned the pinned test proposal; zero model tokens.",
+          "detail": "Scripted provider returned the pinned proposal of 3 tests in unit_tests/test_x.py (attempt 1); zero model tokens.",
           "started_at": "2026-12-21T13:20:05Z",
           "finished_at": "2026-12-21T13:20:06Z"
         },
@@ -4286,6 +4658,7 @@
           "node_id": "red_gate",
           "node_kind": "code",
           "step": "red-gate",
+          "attempt": null,
           "trigger": "graph-edge",
           "model_called": false,
           "context_source": "none",
@@ -4297,9 +4670,84 @@
           "invocation": null,
           "usage": null,
           "outcome": "failed",
-          "detail": "Ran pytest tests/test_availability.py: 1 of 3 proposed tests already passes on the unchanged code, so the red gate fails and the run stops.",
+          "detail": "Ran fast_lane.py verify_red_baseline as a command: all 3 new tests in unit_tests/test_x.py already pass on the unchanged code, gate_passed false, reason all_new_tests_green_at_baseline. Output rejected for its content: no later step runs and the test-writing step is redrafted once automatically.",
           "started_at": "2026-12-21T13:20:07Z",
           "finished_at": "2026-12-21T13:20:09Z"
+        },
+        {
+          "id": "nr-0311-4",
+          "graph_run": "gr-build-0311",
+          "node_id": "write_failing_tests",
+          "node_kind": "model",
+          "step": "author",
+          "attempt": 2,
+          "trigger": "graph-edge",
+          "model_called": true,
+          "context_source": "graph-state",
+          "context_budget_tokens": 40000,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "ac_text",
+            "flow_ref",
+            "mock_data_records",
+            "target_files",
+            "red_gate_answer"
+          ],
+          "invocation": "inv-graph-tw-0312",
+          "usage": "nu-0311-4",
+          "outcome": "completed",
+          "detail": "Automatic redraft (attempt 2, folder write_failing_tests/attempt-2/) with the red gate's answer as feedback. The scripted provider ignores the feedback and returned the same pinned proposal; zero model tokens.",
+          "started_at": "2026-12-21T13:20:10Z",
+          "finished_at": "2026-12-21T13:20:11Z"
+        },
+        {
+          "id": "nr-0311-5",
+          "graph_run": "gr-build-0311",
+          "node_id": "red_gate",
+          "node_kind": "code",
+          "step": "red-gate",
+          "attempt": null,
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "proposed_tests"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "failed",
+          "detail": "Ran verify_red_baseline again on the redrafted tests: all 3 still pass on the unchanged code, gate_passed false, reason all_new_tests_green_at_baseline. The one automatic redraft is used up, so the failure goes to the M2 failure gate.",
+          "started_at": "2026-12-21T13:20:12Z",
+          "finished_at": "2026-12-21T13:20:14Z"
+        },
+        {
+          "id": "nr-0311-6",
+          "graph_run": "gr-build-0311",
+          "node_id": "failure_gate",
+          "node_kind": "code",
+          "step": "failure-gate",
+          "attempt": null,
+          "gate_answers": [
+            "retry",
+            "redraft",
+            "cancel"
+          ],
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "failure"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "waiting",
+          "detail": "Recorded the NodeFailure (node red-gate, kind output_rejected, attempt 2, handling M2, restartable false) on the run record and opened the failure gate with reason all_new_tests_green_at_baseline, naming the 3 tests that already pass (test_in_stock_plant_shows_in_stock_badge, test_low_stock_plant_shows_low_stock_badge, test_out_of_stock_plant_shows_out_of_stock_badge in unit_tests/test_x.py). It offers retry, redraft and cancel, not accept_partial. The run waits for a person and is not ended.",
+          "started_at": "2026-12-21T13:20:15Z",
+          "finished_at": "2026-12-21T13:20:15Z"
         }
       ]
     },
@@ -4418,6 +4866,38 @@
           "recorded_at": "2026-12-21T12:05:10Z"
         },
         {
+          "id": "nu-0301-6",
+          "node_run": "nr-0301-6",
+          "graph_run": "gr-build-0301",
+          "provider": "claude",
+          "model_id": "claude-opus-5-5",
+          "usage_kind": "live",
+          "input_tokens": 5800,
+          "output_tokens": 2600,
+          "cache_write_tokens": 16900,
+          "cache_read_tokens": 8300,
+          "total_tokens": 33600,
+          "reported_in_live_totals": true,
+          "source": "provider-response",
+          "recorded_at": "2026-12-21T12:06:39Z"
+        },
+        {
+          "id": "nu-0301-9",
+          "node_run": "nr-0301-9",
+          "graph_run": "gr-build-0301",
+          "provider": "claude",
+          "model_id": "claude-opus-5-5",
+          "usage_kind": "live",
+          "input_tokens": 4300,
+          "output_tokens": 3100,
+          "cache_write_tokens": 13600,
+          "cache_read_tokens": 6200,
+          "total_tokens": 27200,
+          "reported_in_live_totals": true,
+          "source": "provider-response",
+          "recorded_at": "2026-12-21T12:07:31Z"
+        },
+        {
           "id": "nu-0311-2",
           "node_run": "nr-0311-2",
           "graph_run": "gr-build-0311",
@@ -4432,6 +4912,22 @@
           "reported_in_live_totals": false,
           "source": "scripted-fixture",
           "recorded_at": "2026-12-21T13:20:06Z"
+        },
+        {
+          "id": "nu-0311-4",
+          "node_run": "nr-0311-4",
+          "graph_run": "gr-build-0311",
+          "provider": "scripted",
+          "model_id": "scripted-offline",
+          "usage_kind": "offline-scripted",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_read_tokens": 0,
+          "total_tokens": 0,
+          "reported_in_live_totals": false,
+          "source": "scripted-fixture",
+          "recorded_at": "2026-12-21T13:20:11Z"
         }
       ]
     }
@@ -4490,6 +4986,12 @@
       "by": "mock-data-author (plan-feature product-truth phase, token-efficient LangGraph execution)",
       "date": "2026-12-21",
       "note": "v6: extended the one canonical decision-kernel dataset (no second file) for three separately-buildable capabilities on top of DK-700 (standalone execution, DK-700f-1 one-node wrapper). (1) Resume instead of restart: new entity RunCheckpoint plus resume_reason 'handback_answered' on SpecialistInvocation.continuation; fixtures show an IT PO handback resumed from ckpt-0201 in the same thread and session without redoing saved work, an open test-designer question (ckpt-0203), and a stale checkpoint whose resume is refused as blocked instead of silently restarting (ckpt-0205). DK-100/DK-102/DK-200 checkpoint the decision-kernel run's gathered context, not paused specialist runs, so there was no existing checkpoint dataset to extend. (2) Orchestration as a graph: new entities GraphRun and GraphNodeRun; a 10-node test-first build run where only the test-writer and python-coder nodes call a model (fresh bounded context from graph state) and red/green gates, wrong-version check, commit, push and two notification-triggered merge-watch steps are code nodes. (3) Tokens per node: new entity NodeTokenUsage (input, output, cache write, cache read, model id) per model node run, summed into GraphRun.totals, compared against a session-driven-baseline GraphRun (72M tokens since 2026-12-20, 68M from 107 notification wake-ups, 4 fresh-session restarts); an offline scripted run records zero usage and is never reported as live. Four entities admitted to entity_registry. Existing records unchanged except field descriptions (continuation, provider, requests). Token figures for the graph runs are illustrative; baseline figures are from the reported 2026-12-20/21 evidence. realization stays 'spec'; no ACs authored."
+    },
+    {
+      "action": "extended",
+      "by": "mock-data-author (DK-900 BA criteria fixes, user decisions of 2026-12-23)",
+      "date": "2026-12-23",
+      "note": "v7: re-authored the two build runs in place (same file, same ids) to the requirements decided 2026-12-23. (1) gr-build-0301 now runs DK-900b-1's sixteen stage A steps in its order as nr-0301-1..16: assemble context, write failing tests, red gate, implement, green gate, review (pr-reviewer), changelog entry, knowledge staging, prepare wrong versions (test-breaker), wrong-version check, mark done, commit, catch up with main, push, merge watch, merge watch. 4 model steps and 12 code steps (was 2 and 8). Usage records nu-0301-2 (24,900) and nu-0301-4 (45,200) are kept; nu-0301-6 (review, 33,600) and nu-0301-9 (prepare wrong versions, 27,200) are new. The run total is their per-field sum, 130,900 tokens (was 70,100); the figures are illustrative. Added invocations inv-graph-rev-0303 and inv-graph-tb-0304 with results res-graph-0303 and res-graph-0304. The commit step is now nr-0301-12 (was nr-0301-7) and carries DK-900b-3's commit set: scripts/x.py, unit_tests/test_x.py, changelogs/2026-12-21-1200-uxp-920a-1.md and the claimed record UXP-920a-1. The target files in the run's details now read scripts/x.py and unit_tests/test_x.py to match. Push is now nr-0301-14 (was -8), and the merge watches are nr-0301-15/16 (were -9/-10). (2) gr-build-0311 follows DK-900b-1-ii and ADR-084 Amendment 1 §9.1/§9.3: the red gate fails because all 3 new tests already pass at baseline (nr-0311-3; verify_red_baseline reason all_new_tests_green_at_baseline), the test-writing node is redrafted once automatically as attempt 2 with the gate answer as feedback (nr-0311-4, inv-graph-tw-0312, res-graph-0312, nu-0311-4), the red gate fails again (nr-0311-5), and a failure-gate code step (nr-0311-6) offers retry, redraft and cancel. The run status is 'waiting' (was 'failed'), finished_at is null, and GraphRun.failure holds the NodeFailure (red-gate, output_rejected, M2, restartable false). It now has 6 node runs (was 3). New fields: GraphRun.failure (null on every other run); GraphNodeRun.attempt (§9.6; model nodes equal their invocation's attempt, code nodes null; added to every node run); GraphNodeRun.commit_set (commit steps only) and gate_answers (failure-gate steps only). The step enum gained review, changelog-entry, knowledge-staging, prepare-wrong-versions, mark-done, catch-up-with-main and failure-gate, and continuation.resume_reason gained 'redraft'. Result payload refs moved to the §9.6 <node_id>/attempt-<n>/ folders. The GRAPH, attempt-retry and red-gate invariants were updated, and invariants for the stage A order, attempts, the commit set and GraphRun.failure were added. No entity added; the plan-feature runs are unchanged apart from the new attempt/failure fields."
     }
   ]
 }

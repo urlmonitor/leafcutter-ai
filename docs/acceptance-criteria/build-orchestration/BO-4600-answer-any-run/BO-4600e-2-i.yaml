@@ -1,0 +1,115 @@
+id: BO-4600e-2-i
+title: "The next attempt number comes from the attempt folders on disk, so an attempt is never numbered twice"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261222-c5b1's saved state says author-ba is on attempt 1,
+  And author-ba's attempt 1 and attempt 2 folders both exist on disk and neither holds a
+    completion marker, because the process died a second time during attempt 2 before its state
+    was saved,
+  When the run is resumed by its run id,
+  Then the business-analyst agent runs as attempt 3, with its output in a new attempt 3 folder,
+  And the files in the attempt 1 and attempt 2 folders are left as they were.
+depends_on:
+  - BO-4600e-2
+doc_links:
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 9.6: the attempt number must be read from disk."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-4600e-2
+  contract: "Attempt folders and resume adoption."
+declared_files:
+  - path: kernel/graphs/attempts.py
+    state: to_be_created
+it_requirements:
+  - "The next attempt number is one more than the highest attempt-<n> folder on disk for that stage, never taken from the checkpoint or an in-memory counter (ADR-084 section 9.6)."
+  - "Creating the new attempt folder fails rather than reuses a folder that already exists with that number."
+test_intent:
+  - clause: >-
+      the business-analyst agent runs as attempt 3, with its output in a new attempt 3 folder
+    needs_test: true
+    reason: "Taking the number from the checkpoint gives attempt 2 here and writes into an existing folder, which only disagreeing disk and state show."
+  - clause: >-
+      the files in the attempt 1 and attempt 2 folders are left as they were
+    needs_test: true
+    reason: "Reusing a folder overwrites an earlier attempt's partial output, which a before-and-after snapshot detects."
+test_spec:
+  - name: test_next_attempt_number_comes_from_the_folders_on_disk
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Saved state says attempt 1 while attempt-1 and attempt-2 folders exist without markers; resume runs the agent as attempt 3 in a new attempt-3 folder, and creating a folder with an existing number fails rather than reusing it. Concern kept on record: a number taken from the checkpoint would give attempt 2 and write into an existing folder."
+    proves_clause: "the business-analyst agent runs as attempt 3, with its output in a new attempt 3 folder"
+    code_file: kernel/graphs/attempts.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_attempt_one_and_two_files_are_left_as_they_were
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Files in the real attempt-1 and attempt-2 folders are hashed before and after the resume and are identical."
+    proves_clause: "the files in the attempt 1 and attempt 2 folders are left as they were"
+    code_file: kernel/graphs/attempts.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_continue_subprocess_numbers_the_next_attempt_from_disk
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the run command's continue operation as a subprocess over the disagreeing disk and state fixture; an attempt-3 folder appears."
+    proves_clause: "the business-analyst agent runs as attempt 3, with its output in a new attempt 3 folder"
+    code_file: kernel/graphs/attempts.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/attempts.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test: an implementation that takes the attempt number from the checkpoint passes
+    BO-4600e-2 (state and disk agree there) and here writes into the existing attempt 2 folder,
+    mixing two attempts' output.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: interruptedAttempt
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

@@ -4,9 +4,11 @@ type: architecture
 diagram_type: component
 status: active
 created: 2026-06-05
-last_updated: 2026-10-21
+last_updated: 2026-12-25
 flight_level: L2-Container
 parent: docs/architecture/diagrams/c1-001-command-map.md
+children:
+- docs/architecture/diagrams/c3-fast-lane-build-loop-sequence.md
 components:
 - ac_store
 - ticket_creation_pipeline
@@ -162,6 +164,8 @@ Parent: [Leafcutter Command Map — User-Facing Slash Commands](c1-001-command-m
   build-time flow.
 - [AC readiness state machine](ac-readiness-states.md) — five states and
   the transitions exercised by this pipeline.
+- [Fast-lane build loop](c3-fast-lane-build-loop-sequence.md) — the direct build
+  route from one AC to a pull request.
 - [How to use the AC-driven development system](../../how-to/ac-driven-development.md) — task-oriented guide.
 - [Agent Delivery Workflows](../agent_delivery_workflows.md) — parent
   diagram; shows how `epic-supervisor` and `ticket-supervisor` execute

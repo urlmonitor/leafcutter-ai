@@ -1,0 +1,294 @@
+id: BO-3500e-1
+title: The build run picks the author from one closed list and refuses by name
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a requirement and its assigned_agent,
+  When a build run starts,
+  Then the author, the files it may write and the proof it owes come from one closed list of
+    producers,
+  And an agent that is not on the list, or none at all, is refused by name before anything is
+    claimed or paid for, and python-coder is never used instead,
+  And a producer that is on the list and not yet switched on is refused by name in the same way,
+  And the list holds python-coder, switched on, and frontend-coder, how-to-author,
+    reference-author and documentation-expert, not switched on,
+  And a declared file the producer may not write is refused by name,
+  And a Python requirement is built as before, and a run started before this change still
+    continues.
+depends_on:
+  - BO-3500e
+  - DK-900b-1-iii
+  - DK-900b-2-vi
+doc_links:
+  - path: docs/architecture/adrs/ADR-035-fast-lane-closed-producer-roster.md
+    relationship: related
+    status: exists
+    relevance: Closed producer list, refusal, proof per producer.
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: Stages C and D of the build graph.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/standalone_agent/families/profiles.py
+    state: existing
+  - path: kernel/graphs/build_run/preflight.py
+    state: existing
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_family.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_checks.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_authors.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_case.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+  - path: tests/kernel/integration/build_run/conftest.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    state: existing
+it_requirements:
+  - 'Declared only to be read, leave them out of the answer: every file below tests/ and unit_tests/. Make no new
+    module (a new one needs .json registration the run cannot write).'
+  - 'profiles.py gets PRODUCERS: id -> {role (the author role; documentation-expert: none, resolved later), enabled,
+    suffixes, proof ''tests'' or ''page''}. python-coder: (''.py'',), tests. frontend-coder: (''.ts'',''.tsx'',''.css''),
+    tests. how-to-author, reference-author, documentation-expert: (''.md'',), page.'
+  - preflight reads the producer from assigned_agent and takes roles, suffixes and the ROLES check from it; the
+    refusal code stays requirement_not_producible. Add assigned_agent to _KEPT. author_steps reads the role from
+    the list; a state without the key means python-coder.
+  - build_family._target_texts and build_checks._check_content take suffixes and the parse rule from the producer;
+    the sentence 'Write Python only' of build_authors comes from the producer. For python-coder the frame text stays
+    byte-identical.
+  - DK-900b-1-iii's syntax-tree comparison of drafts must stay limited to .py files.
+  - No schema and no behaviour change for any other role.
+test_intent:
+  - clause: the author, the files it may write and the proof it owes come from one closed list of producers
+    needs_test: true
+    reason: Today python-coder and .py are written into several files.
+  - clause: an agent that is not on the list, or none at all, is refused by name before anything is claimed or paid
+      for, and python-coder is never used instead
+    needs_test: true
+    reason: The approved rule.
+  - clause: a producer that is on the list and not yet switched on is refused by name in the same way
+    needs_test: true
+    reason: All new producers stay refused in this step.
+  - clause: the list holds python-coder, switched on, and frontend-coder, how-to-author, reference-author and documentation-expert,
+      not switched on
+    needs_test: true
+    reason: Later steps switch one entry on.
+  - clause: a declared file the producer may not write is refused by name
+    needs_test: true
+    reason: A wrong assignment must not write wrong files.
+  - clause: a Python requirement is built as before, and a run started before this change still continues
+    needs_test: true
+    reason: No change for Python.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The fast lane keeps config/fast_lane_roster.json: two lists until it moves onto the graph.
+test_spec:
+  - name: test_author_files_and_proof_come_from_the_list
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: New file tests/kernel/integration/build_run/producers/test_bo_3500e_1_producers.py. With monkeypatch.setitem
+      on profiles.PRODUCERS['python-coder'] (suffixes ('.txt',)) a run whose declared file is a .py file is refused;
+      with the real entry it is not.
+    proves_clause: the author, the files it may write and the proof it owes come from one closed list of producers
+    code_file: kernel/standalone_agent/families/profiles.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+  - name: test_an_unknown_or_missing_agent_is_refused_by_name_before_any_cost
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      assigned_agent ''sql-coder'', None and ''llm-expert'': failed, code requirement_not_producible, the remedy
+      names the agent, project.calls == [], nothing claimed.'
+    proves_clause: an agent that is not on the list, or none at all, is refused by name before anything is claimed
+      or paid for, and python-coder is never used instead
+    code_file: kernel/graphs/build_run/preflight.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - drop the listed condition
+      - fall back to python-coder
+      - the gate always allows
+  - name: test_a_producer_not_switched_on_is_refused
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      parametrised over frontend-coder, how-to-author, reference-author, documentation-expert: refused as above,
+      the remedy says it is not switched on.'
+    proves_clause: a producer that is on the list and not yet switched on is refused by name in the same way
+    code_file: kernel/graphs/build_run/preflight.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - drop the switched-on condition
+      - the gate always allows
+  - name: test_the_list_holds_exactly_five_producers
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: profiles.PRODUCERS keys are exactly the five ids; only python-coder has enabled True.
+    proves_clause: the list holds python-coder, switched on, and frontend-coder, how-to-author, reference-author
+      and documentation-expert, not switched on
+    code_file: kernel/standalone_agent/families/profiles.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+  - name: test_a_file_the_producer_may_not_write_is_refused
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      python-coder with declared_files holding docs/how-to/x.md beside scripts/x.py: refused, the remedy names docs/how-to/x.md.'
+    proves_clause: a declared file the producer may not write is refused by name
+    code_file: kernel/graphs/build_run/preflight.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - drop the file-type condition
+  - name: test_a_checkpoint_without_the_agent_continues_with_python_coder
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Call author_steps.implement with a state whose requirement has no assigned_agent and models.run
+      monkeypatched: it asks for role python-coder. The existing test_dk_900b_1_*.py stay green unchanged.'
+    proves_clause: a Python requirement is built as before, and a run started before this change still continues
+    code_file: kernel/graphs/build_run/author_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+  - name: test_a_python_build_is_reachable_through_the_start
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      no changes: the run reaches its first model steps with roles test-writer and python-coder as in test_dk_900b_1_build_run.py.'
+    proves_clause: a Python requirement is built as before, and a run started before this change still continues
+    code_file: kernel/graphs/build_run/preflight.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/standalone_agent/families/profiles.py
+  - kernel/graphs/build_run/preflight.py
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/standalone_agent/families/build_family.py
+  - kernel/standalone_agent/families/build_checks.py
+  - kernel/standalone_agent/families/build_authors.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/conftest.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py
+file_findings:
+  - file: kernel/standalone_agent/families/profiles.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the table of roles the producer list goes into
+    decision: null
+  - file: kernel/graphs/build_run/preflight.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It names python-coder and .py today
+    decision: null
+  - file: kernel/graphs/build_run/author_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It names python-coder today
+    decision: null
+  - file: kernel/standalone_agent/families/build_family.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It refuses any target that is not .py
+    decision: null
+  - file: kernel/standalone_agent/families/build_checks.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It parses every proposal as Python
+    decision: null
+  - file: kernel/standalone_agent/families/build_case.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the admitted case, which carries the producer to the authors and checks
+    decision: null
+  - file: kernel/standalone_agent/families/build_authors.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its frame says to write Python only
+    decision: null
+  - file: tests/kernel/integration/build_run/_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/_answers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/conftest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/families/profiles.py
+  - kernel/graphs/build_run/preflight.py
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/standalone_agent/families/build_family.py
+  - kernel/standalone_agent/families/build_checks.py
+  - kernel/standalone_agent/families/build_authors.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/conftest.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py

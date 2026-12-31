@@ -1,0 +1,213 @@
+id: DK-900b-1-viii
+title: When new code makes some failing tests pass and leaves the others failing exactly as before, the build run gives the
+  tests back to the test writer
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a build run that has given its tests back fewer than three times and whose coder has drafted new code since the check before,
+  When the green check fails, each test that still fails failed at the check before in exactly the same way, and at least one other test that failed there now passes,
+  Then the test writer drafts the tests again and is told the error text of each test that still fails, if the coder has used its own redraft,
+  And as long as the coder still has its own redraft, the coder drafts first and no test goes back,
+  And such a return counts as one of the three returns of a run and otherwise goes on as DK-900b-1-iii says,
+  And when a test fails that did not fail at the check before, or fails in another way, this rule gives nothing back,
+  And a check a person has run again on the same files, or a draft that changed nothing but comments, gives nothing back.
+depends_on:
+  - DK-900b-1-iii
+  - DK-900b-1-v
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-iii.yaml
+    relationship: related
+    status: exists
+    relevance: The rule for tests that all fail as before; its sentence on a test that now passes names this record.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-v.yaml
+    relationship: related
+    status: exists
+    relevance: The limit of three returns, which stays.
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: related
+    status: exists
+    relevance: Rule 9.3, one automatic redraft for output rejected for its content.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_viii_progress.py
+    state: to_be_created
+  - path: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_comparison.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+it_requirements:
+  - 'File to change: kernel/graphs/build_run/gate_steps.py. Make no new module, node, edge or state key; graph.py stays
+    unchanged. Declared only to be read, leave them out of the coder''s answer: every file below tests/.'
+  - '_give_back decides. Today it returns False from the third return on, else _tests_go_back or _new_tests_fail. Add the
+    new case: when redraft_left is False, new code that is more than comments also gives the tests back when the
+    (test, signature) pairs of _failures(answer) are a part of those of _failures(_last_check(state)). When either of the
+    two is None, as without signatures, nothing goes back by this rule.'
+  - '_tests_go_back(state, answer), called with these two arguments, keeps its result: existing tests call it and expect
+    False when an earlier failure now passes. A keyword argument with the default of today is one way.'
+  - 'The conditions for new code stay in one place: code_attempt above checked_attempt, with the same fallback for a
+    checkpoint of before, and _more_than_comments.'
+  - 'Nothing else changes. green_gate already hands redraft_left (its gate_redraft) to _give_back, _return_of_tests counts
+    the return and keeps the coder''s files, and the test writer is told code_gate_answer, which holds the errors of the
+    tests that still fail.'
+  - 'The file is close to its size limit of 400 lines and a second change adds about 8. Share code instead of adding a
+    second copy of the conditions, change the docstrings of the touched functions and add one DECISION HISTORY line.'
+  - 'No existing test states the old behaviour: with a trial change of this kind all tests below
+    tests/kernel/integration/build_run/test_redraft/ passed on 2026-12-30.'
+test_intent:
+  - clause: the test writer drafts the tests again and is told the error text of each test that still fails, if the coder has
+      used its own redraft
+    needs_test: true
+    reason: In gr-build-22004979 three tests were red, two of them still failed the same way, and the run asked a person.
+  - clause: as long as the coder still has its own redraft, the coder drafts first and no test goes back
+    needs_test: true
+    reason: A code draft that makes progress may just be unfinished.
+  - clause: such a return counts as one of the three returns of a run and otherwise goes on as DK-900b-1-iii says
+    needs_test: true
+    reason: No run may go round in circles.
+  - clause: when a test fails that did not fail at the check before, or fails in another way, this rule gives nothing back
+    needs_test: true
+    reason: Tests that found a fault in the code must not be rewritten.
+  - clause: a check a person has run again on the same files, or a draft that changed nothing but comments, gives nothing back
+    needs_test: true
+    reason: Without new code the check says nothing new about the tests.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Decided by the user on 2026-12-30. Seen in gr-build-22004979: 3 tests red, then 2 of the same 3.
+  Why the coder drafts first while it still has its own redraft: some tests passed, so the code reaches what is tested and
+  unfinished code is as likely as a wrong test; its redraft leaves the returns untouched and needs no second red check; and
+  DK-900b-1-iii already sends this case to the coder first. If the redraft changes nothing for the tests that still fail,
+  they go back by DK-900b-1-iii; if it makes more of them pass, by this record. When all tests fail as before, the
+  tests still go back at once, as today.
+  Known limit: a coder that cannot make the last tests pass in two drafts is taken for faulty tests; that costs up to three
+  test drafts before a person is asked.
+test_spec:
+  - name: test_tests_go_back_when_some_pass_and_the_rest_fails_as_before
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_viii_progress.py, used by all
+      entries, pytestmark = pytest.mark.shared_layout_reader. From test_dk_900b_1_v_three_returns import CODE, GOOD, _roles
+      and _run. WRONG = GOOD.replace(''assert badge(3) == "in-stock"'', ''assert badge(3) == "in-the-shop"'') (assert WRONG
+      != GOOD): both of its tests fail on the unchanged code and the second can never pass. GONE =
+      CODE.replace(''"out-of-stock"'', ''"gone"''). project, outcome = _run("viii-progress", install, tmp_path_factory,
+      [WRONG, GOOD], [{_answers.SOURCE_PATH: GONE}, {_answers.SOURCE_PATH: CODE}]); the key must be one no other test uses,
+      because _run keeps its runs by key. The first code leaves the second test failing as before and the first failing
+      another way, so the coder redrafts; the second code makes the first test pass. Assert: status waiting_host; roles
+      test-writer, python-coder, python-coder, test-writer, pr-reviewer, test-breaker; the goal of the fourth call,
+      project.calls[3]["goal"], holds "assert ''in-stock'' == ''in-the-shop''" and does not hold "''gone''".'
+    proves_clause: the test writer drafts the tests again and is told the error text of each test that still fails, if the
+      coder has used its own redraft
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - revert the fix
+  - name: test_the_coder_drafts_first_while_it_has_its_own_redraft
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Same file. From test_dk_900b_1_iii_comparison import SOLD, STOCKED, _errors, _green, _red and the fixture
+      drafted (the state after the first draft; both tests failed at the red check). Call
+      gate_steps._give_back(state, answer, redraft_left) with the third argument by position. With _green(STOCKED): False for
+      redraft_left True and True for redraft_left False.'
+    proves_clause: as long as the coder still has its own redraft, the coder drafts first and no test goes back
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_comparison.py
+    must_catch:
+      - give the tests back although the coder still has its own redraft
+  - name: test_a_new_or_other_failure_gives_nothing_back
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Same set-up, redraft_left False. First _green(STOCKED) gives True, so the set-up itself is right. Then False
+      for each of: _green(STOCKED, other) and _green(other) with other = "unit_tests/test_x.py::test_other", which did not
+      fail before; _green(STOCKED) with the signature of its one error replaced by "another"; _green(STOCKED) with errors [].'
+    proves_clause: when a test fails that did not fail at the check before, or fails in another way, this rule gives nothing
+      back
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_comparison.py
+    must_catch:
+      - compare only how many tests fail
+      - compare only the names of the failing tests
+  - name: test_such_a_return_is_one_of_the_three
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: 'Same set-up, redraft_left False, answer _green(STOCKED): True for the state with test_returns 2, False with
+      test_returns 3.'
+    proves_clause: such a return counts as one of the three returns of a run and otherwise goes on as DK-900b-1-iii says
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_comparison.py
+    must_catch:
+      - let this rule give the tests back after the third return
+  - name: test_without_new_code_nothing_goes_back
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: 'Same set-up, redraft_left False, answer _green(STOCKED). The state gets green_runs 1, gate_stage
+      "green_gate" and code_gate_answer _green(SOLD, STOCKED): False with checked_attempt 1 (code_attempt is 1, so the code
+      was already checked), True with checked_attempt 0. Then, with the state of the fixture itself, write "# only a
+      comment\n" + _answers.BEFORE to _answers.SOURCE_PATH in the workspace of the state (sup._put): False. Write the earlier text
+      back in a finally block, because the fixture is shared by the module.'
+    proves_clause: a check a person has run again on the same files, or a draft that changed nothing but comments, gives
+      nothing back
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_comparison.py
+    must_catch:
+      - take a repeated check on the same files for new code
+      - take a draft that changes only comments for new code
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/graphs/build_run/gate_steps.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_comparison.py
+  - tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+file_findings:
+  - file: kernel/graphs/build_run/gate_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: _give_back holds the whole decision and already knows whether the coder has its redraft; its signature stays.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/build_run/gate_steps.py

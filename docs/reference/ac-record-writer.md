@@ -129,7 +129,7 @@ The closed set has 19 names. A name outside the set is never printed; it is repl
 
 | Outcome | Exit | Extra answer parts | What it means and what the caller does |
 |---|---|---|---|
-| `landed` | 0 | `value_before`, `value_after`, `verdict` (done requests) | The change is on disk and read back. Nothing to do. |
+| `landed` | 0 | `value_before`, `value_after`, `verdict` (done requests), `parent` (see Parent and Stage) | The change is on disk and read back. Nothing to do. |
 | `already_set` | 0 | `value_before`, `value_after` | The record already holds the value. Nothing was written. Treat as success. |
 | `refused_input_not_accepted` | 2 | `reason` | The request itself is malformed. Fix the request. |
 | `refused_unknown_id` | 2 | `reason` | No record carries the id, or no store is at or above the working directory. Check the id and the working directory. |
@@ -196,15 +196,24 @@ The oracle runs in a child process (`<interpreter> -E -s`) with an allowlist env
 
 ## Parent and Stage
 
-A `landed` or `already_set` answer names the record's parent in `parent`, an object `{outcome, id, path, reason}`; every other answer carries `parent: null`. The writer only reads the parent: it never writes, locks, stages or commits it.
+A `landed` or `already_set` answer names the record's parent in `parent`, an object with exactly the four keys `outcome`, `id`, `path` and `reason`, taken from the record as it will be after the change. Every other answer carries `parent: null`. The writer only reads the parent: it never writes, locks, stages or commits it.
 
 The parent id is the record's explicit `parent` field when that is a non-empty string, otherwise `ac_parent_id.derive_parent_id(id)`. A missing explicit parent never falls back to the id-derived one.
 
-| `parent.outcome` | When | `id` | `path` |
-|---|---|---|---|
-| `found` | The parent id's record is located in the store. | The parent id. | Store-relative path of the parent file. |
-| `top_level` | No parent id, and the record's `level` is `L0`. | `null` | `null` |
-| `not_determinable` | No parent id below `L0` (or with no `level`), or the parent id's record is missing or ambiguous. `reason` names the cause, for an explicit parent "the explicit parent <id> has no record". | The parent id looked for, or `null` when there is none. | `null` |
+| `parent.outcome` | When | `id` | `path` | `reason` |
+|---|---|---|---|---|
+| `found` | The parent id's record is located in the store. | The parent id. | Store-relative path of the parent file. | Where the id came from: "parent of <id> taken from its id" or "… from its explicit parent field". |
+| `top_level` | No parent id, and the record's `level` is `L0`. | `null` | `null` | `null` |
+| `not_determinable` | No parent id below `L0` (or with no `level`). | `null` | `null` | "The parent of <id> cannot be determined: the id <id> yields no parent and the record does not declare itself top-level (L0)." |
+| `not_determinable` | The parent id's record is missing or ambiguous. | The parent id looked for. | `null` | The cause; for an explicit parent it begins "the explicit parent <parent id> has no record". |
+
+```json
+{"outcome": "top_level", "id": null, "path": null, "reason": null}
+```
+
+```json
+{"outcome": "not_determinable", "id": null, "path": null, "reason": "The parent of ACD-1401 cannot be determined: the id ACD-1401 yields no parent and the record does not declare itself top-level (L0)."}
+```
 
 These are values of `parent.outcome`, not outcome names of the answer.
 
@@ -218,7 +227,8 @@ These are values of `parent.outcome`, not outcome names of the answer.
 - [work_status state diagram](../architecture/diagrams/c3-045-ac-record-writer-work-status-states.md) — transitions and the done guard.
 - `docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c-4.yaml` — the criterion this page answers.
 - `scripts/ac_store/ac_record.py` — entries, options, addressing and the locked change.
-- `scripts/ac_store/_ac_record_answer.py` — the outcome set, exit statuses and the fifteen answer keys.
+- `scripts/ac_store/_ac_record_answer.py` — the outcome set, exit statuses, the fifteen answer keys, the parent part (`parent_object`) and the stage list (`stage_list`).
+- `scripts/ac_store/ac_parent_id.py` — `derive_parent_id`, the parent an id gives.
 - `scripts/ac_store/_ac_record_authority.py` — the protected-field list loader and the grant check.
 - `scripts/ac_store/_ac_record_done.py` — the done gate and oracle child.
 - `scripts/ac_store/_ac_record_guard.py` — lock, wait and atomic swap.

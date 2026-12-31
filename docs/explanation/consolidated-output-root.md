@@ -1,17 +1,17 @@
 ---
-title: "The Consolidated Output Root"
+title: The Consolidated Output Root
 type: explanation
 status: active
 created: 2026-05-27
-last_updated: 2026-05-27
+last_updated: 2026-12-24
 components:
-  - build_pipeline
+- build_pipeline
 related_docs:
-  - "docs/architecture/adrs/ADR-004-consolidated-output-root.md"
-  - "docs/how-to/output-layout/adopt-consolidated-output-root.md"
-  - "docs/reference/skills-config-fields.md"
+- docs/architecture/adrs/ADR-004-consolidated-output-root.md
+- docs/how-to/output-layout/adopt-consolidated-output-root.md
+- docs/reference/skills-config-fields.md
+description: Overview of The Consolidated Output Root.
 ---
-
 # The Consolidated Output Root
 
 ## Why It Exists
@@ -193,6 +193,15 @@ To force the copy strategy explicitly:
 
 Set this in `.claude/skills_config.json`. See the reference doc linked under
 See Also for the full field table.
+
+Because a copy is a separate file, you can edit an installed skill, agent,
+command, hook or workflow in place, and a rebuild keeps your version. The build
+tells an edit from an older package version by what the previous build recorded in
+`.build_manifest.json`. It names every item it keeps
+(`collision: <item> -- resolves to adopter`), copies it to the `.gemini` mirror,
+and still updates everything you did not edit. Without a usable record it cannot
+tell the two apart, so it keeps the item and names it. To get the package's
+version back, delete your copy and rebuild. See ADR-041.
 
 ### Auto-cleanup on upgrade
 

@@ -1,0 +1,281 @@
+id: DK-900b-1-vii
+title: When a wrong version survives, the build run gives the tests back to the test writer with the survivors named
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a build run whose code passed the green check and the review,
+  When the wrong-version check names a wrong version that survived and the run has given its tests back fewer than three times,
+  Then the test writer drafts the tests again and is told each surviving wrong version and the test that was to catch it,
+  And the coder is not asked for new code,
+  And the red check judges the new tests on the unchanged code, the coder's latest draft is put back without a model call, and the green check, the review and the wrong-version check run again,
+  And such a return is one of the three returns a run has for every reason together and does not use up the coder's own redraft,
+  And when a wrong version survives after the third return, the run asks a person to retry, redraft or cancel,
+  And when an alteration could not be prepared, or the check fails without naming a survivor, the run stops as before and no test goes back,
+  And a redraft a person chooses at that question has the coder draft again, and a retry runs the check again on the same files and sends nothing back,
+  And a run stopped before this change can be continued, and a return it has already made counts as one of the three.
+depends_on:
+  - DK-900b-1-v
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-v.yaml
+    relationship: related
+    status: exists
+    relevance: The three returns and their count, which a surviving wrong version now shares.
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    relationship: describes
+    status: exists
+    relevance: Its table says what retry and redraft do at the wrong-version question.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    state: existing
+  - path: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+    state: existing
+  - path: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_code_gates.py
+    state: existing
+it_requirements:
+  - 'Files to change: kernel/graphs/build_run/gate_steps.py and docs/how-to/answer-or-cancel-a-waiting-run.md. Make no
+    new module, node, edge or state key. Declared only to be read, leave them out of the coder''s answer: every file
+    below tests/.'
+  - 'graph.py stays unchanged. The route fingerprint (kernel/graphs/routes.py) covers nodes and edges, so a new edge
+    would refuse every stopped run. The run therefore goes wrong_version_check, implement (puts the kept draft back),
+    green_gate (hands on to write_failing_tests without running the gate).'
+  - 'gate_result, only for stage WRONG_CHECK with passed false. It gives back when _returns(state) < MAX_RETURNS and the
+    check is not one a person ran again: then gate_redraft true and kept_files = _drafted_files(state). Otherwise
+    gate_redraft false and kept_files is not set, so a person''s redraft calls the coder. In both cases redrafted is
+    not changed. A check a person ran again is told by the state at its start: gate_stage == WRONG_CHECK and
+    gate_passed is false. GREEN_GATE behaves as today.'
+  - 'green_gate, before it runs the gate: when gate_stage == WRONG_CHECK, gate_passed is false, checked_attempt ==
+    code_attempt and tests_unchecked is false, return tests_back true, tests_redrafted true, tests_unchecked true,
+    test_returns = _returns(state) + 1 and kept_files = _drafted_files(state). It does not count a green run and records
+    no green_gate step. The tests_unchecked condition is required: after the return the state still names the failed
+    wrong-version check, and without it the green check of the new tests would be skipped again and again.'
+  - 'author_steps.py needs no change. With tests_back the test writer is told code_gate_answer, which is
+    {"survivors": [{"test": <node id>, "wrong_version": <name>}]}; its requirement context holds test_spec, where the
+    entry of that test name stands, and previous_tests holds its earlier files.'
+  - 'finish_steps.py needs no change. It already raises StageStop before gate_result when an alteration could not be
+    prepared or no survivor is named.'
+  - 'How-to: a surviving wrong version first gives the tests back to the test writer, at most three times a run for all
+    reasons together; only then does the run ask. At that question retry repeats the runs and sends nothing back, and
+    redraft has the coder draft again. Update the module docstring of gate_steps.py likewise, keep the file below its
+    size limit and add a DECISION HISTORY line.'
+  - 'Two existing tests state the old behaviour. A build run may not change an existing test file, so they are changed
+    by hand on the branch after the run; keep their names. test_a_surviving_wrong_version_redrafts_the_code_once_and_then_asks
+    in tests/kernel/integration/build_run/test_dk_900b_1_review.py: roles hold test-writer 4 times, python-coder once,
+    test-breaker once; the goal of the second test-writer call holds "survivors".
+    test_redraft_at_the_wrong_version_gate_redrafts_the_code_and_asks_again in
+    tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_code_gates.py: write_failing_tests and red_gate
+    stand 4 times, changelog_entry and stage_knowledge once.'
+test_intent:
+  - clause: the test writer drafts the tests again and is told each surviving wrong version and the test that was to
+      catch it
+    needs_test: true
+    reason: In gr-build-99634664 the coder redrafted for a weak test and the same wrong version survived again.
+  - clause: the coder is not asked for new code
+    needs_test: true
+    reason: A new code draft costs money and cannot make a weak test stronger.
+  - clause: the red check judges the new tests on the unchanged code, the coder's latest draft is put back without a
+      model call, and the green check, the review and the wrong-version check run again
+    needs_test: true
+    reason: New tests that skip a check would prove nothing.
+  - clause: such a return is one of the three returns a run has for every reason together and does not use up the
+      coder's own redraft
+    needs_test: true
+    reason: No run may go round in circles.
+  - clause: when a wrong version survives after the third return, the run asks a person to retry, redraft or cancel
+    needs_test: true
+    reason: A survivor the test writer cannot fix must reach a person.
+  - clause: when an alteration could not be prepared, or the check fails without naming a survivor, the run stops as
+      before and no test goes back
+    needs_test: false
+    reason: finish_steps.py raises before the changed function and is not changed;
+      test_an_unusable_answer_is_asked_for_again_on_continue of test_dk_900b_1_safety.py holds the stop.
+  - clause: a redraft a person chooses at that question has the coder draft again, and a retry runs the check again on
+      the same files and sends nothing back
+    needs_test: true
+    reason: The person's choice must keep its meaning.
+  - clause: a run stopped before this change can be continued, and a return it has already made counts as one of the
+      three
+    needs_test: true
+    reason: Stopped runs stay resumable.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Seen in gr-build-99634664: "the gate always allows" survived test_a_file_the_producer_may_not_write_is_refused,
+  the coder redrafted, the same wrong version survived again and the run was cancelled.
+  Known limit: the test writer can only change tests. When the plan puts a wrong version's name at a test that cannot
+  see it, or the name does not say clearly what to alter, the run ends at a person after the third return.
+  Known limit: the test writer is told the name and the test, not the replaced code.
+  Known limit: a returned draft that drops or renames the named test ends the run as failed, without a question.
+  Known limit: a redraft a person chooses at the red question during a return does not tell the test writer the survivors.
+  Cost of one return: one test writer call and one review call. The preparer's reply is used again.
+  The changelog entry written before the first wrong-version check is not written again.
+test_spec:
+  - name: test_a_surviving_wrong_version_gives_the_tests_back_to_the_test_writer
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_vii_survivors.py, used by all
+      entries, pytestmark = pytest.mark.shared_layout_reader. SET-UP as test_dk_900b_1_v_three_returns.py in the same
+      folder (import its _drafts, GOOD, BROKEN, _roles): sup.scenario, then _drafts(patch, tests), then
+      _surviving_versions(patch, 99) from tests.kernel.integration.build_run.test_dk_900b_1_review, then sup.start.
+      STRONG = GOOD.replace(''assert badge(3) == "in-stock"'', ''assert (badge(3), badge(0)) == ("in-stock",
+      "out-of-stock")''); assert STRONG != GOOD. Run FIXED has drafts [GOOD, STRONG]; build it once per module and keep
+      a copy of project.calls, project.nodes() and project.steps() taken right after the run. Assert: status
+      waiting_host; roles test-writer, python-coder, pr-reviewer, test-breaker, test-writer, pr-reviewer.'
+    proves_clause: the test writer drafts the tests again and is told each surviving wrong version and the test that was
+      to catch it
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - revert the fix
+  - name: test_the_test_writer_is_told_the_surviving_wrong_version_and_its_test
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Run FIXED: the goal of the second test-writer call holds ''survivors'', _answers.STOCKED and
+      f''::{_answers.TEST_NAMES[1]}''. (The name alone also stands in test_spec; ''survivors'' and the ''::'' form
+      come only from the check''s answer.)'
+    proves_clause: the test writer drafts the tests again and is told each surviving wrong version and the test that was
+      to catch it
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - do not tell the test writer the survivors
+  - name: test_the_new_tests_pass_every_check_again_without_a_coder_call
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'Run FIXED: roles hold test-breaker once and pr-reviewer twice; red_gate,
+      green_gate and wrong_version_check each stand twice in the nodes of the recorded steps; the outcomes of
+      wrong_version_check are failed, completed; unit_tests/test_x.py reads back as STRONG and scripts/x.py as
+      f''# {_answers.AC_ID}\n'' + _answers.AFTER.'
+    proves_clause: the red check judges the new tests on the unchanged code, the coder's latest draft is put back without
+      a model call, and the green check, the review and the wrong-version check run again
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - skip the green check of the new tests and give them back again
+  - name: test_the_coder_is_not_asked_when_a_wrong_version_survives
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Run FIXED: roles hold python-coder once, and its goal does not hold ''survivors''.'
+    proves_clause: the coder is not asked for new code
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - have the coder draft again instead of putting the kept draft back
+  - name: test_a_survivor_the_tests_never_catch_asks_after_three_returns_of_any_kind
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Run NEVER, built once per module with the same snapshot: drafts [BROKEN, GOOD], so the first return
+      comes from the green check and the next two from surviving wrong versions. Assert: roles hold test-writer 4
+      times, python-coder once, test-breaker once.'
+    proves_clause: such a return is one of the three returns a run has for every reason together and does not use up the
+      coder's own redraft
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - revert the fix
+      - count the returns for survivors apart from the other returns
+  - name: test_a_return_for_a_survivor_keeps_the_coders_own_redraft
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Own run with drafts [GOOD, BROKEN, STRONG]: the tests returned for the survivor fail the green check.
+      Assert: status waiting_host; roles test-writer, python-coder, pr-reviewer, test-breaker, test-writer,
+      python-coder, test-writer, pr-reviewer.'
+    proves_clause: such a return is one of the three returns a run has for every reason together and does not use up the
+      coder's own redraft
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - count a return for a survivor as the coder's own redraft
+  - name: test_a_person_is_asked_when_a_wrong_version_survives_after_the_third_return
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Run NEVER, the same snapshot: status waiting_human, the open question stands at
+      gate_wrong_version_check and offers retry, redraft and cancel.'
+    proves_clause: when a wrong version survives after the third return, the run asks a person to retry, redraft or cancel
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - drop the fewer-than-three-returns condition
+      - pass the wrong-version check although a wrong version survived
+  - name: test_after_the_third_return_a_persons_redraft_has_the_coder_draft
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Goes on with run NEVER. Answer it as _retry of test_dk_900b_1_v_three_returns.py does, with the gate id
+      gate_wrong_version_check, and call _drafts(patch, [GOOD]) after sup.scenario. action retry: waiting_human at the
+      same gate, no further model call. Then action redraft: the further roles are python-coder, pr-reviewer;
+      waiting_human at the same gate again.'
+    proves_clause: a redraft a person chooses at that question has the coder draft again, and a retry runs the check
+      again on the same files and sends nothing back
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - keep the draft to be put back when no return is left
+  - name: test_a_run_stopped_before_this_change_continues_and_a_redraft_can_give_the_tests_back
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Own run OLD. During the first drive only, patch kernel.graphs.build_run.gate_steps.gate_result
+      (finish_steps calls it through the module) with a stand-in of the earlier rule: call the real one; for stage
+      wrong_version_check with passed false set gate_redraft = stage not in state.get("redrafted", []), add the stage
+      to redrafted when true, and drop kept_files from the update. Drafts [GOOD]. It waits at
+      gate_wrong_version_check after test-writer, python-coder, pr-reviewer, test-breaker, python-coder, pr-reviewer.
+      Without the patch answer as in the entry above with _drafts(patch, [STRONG]). action retry: waiting_human at the
+      same gate, no further model call. Then action redraft: the further roles are python-coder, pr-reviewer,
+      test-writer, pr-reviewer and the status is waiting_host.'
+    proves_clause: a run stopped before this change can be continued, and a return it has already made counts as one of
+      the three
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - revert the fix
+      - send the tests back when a person only ran the check again
+      - give no tests back once redrafted names the wrong-version check

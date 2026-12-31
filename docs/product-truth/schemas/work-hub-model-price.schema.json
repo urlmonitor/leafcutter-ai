@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ModelPrice illustrative mock-record design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/work-hub.mock.json entities.ModelPrice (field descriptions and stored records, v2). Design only: no Atlas work view, run-list answer or runtime validation with this shape exists. Atlas shows these values as the run command answers them and computes none of them. A field marked NO AC YET has no acceptance criterion yet. Rules between fields are the dataset's invariants and are not checked here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "model id"
+    },
+    "name": {
+      "type": "string",
+      "description": "string"
+    },
+    "currency": {
+      "type": "string",
+      "description": "USD",
+      "enum": [
+        "USD"
+      ]
+    },
+    "per": {
+      "type": "string",
+      "description": "1M tokens",
+      "enum": [
+        "1M tokens"
+      ]
+    },
+    "input": {
+      "type": "number",
+      "description": "number"
+    },
+    "output": {
+      "type": "number",
+      "description": "number"
+    },
+    "cache_write_5m": {
+      "type": "number",
+      "description": "number: 5-minute cache write"
+    },
+    "cache_read": {
+      "type": "number",
+      "description": "number"
+    },
+    "tier_note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null"
+    },
+    "source": {
+      "type": "string",
+      "description": "URL of the pricing page"
+    },
+    "fetched": {
+      "type": "string",
+      "description": "date"
+    },
+    "verified": {
+      "type": "boolean",
+      "description": "boolean"
+    },
+    "label": {
+      "type": "string",
+      "description": "how cost is labelled on screen"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "currency",
+    "per",
+    "input",
+    "output",
+    "cache_write_5m",
+    "cache_read",
+    "tier_note",
+    "source",
+    "fetched",
+    "verified",
+    "label"
+  ]
+}

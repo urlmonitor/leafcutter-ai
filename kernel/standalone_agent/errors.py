@@ -10,7 +10,9 @@ ARCHITECTURE: kernel.standalone_agent.cli.main catches exactly these three types
 
 from __future__ import annotations
 
-from typing import NoReturn
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from typing import Any, NoReturn
 
 
 class StandaloneAgentError(Exception):
@@ -31,8 +33,50 @@ class ProviderUnavailableError(StandaloneAgentError):
 class OutputRejectedError(StandaloneAgentError):
     """A proposed file or the output destination was invalid (exit code 4).
 
-    Raised before any file is written; the whole batch is rejected atomically.
+    Raised before any file is written; the whole batch is rejected atomically. ``usage`` is
+    what the call cost when a provider had already answered. ``damaged_json`` says what was
+    wrong (the parser's message, the position and the text around it) when the answer held a
+    JSON object but could not be read; it is None for every other refusal. ``content_findings``
+    holds the reasons when a role's own check refused the proposed files for what they hold, or
+    a build step's answer because it is incomplete; it is None for every other refusal, and ""
+    where such a check could not be completed.
     """
+
+    usage: Sequence[Any] = ()
+    damaged_json: str | None = None
+    content_findings: str | None = None
+
+
+@contextmanager
+def usage_kept(usage: Sequence[Any]) -> Iterator[None]:
+    """Put the usage of the call that answered on a refusal of its answer."""
+    try:
+        yield
+    except OutputRejectedError as exc:
+        exc.usage = list(usage)
+        raise
+
+
+class ContextAllowanceExceeded(StandaloneAgentError):
+    """The complete prompt is over the caller's allowance; no provider was called.
+
+    Only a caller that passes an allowance can meet it; the CLI passes none.
+    """
+
+    def __init__(self, measured_tokens: int, allowance_tokens: int, provenance: str) -> None:
+        """Keep the sizes and name them in the message.
+
+        Args:
+            measured_tokens: The size of the complete prompt.
+            allowance_tokens: The caller's limit.
+            provenance: How the size was counted, 'recorded' or 'estimated'.
+        """
+        super().__init__(
+            f"the prompt measures {measured_tokens} tokens ({provenance}), over the allowance "
+            f"of {allowance_tokens}; no provider was called")
+        self.measured_tokens = measured_tokens
+        self.allowance_tokens = allowance_tokens
+        self.provenance = provenance
 
 
 def fail_admission(message: str) -> NoReturn:
@@ -53,10 +97,40 @@ def fail_provider_unavailable(message: str) -> NoReturn:
     raise ProviderUnavailableError(message)
 
 
-def fail_output_rejected(message: str) -> NoReturn:
+def fail_output_rejected(message: str, damaged_json: str | None = None) -> NoReturn:
     """Raise OutputRejectedError (single raise site).
 
     Args:
         message: Human-readable reason the output or a proposed file was refused.
+        damaged_json: What was wrong with an answer that held a JSON object but could not be read.
     """
-    raise OutputRejectedError(message)
+    error = OutputRejectedError(message)
+    error.damaged_json = damaged_json
+    raise error
+
+
+def fail_answer_incomplete(message: str, findings: str | None = None) -> NoReturn:
+    """Refuse an answer that lacks something or whose parts do not fit together.
+
+    A model step whose answer is refused this way is asked once more and told the findings.
+
+    Args:
+        message: Human-readable reason the answer was refused.
+        findings: What the model is told; None tells it the message.
+    """
+    error = OutputRejectedError(message)
+    error.content_findings = findings or message
+    raise error
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-31 [python-coder]: fail_answer_incomplete(), the refusal of an incomplete answer of
+#   a build step, which is asked for once more. (#DK-900b-2-ix)
+# - 2026-12-29 [python-coder]: OutputRejectedError keeps content_findings, the reasons a
+#   role's check refused proposed files for what they hold. (#DK-900b-2-vii)
+# - 2026-12-28 [python-coder]: OutputRejectedError keeps damaged_json, what was wrong with an
+#   unreadable answer, without a subclass. (#DK-900b-2-v)
+# - 2026-12-25 18:00 [python-coder]: A refused answer keeps what it cost. (#DK-900b-1)
+# ====================================================================

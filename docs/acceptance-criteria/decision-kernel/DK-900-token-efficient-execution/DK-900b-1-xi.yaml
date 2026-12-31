@@ -1,0 +1,251 @@
+id: DK-900b-1-xi
+title: One command runs existing tests against a change and names the ones the change breaks
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a project with a change that is not committed and a list of its existing test files,
+  When the command is run with that list,
+  Then it names each test that fails with the change and passed at the last commit, with the text of its error,
+  And a test that already failed at the last commit is named separately and not as broken, and a test file the change keeps from loading counts as broken,
+  And no test is started after the time limit, the results so far are kept, and each file that was not run to its end is named,
+  And a file whose tests are all skipped on this machine, and a file that is no Python test, is named instead of counting as passed,
+  And nothing in the project itself is changed, whatever the tests write,
+  And when no result can be read, the answer says so instead of naming no broken test.
+depends_on: []
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1.yaml
+    relationship: parent
+    status: exists
+    relevance: The build run, which calls this command with DK-900b-1-xii.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/existing_tests.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_existing_tests_plugin.py
+    state: to_be_created
+  - path: unit_tests/build_orchestration/existing_tests/test_dk_900b_1_xi_existing_tests.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_wvr_pytest.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_copy.py
+    state: existing
+  - path: scripts/build_orchestration/_fl_failure_text.py
+    state: existing
+  - path: scripts/build_orchestration/_wvg_limits.py
+    state: existing
+it_requirements:
+  - 'Two new files, about 135 and 40 lines with their texts. Declared only to be read, leave them out of the coder''s answer: every file
+    below unit_tests/ and the four existing scripts. Change no existing file: the folder is installed as a whole, so nothing has to be
+    registered, and nothing calls the command yet.'
+  - 'existing_tests.py, the call: --test-root <project>, --limit-seconds (default LIMIT_SECONDS = 600), and on standard input a JSON list
+    of test files relative to the project, the most important first; the order is kept. One JSON object on standard output, logging on
+    standard error. Exit 0 with: files (how many were asked for), failing_tests (fail with the change, passed or did not exist before),
+    failed_before, skipped (files), not_run (files), seconds, and errors, which with_failure_text adds. Exit 2 with only error when no
+    result can be read (NotRun, CopyError, GateError, OSError, ValueError).'
+  - 'Use what is there, write no second copy of it: _wvr_copy.throwaway(root, _wvr_gate.gate_root(root)) makes the copy;
+    _wvr_pytest.run_selected([NodeSpec(Path(name), (), copy.tree), ...], (plugin name, its environment), judge) runs pytest in it, with
+    judge from project_python.resolve_for_files on the files of the project; a status other than "ran" is no result.
+    @_fl_failure_text.with_failure_text on the function that builds the answer adds errors, provided the answer has the key
+    failing_tests and the function takes the project as the keyword argument test_root.'
+  - 'Order: run the Python files in the copy. If some failed, put the copy back to the last commit ("checkout --force HEAD -- ." and
+    "clean -fdq" with _wvr_gate.git_text, in the copy, never in the project) and run the files with a failure once more. A test that fails
+    there too is failed_before. A file the second run did not reach goes to not_run, not to failing_tests. Each of the two runs has its
+    own limit.'
+  - 'Failed tests are the FAILED and ERROR entries of run.by_nodeid; a file in run.collection_failed stands for its tests, by its path
+    relative to the copy. Skipped files are run.module_skipped and the files whose entries are all SKIPPED, without the ones the
+    limit left out and only when they were asked for (pytest reports a skip by the plugin at the plugin''s own file). Write every path with
+    forward slashes.'
+  - 'The limit: _existing_tests_plugin.py is a pytest plugin (pytest_runtest_setup, tryfirst). After the time it is given in an
+    environment variable it writes the file of each further test to a file and skips it; so the results so far are kept, which ending pytest from
+    outside would lose. A test that hangs is ended 300 seconds after the limit: set _wvg_limits.DEADLINE_ENV and run inside
+    _wvg_limits.whole_of_what_is_left().'
+  - 'Add "# criterion: DK-900b-1-xi", a module docstring and a DECISION HISTORY entry to both files.'
+test_intent:
+  - clause: it names each test that fails with the change and passed at the last commit, with the text of its error
+    needs_test: true
+    reason: The purpose of the command.
+  - clause: a test that already failed at the last commit is named separately and not as broken, and a test file the change keeps from loading counts as broken
+    needs_test: true
+    reason: Some tests are always red on some machines; they would hide the one the change broke.
+  - clause: no test is started after the time limit, the results so far are kept, and each file that was not run to its end is named
+    needs_test: true
+    reason: A widely used file has hundreds of tests; a silent cut would read as passed.
+  - clause: a file whose tests are all skipped on this machine, and a file that is no Python test, is named instead of counting as passed
+    needs_test: true
+    reason: A missing program must neither stop anybody nor look like a pass.
+  - clause: nothing in the project itself is changed, whatever the tests write
+    needs_test: true
+    reason: A build run stops when a file it wrote was changed by somebody else, also by a test.
+  - clause: when no result can be read, the answer says so instead of naming no broken test
+    needs_test: true
+    reason: No result must not read as good news.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Useful on its own: a person or an agent that changes behaviour outside a build run learns before the commit which existing tests
+  break. No agent gets a new right and no model is called.
+  Decided with the user on 2026-12-30: when the code is finished, a build run also runs the existing tests that use it. This record is
+  the running, DK-900b-1-xii the choosing and the call from the run.
+  Measured on 2026-12-30/31 in Linux on this repository: the copy takes about 13 seconds; in 10 minutes 19 of 161 test files were run for the
+  change of BO-3500e-4 and 29 of 385 for that of DK-900d-2-vi, 702 and 782 seconds in all with the comparison. The many heavy
+  integration tests make the limit necessary: all 385 take more than an hour and a half one after the other.
+  The test plan was tried in a throwaway copy: red without the two files, green with them, every named mistake caught.
+test_spec:
+  - name: test_a_test_the_change_breaks_is_named_with_its_error
+    target_dir: unit_tests/build_orchestration/existing_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'New file unit_tests/build_orchestration/existing_tests/test_dk_900b_1_xi_existing_tests.py, used by all entries. Fixture project:
+      a folder with a space in its name below tmp_path, "git init", all files committed (user given with -c), then shop.py changed and not
+      committed: price() returned 1 and now returns 2, name() stays "a". Test files in tests/, each putting the project on sys.path:
+      test_price.py (test_price: price() == 1; test_kind: price() is an int), test_red.py (price() == 7), test_name.py (name() == "a"),
+      test_program.py (importorskip of a module that does not exist), test_system.py (skipif True), test_slow.py (sleeps 16 seconds, then
+      price() == 1), test_writes.py (writes note.txt, empties shop.py, makes left.txt). Helper _check(root, *names, limit=300, code=0) runs
+      the script with sys.executable and the JSON list on standard input, asserts the exit code and returns the answer. Here: test_price.py and
+      test_name.py; failing_tests is exactly tests/test_price.py::test_price, its one entry of errors holds "2 == 1", not_run and
+      skipped are empty.'
+    proves_clause: it names each test that fails with the change and passed at the last commit, with the text of its error
+    code_file: scripts/build_orchestration/existing_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo_2400a_4_v.py
+    must_catch:
+      - name the broken test without the text of its error
+  - name: test_a_test_that_failed_before_the_change_is_told_apart
+    target_dir: unit_tests/build_orchestration/existing_tests/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file, test_red.py and test_price.py: failed_before is exactly test_red, failing_tests exactly test_price.'
+    proves_clause: a test that already failed at the last commit is named separately and not as broken, and a test file the change keeps from loading counts as broken
+    code_file: scripts/build_orchestration/existing_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo_2400a_4_v.py
+    must_catch:
+      - name a test that failed before the change as broken
+  - name: test_a_file_that_no_longer_loads_is_broken
+    target_dir: unit_tests/build_orchestration/existing_tests/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. shop.py without price(). test_price.py and test_system.py: failing_tests is exactly tests/test_price.py,
+      failed_before is empty.'
+    proves_clause: a test that already failed at the last commit is named separately and not as broken, and a test file the change keeps from loading counts as broken
+    code_file: scripts/build_orchestration/existing_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo_2400a_4_v.py
+    must_catch:
+      - forget a test file that cannot be loaded
+  - name: test_after_the_limit_the_rest_is_named_and_the_results_so_far_are_kept
+    target_dir: unit_tests/build_orchestration/existing_tests/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file. test_slow.py, then test_price.py, limit 15: test_slow began in time, so failing_tests is exactly
+      tests/test_slow.py::test_slow; not_run is exactly tests/test_price.py and skipped is empty.'
+    proves_clause: no test is started after the time limit, the results so far are kept, and each file that was not run to its end is named
+    code_file: scripts/build_orchestration/existing_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo_2400a_4_v.py
+    must_catch:
+      - leave out a file after the limit without naming it
+      - call a file the limit left out one that cannot run on this machine
+  - name: test_what_cannot_run_here_is_named
+    target_dir: unit_tests/build_orchestration/existing_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. test_program.py, test_system.py, page.test.ts and test_name.py: skipped is exactly the first two, not_run
+      exactly tests/page.test.ts, failing_tests is empty.'
+    proves_clause: a file whose tests are all skipped on this machine, and a file that is no Python test, is named instead of counting as passed
+    code_file: scripts/build_orchestration/existing_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo_2400a_4_v.py
+    must_catch:
+      - say nothing about files whose tests were all skipped
+      - forget a file that is skipped as a whole while it loads
+      - leave out a file that is no Python test without naming it
+  - name: test_the_project_itself_is_not_touched
+    target_dir: unit_tests/build_orchestration/existing_tests/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Same file. test_writes.py and test_red.py (so the copy is also put back): note.txt, shop.py and git status --porcelain are as
+      before.'
+    proves_clause: nothing in the project itself is changed, whatever the tests write
+    code_file: scripts/build_orchestration/existing_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo_2400a_4_v.py
+    must_catch:
+      - run the tests in the project instead of a copy
+  - name: test_a_run_without_a_result_says_so
+    target_dir: unit_tests/build_orchestration/existing_tests/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. A new tests/conftest.py that raises: exit code 2, error holds "no result", and there is no key failing_tests.'
+    proves_clause: when no result can be read, the answer says so instead of naming no broken test
+    code_file: scripts/build_orchestration/existing_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo_2400a_4_v.py
+    must_catch:
+      - take a test run that crashed for one without broken tests
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - scripts/build_orchestration/_wvr_pytest.py
+  - scripts/build_orchestration/_wvr_copy.py
+  - scripts/build_orchestration/_fl_failure_text.py
+  - scripts/build_orchestration/_wvg_limits.py
+file_findings:
+  - file: scripts/build_orchestration/_wvr_pytest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Runs named tests with the project's own interpreter and reads the outcome of each; used as it is.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_copy.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Makes the throwaway copy with a git folder of its own and removes it however the work ends; used as it is.
+    decision: null
+  - file: scripts/build_orchestration/_fl_failure_text.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Adds the error text of each test in failing_tests; used as it is.
+    decision: null
+  - file: scripts/build_orchestration/_wvg_limits.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Holds the overall deadline a test run is cut at; used as it is.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_wvr_pytest.py
+  - scripts/build_orchestration/_wvr_copy.py
+  - scripts/build_orchestration/_fl_failure_text.py
+  - scripts/build_orchestration/_wvg_limits.py

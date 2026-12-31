@@ -1,0 +1,85 @@
+id: ACS-1900b-3-i
+title: "A path that looks inside the product-truth tree but passes through a symbolic link leading out of the workspace is refused"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given in the workspace the directory docs/product-truth/mockups/leafcutter has been replaced
+    by a symbolic link to the directory /tmp/outside-workspace,
+  And a validated batch holds one new file with the target path
+    docs/product-truth/mockups/leafcutter/plan-feature-failure-gate.mockup.json,
+  When the shared apply step is asked to land the batch,
+  Then the batch is refused with the reason that its target lies outside the workspace, naming
+    that target path,
+  And /tmp/outside-workspace holds no new or changed file,
+  And the symbolic link itself is left as it was.
+depends_on:
+  - ACS-1900b-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: exists
+    relevance: "Flow step publishProposals."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: ACS-1900b-3
+  contract: "The containment check on resolved target paths."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_checks.py
+    state: to_be_created
+it_requirements:
+  - "Every existing directory on the way to the target is resolved before placement; a symbolic link anywhere on that path that leads outside the workspace refuses the batch with code path_outside_allowed_trees."
+  - "The containment check is repeated on the directory the temporary file is created in, immediately before that file is placed, so a link swapped in after the first check cannot redirect the write."
+  - "The behaviour is required on every platform; the step never follows or rewrites the link itself."
+test_intent:
+  - clause: >-
+      the batch is refused with the reason that its target lies outside the workspace, naming that target path
+    needs_test: true
+    reason: "A textual '..' check passes this path because its text never leaves the tree, so only a real symbolic link exposes it."
+  - clause: >-
+      /tmp/outside-workspace holds no new or changed file
+    needs_test: true
+    reason: "The escape target is where damage would land, so it must be checked directly."
+  - clause: >-
+      the symbolic link itself is left as it was
+    needs_test: true
+    reason: "A step that removes or replaces the link to make the write safe changes the workspace it was told to refuse."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: safety
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test: a check that normalises ".." textually (ACS-1900b-3) passes this path, because
+    the path text never leaves the tree; only resolving the real path catches it. Symlink
+    escape is listed explicitly in the ACS-1900b notes.
+  - On Windows, where creating a symbolic link may need extra rights, the IT-PO decides the
+    test's platform gate; the behaviour is required on every platform.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,236 @@
+id: BO-4900b-2
+title: The person can say that one entry comes before another, and take it back
+component: build-orchestration
+components:
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+criteria: |
+  Given the order reads A, B, C, nobody has placed them and none needs another,
+  When the person says in the terminal that C comes before A,
+  Then the order reads C, A, B,
+  And A says that C has to come first and that the person set this,
+  And it still holds when planned work named in it has started,
+  And when the person takes it back, the order reads A, B, C again,
+  And a rule of the person that would close a circle is refused with an error naming the entries of the circle, and changes nothing,
+  And what a requirement asks for cannot be taken back here, and the refusal names that requirement,
+  And in an agent session both are refused and change nothing,
+  And no requirement record is changed.
+depends_on:
+  - BO-4900b-1
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900b-1.yaml
+    relationship: related
+    status: exists
+    relevance: The rule that puts needed work in front.
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_list/stored_order.py
+    state: to_be_created
+  - path: kernel/graphs/run_list/order_command.py
+    state: to_be_created
+  - path: kernel/graphs/run_list/needs.py
+    state: to_be_created
+  - path: tests/kernel/integration/run_list/test_bo_4900b_2_links.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: existing
+it_requirements:
+  - 'stored_order.py, order_command.py and needs.py are created by earlier records and extended here; they are marked to_be_created
+    only because they do not exist yet when this record is stored. New product code: about 65 lines in these files and the
+    argument text of "order" in COMMANDS in run_control.py. No new module.'
+  - 'Commands: order link <first> before <then> and order unlink <first> before <then>. Both answer {"entries": [...]} as
+    order does, after the change. Any other form is refused with the code usage, an id that is not in the order with entry_not_found.'
+  - 'A link is stored in links of run_order.json as {"first": id, "then": id} through stored_order.change, never in a requirement
+    record. planned-N in a link stands for its run once it has started, with the helper of BO-4900a-4. A link that is there
+    already is not stored twice. A link holds as long as both entries are in the order; every change of the file drops links
+    with an end that is not listed any more.'
+  - 'needs.py takes the links as further needs: <then> needs <first>. The item in needs_first has requirement null and set_by
+    "person". If a requirement asks for the same, there is one item, with the requirement. All rules of BO-4900b-1 then hold
+    for links as well; there is no second rule for them.'
+  - link is refused with the code order_circle when <first> needs <then> already, over any number of steps, or both are the
+    same entry. The text names every entry on the way by title and id.
+  - unlink without a stored link is refused with link_not_found; when a requirement asks for it, the text names that requirement
+    and says that it is changed in its record.
+  - In an agent session (as order move) both are refused with the code agent_session. An agent can only propose places in
+    this version, not links.
+  - Each touched Python file names this id in one new DECISION HISTORY line; a new file has the module docstring and history
+    block of its neighbours.
+test_intent:
+  - clause: the order reads C, A, B
+    needs_test: true
+    reason: If the sentence only led to a stored line, nothing would come first.
+  - clause: A says that C has to come first and that the person set this
+    needs_test: true
+    reason: The person must be able to tell the own rule from one of a requirement, because only the own one can be taken
+      back.
+  - clause: it still holds when planned work named in it has started
+    needs_test: true
+    reason: The id changes when planned work becomes a run, and the rule would be lost without a word.
+  - clause: when the person takes it back, the order reads A, B, C again
+    needs_test: true
+    reason: A wrong rule that cannot be taken back would bend the order for good.
+  - clause: a rule of the person that would close a circle is refused with an error naming the entries of the circle, and
+      changes nothing
+    needs_test: true
+    reason: A circle would leave both entries without a place that is right.
+  - clause: what a requirement asks for cannot be taken back here, and the refusal names that requirement
+    needs_test: true
+    reason: A silent success would leave the order as it is without a reason.
+  - clause: in an agent session both are refused and change nothing
+    needs_test: true
+    reason: Only the person decides what goes first.
+  - clause: no requirement record is changed
+    needs_test: true
+    reason: A change to a requirement would need a pull request.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4900b-3
+    contract: 'leafcutter order link|unlink <first> before <then>: exit 0 with {entries}, or exit 2 with {reason: {code, text}};
+      set_by "person" in needs_first.'
+expects_from:
+  - ac_id: BO-4900b-1
+    contract: needs_first and the rule that puts needed work in front.
+origin_agent: business-analyst
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Known limit: a link ends when one of its entries leaves the order, also when that work was cancelled or failed for good.
+test_spec:
+  - name: test_a_link_puts_one_entry_before_another
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file test_bo_4900b_2_links.py, used by all entries; make_install, write_run, call, ok and snapshot of
+      tests.kernel.run_list_support; monkeypatch.delenv(name, raising=False) for both names in run_control.HOST_CLI_MARKERS,
+      because the tests may themselves run inside an agent session. Helper _three: running runs A, B, C without requirements,
+      created one hour apart in this order. ok(["order", "link", C, "before", A]). Assert: its entries and a new order read
+      C, A, B, and so do the places in list.'
+    proves_clause: the order reads C, A, B
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - put the first entry of the link behind the second
+  - name: test_the_entry_says_that_the_person_set_it
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. After the link needs_first of A is [{"id": C, "requirement": null, "set_by": "person"}], and
+      B and C have none.'
+    proves_clause: A says that C has to come first and that the person set this
+    code_file: kernel/graphs/run_list/needs.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+  - name: test_a_link_holds_when_planned_work_starts
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'Same file. _three and order add --title "Import": planned-1 stands last. link planned-1 before A gives planned-1,
+      A, B, C. write_run gr-plan-00000009 with subject "Import", created_at one hour from now. Assert: order reads gr-plan-00000009,
+      A, B, C and needs_first of A names gr-plan-00000009; unlink gr-plan-00000009 before A then succeeds.'
+    proves_clause: it still holds when planned work named in it has started
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - keep the link on the id of the planned entry only
+  - name: test_a_link_can_be_taken_back
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. link C before A, then unlink C before A. Assert: order reads A, B, C, no entry has needs_first,
+      and links in run_order.json is empty.'
+    proves_clause: when the person takes it back, the order reads A, B, C again
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - leave the entry at the front after the link is gone
+  - name: test_a_link_that_closes_a_circle_is_refused
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. link A before B and B before C, then call link C before A, and link A before A: exit code 2,
+      code order_circle, run_order.json keeps its bytes; the first text contains the names of A, B and C.'
+    proves_clause: a rule of the person that would close a circle is refused with an error naming the entries of the circle,
+      and changes nothing
+    code_file: kernel/graphs/run_list/needs.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - look only for a direct link in the other direction
+  - name: test_a_need_of_a_requirement_cannot_be_unlinked
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. make_repo of tests.kernel.run_priority_support in install.parent; records UXP-1-1 (todo, depends_on
+      ["UXP-1-2"]) and UXP-1-2 (todo) are committed and refs/remotes/origin/main set to HEAD; one run for each. unlink of
+      the needed one before the other: exit code 2, code link_not_found, UXP-1-2 in the text. unlink of two entries that have
+      nothing to do with each other: the same code.'
+    proves_clause: what a requirement asks for cannot be taken back here, and the refusal names that requirement
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+  - name: test_an_agent_cannot_link_or_unlink
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. link C before A as the person, then CLAUDECODE is set: link B before A and unlink C before A
+      both give exit code 2 and code agent_session, and run_order.json keeps its bytes.'
+    proves_clause: in an agent session both are refused and change nothing
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - let an agent session take a link back
+  - name: test_links_leave_every_requirement_as_it_is
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Same file. make_repo with two requirements and one run for each; snapshot() of the docs folder, then link
+      and unlink. Assert: both succeed, the snapshot is the same and git status --porcelain is empty.'
+    proves_clause: no requirement record is changed
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/graphs/run_control.py
+  - tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+  - tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+  - tests/kernel/run_list_support.py
+  - tests/kernel/run_priority_support.py
+file_findings:
+  - file: kernel/graphs/run_control.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: COMMANDS holds the argument text of every command, HOST_CLI_MARKERS the marks of an agent session.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/run_control.py

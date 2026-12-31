@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-12-17'
+last_updated: '2026-12-23'
 components:
   - ac_store
 related_docs:
@@ -56,7 +56,7 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`ac-store/resolved/`](ac-store/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 26** (1 blocker, 15 high, 10 low) · **Resolved: 5**
+**Open: 38** (1 blocker, 17 high, 20 low) · **Resolved: 9** (recounted from the directory 2026-12-23)
 
 ## Open
 
@@ -92,6 +92,7 @@ Fixed issues move to [`ac-store/resolved/`](ac-store/resolved/) and are no longe
 | `low` | KI-ACS-20261025-km-adm-005-derived-parent-does-not-exist — the requirement rule check derives parent `KM-ADM` for KM-ADM-005, a record that does not exist, so any stage that changes it fails | [open-low-ki-acs-20261025-km-adm-005-derived-parent-does-not-exist.md](ac-store/open-low-ki-acs-20261025-km-adm-005-derived-parent-does-not-exist.md) |
 | `low` | KI-ACS-20261025-test-design-rule-check-demotes-approved-records — a later stage's rule check rewrites readiness approved back to reviewed on records that stage did not change, when the approvals are staged but not committed | [open-low-ki-acs-20261025-test-design-rule-check-demotes-approved-records.md](ac-store/open-low-ki-acs-20261025-test-design-rule-check-demotes-approved-records.md) |
 | `low` | KI-ACS-20261217-composite-child-status-precommit-vs-ci — the pre-commit done-proof gate requires every live child of a done composite to be `done` and fails closed on an unresolvable child id; the CI gate ignores child `work_status` and skips unresolvable ids; graded medium, found by code reading | [open-low-ki-acs-20261217-composite-child-status-precommit-vs-ci.md](ac-store/open-low-ki-acs-20261217-composite-child-status-precommit-vs-ci.md) |
+| `low` | KI-ACS-20261223-vitest-cannot-start-on-windows — on Windows every vitest run fails to start, because the launcher runs the extensionless node_modules/.bin/vitest shell script instead of vitest.cmd; graded medium, shown with a stand-in script | [open-low-ki-acs-20261223-vitest-cannot-start-on-windows.md](ac-store/open-low-ki-acs-20261223-vitest-cannot-start-on-windows.md) |
 
 ## Resolved
 

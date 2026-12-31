@@ -1,6 +1,6 @@
 id: DK-1000c-2
-title: After the person answers a decision's question, the terminal answer command itself carries the
-  decision on until it needs host work, asks again or ends, and the waiting session wakes once
+title: After the person answers a decision's question, the terminal answer command records it and itself
+  starts the decision's continuation, and the waiting session wakes once when the decision next stops
 component: decision-kernel
 components:
 - decision_kernel
@@ -18,11 +18,13 @@ criteria: |
   When the person answers "approve" for q-approve-7c7d in the terminal answer command,
   Then the answer is recorded once for q-approve-7c7d with the channel "terminal" and the person
     as the one who answered, as DK-900f-1 records a graph run's answer,
-  And the terminal answer command itself continues run-7c7d6474612b438b at once, with no agent session
-    sending a resume,
-  And it continues until the run next waits for host work, waits for the person again, or ends,
-    and then prints which of the three happened, with the run id and, for host work, the host
-    operation the run names,
+  And the terminal answer command itself starts the continuation of run-7c7d6474612b438b at once,
+    with no agent session sending a resume, and returns without waiting for the run to stop,
+  And when it returns it has printed that the answer was recorded, the run id it resumed, and how
+    to read that run's status to see where the continuation stops,
+  And the continuation runs until the run next waits for host work, waits for the person again,
+    or stops, and the run's status then shows which of the three happened, with the run id and,
+    for host work, the host operation the run names,
   And the waiting agent session is woken exactly once, with that new state,
   And between the answer and that wake-up no model is called on the agent session's behalf.
 depends_on:
@@ -61,9 +63,9 @@ declared_files:
 it_requirements:
 - After an accepted terminal answer, the decision run is continued through the kernel's existing resume path (the same service operation 'python -m kernel resume' uses), not a re-implementation, reached through one lazily imported adapter, kernel/graphs/decision_runs.py.
 - The answer is checked and recorded through the interaction core (DK-900f-5) with the verified channel terminal before any continuation step; the continuation reads the answer back from the ledger.
-- The continuation stops at the first waiting_host, waiting_human or ended status; the answer command never does host work and never answers a further question. It then prints one JSON object naming the outcome, the run id and, for host work, the host operation.
-- 'Detached continuation (user decision 6, 2026-12-22): after the answer is recorded, `leafcutter answer` starts one detached worker process that takes the run lock and continues the kernel run, then returns at once; the worker writes each state change to run.json, so the waiting session learns the stop from the run files (DK-1000a-1). The worker''s continuation goes through the same resume path as `leafcutter resume <run-id>` (ADR-084 Amendment 1 §9.4); a worker that dies mid-continuation leaves status running with the lock free, and resume re-runs from the checkpoint (§9.3 crash row). NEEDS BA: the criteria clause "then prints which of the three happened" assumes the command waits for the stop; with a detached worker the command returns before the stop is known.'
-- Continuing calls the provider (research steps). When the provider is unavailable, the answer stays recorded, the command reports provider_unavailable and that the decision waits to be continued, and a later continue carries it on. The Jev key is found by the kernel's existing lookup and is never asked for or printed.
+- 'The continuation stops at the first waiting_host, waiting_human, completed, cancelled or failed status (a failed status may be a restartable stop, ADR-084 Amendment 1 §9.7); neither the answer command nor its worker does host work or answers a further question. Which stop was reached, with the run id and, for host work, the host operation, is written to run.json and read through the run status of DK-900e-2; the answer command does not wait for it. The answer command prints one JSON object when it returns: answer recorded (interaction id), the run id resumed, and how to read that run''s status (BA re-authoring 2026-12-23).'
+- 'Detached continuation (user decision 6, 2026-12-22): after the answer is recorded, `leafcutter answer` starts one detached worker process that takes the run lock and continues the kernel run, then returns at once; the worker writes each state change to run.json, so the waiting session learns the stop from the run files (DK-1000a-1). The worker''s continuation goes through the same resume path as `leafcutter resume <run-id>` (ADR-084 Amendment 1 §9.4); a worker that dies mid-continuation leaves status running with the lock free, and resume re-runs from the checkpoint (§9.3 crash row). The criteria were re-authored by the BA (2026-12-23) to this split: the command prints what it knows when it returns, the run status shows the stop.'
+- 'Continuing calls the provider (research steps). When the provider is unavailable, the answer stays recorded and the worker records a restartable stop in the run files (status failed, failure.restartable true, provider unavailable; ADR-084 Amendment 1 §9.3 M3, no automatic retry), which the run status shows; leafcutter resume <run-id> carries it on. The answer command has already returned and does not report it. The Jev key is found by the kernel''s existing lookup and is never asked for or printed.'
 - 'One writer per run: while the answer command continues a run, a second resume or continue of the same run is refused with a stable reason or waits on the run store''s lock; never two writers.'
 - The waiting session's wake-up comes only from the state changes written to the run files (DK-1000a-1); the answer command sends no signal to any session.
 - The answer text and the key never appear in logs, traces or run events.
@@ -75,12 +77,15 @@ test_intent:
 - clause: the answer is recorded once for q-approve-7c7d with the channel "terminal" and the person as the one who answered, as DK-900f-1 records a graph run's answer
   needs_test: true
   reason: The recorded channel and answerer are what makes the answer count as the person's.
-- clause: the terminal answer command itself continues run-7c7d6474612b438b at once, with no agent session sending a resume
+- clause: the terminal answer command itself starts the continuation of run-7c7d6474612b438b at once, with no agent session sending a resume, and returns without waiting for the run to stop
   needs_test: true
-  reason: A continuation that waits for a session to resume would bring the relay back.
-- clause: it continues until the run next waits for host work, waits for the person again, or ends, and then prints which of the three happened, with the run id and, for host work, the host operation the run names
+  reason: A continuation that waits for a session to resume would bring the relay back, and a command that blocks until the run stops contradicts the detached continuation of user decision 6.
+- clause: when it returns it has printed that the answer was recorded, the run id it resumed, and how to read that run's status to see where the continuation stops
   needs_test: true
-  reason: Stopping at the wrong place, or doing host work, would break the split between person and session.
+  reason: The printed object is all the person learns from the command itself; a missing run id or status pointer leaves them unable to follow the continuation.
+- clause: the continuation runs until the run next waits for host work, waits for the person again, or stops, and the run's status then shows which of the three happened, with the run id and, for host work, the host operation the run names
+  needs_test: true
+  reason: Stopping at the wrong place, or doing host work, would break the split between person and session, and the run status is the only place the stop is observable once the command has returned.
 - clause: the waiting agent session is woken exactly once, with that new state
   needs_test: true
   reason: More than one wake-up per answer costs the turns this goal removes.
@@ -90,7 +95,7 @@ test_intent:
 delivers_to:
 - agent: python-coder
   ac_id: DK-1000a-1
-  contract: The terminal answer command records the person's answer and carries the decision on to its next stop, writing each state change to run.json.
+  contract: The terminal answer command records the person's answer and carries the decision on to its next stop through the detached worker it starts, which writes each state change to run.json.
 - agent: python-coder
   ac_id: DK-1000c-2-i
   contract: The continuation that runs to the next stop with no agent session present.
@@ -99,10 +104,10 @@ delivers_to:
   contract: The continuation that starts only after the ledger entry is written.
 - agent: python-coder
   ac_id: DK-1000d-2
-  contract: After an accepted answer the terminal answer command carries the decision on to its next stop.
+  contract: After an accepted answer the terminal answer command carries the decision on to its next stop through the detached worker it starts, and returns before that stop.
 - agent: python-coder
   ac_id: DK-1000d-3
-  contract: After an accepted answer the terminal answer command carries the decision on to its next stop.
+  contract: After an accepted answer the terminal answer command carries the decision on to its next stop through the detached worker it starts, and returns before that stop.
 expects_from:
 - ac_id: DK-1000c-1
   contract: 'A pending decision interaction found through the run list: run id, interaction id, state revision, HumanQuestion packet.'
@@ -122,6 +127,9 @@ amended_by:
 - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): it_requirement added for the detached continuation of user decision 6 (record the answer, start a detached worker that takes the run lock, return), continuing through the §9.4 resume path with crash handling per §9.3; notes mark the "prints which of the three happened" clause as needing BA restatement. Criteria unchanged; roadmap_phase set to phase_langgraph_migration.'
   date: '2026-12-22'
   by: adr-alignment
+- reason: 'User decision 6 (BrainCandy, 2026-12-22: leafcutter answer records the answer, starts a detached worker that resumes the run, and returns): the clause "continues ... and then prints which of the three happened" split into what the command can know when it returns (answer recorded, run id resumed, how to read the run status) and where the stop is observable (the run status); "ends" became "stops" per ADR-084 Amendment 1 §9.7. Title, test_intent, test_spec, notes and the stop, detached-continuation and provider-unavailable it_requirements updated (provider unavailable is an M3 restartable stop, §9.3). The delivers_to contracts to DK-1000a-1, DK-1000d-2 and DK-1000d-3 now say the decision is carried on through the detached worker the command starts.'
+  date: '2026-12-23'
+  by: business-analyst
 superseded_by: null
 covered_by:
   - DK-1000c-2-i
@@ -140,10 +148,12 @@ notes: |
 
   USER DECISION 6 (2026-12-22): `leafcutter answer` resumes kernel runs detached: it
   records the answer, starts a detached worker that holds the run lock, and returns.
-  NEEDS BA: the clause "and then prints which of the three happened" (and its test
-  test_continuation_prints_which_of_the_three_stops_happened) still describe a command
-  that waits for the stop; the BA should restate it, e.g. the worker records which of
-  the three happened in the run files and the waiting session is woken with it.
+  RESOLVED BY THE BA (2026-12-23): the command now prints only what it knows when
+  it returns (answer recorded, run id resumed, how to read the run's status); which
+  of the three stops the continuation reached is shown by the run status, written
+  by the worker to run.json, and the waiting session is woken with it. "Ends"
+  became "stops" because a restartable failed stop is not an end (ADR-084
+  Amendment 1 §9.7); a provider outage during the continuation is such a stop.
 test_spec:
 - name: test_answer_is_recorded_once_with_channel_terminal_and_the_person_as_answerer
   target_dir: tests/kernel/integration/
@@ -155,24 +165,37 @@ test_spec:
   code_file: kernel/graphs/run_control.py
   to_be_created: true
   convention_test_file: tests/kernel/integration/test_cancel.py
-- name: test_terminal_command_continues_the_run_itself_with_no_session_resume
+- name: test_terminal_command_starts_the_continuation_itself_and_returns_before_the_run_stops
   target_dir: tests/kernel/integration/
   framework: pytest
   type: integration
   angle: criterion
-  description: No resume call from any session is made (spy on the resume entry); the answer command resumes the run.
-  proves_clause: the terminal answer command itself continues run-7c7d6474612b438b at once, with no agent session sending a resume
+  description: No resume call from any session is made (spy on the resume entry); the answer command starts one detached worker that resumes the run through the resume path, and the command exits while the scripted continuation is still held (run.json status running, run lock held by the worker).
+  proves_clause: the terminal answer command itself starts the continuation of run-7c7d6474612b438b at once, with no agent session sending a resume, and returns without waiting for the run to stop
   code_file: kernel/graphs/decision_runs.py
   to_be_created: true
   convention_test_file: tests/kernel/integration/test_cancel.py
-- name: test_continuation_prints_which_of_the_three_stops_happened
+  must_catch:
+  - wait for the continuation to stop before returning
+  - require a session to send the resume
+- name: test_answer_command_prints_answer_recorded_run_id_and_how_to_read_the_status
   target_dir: tests/kernel/integration/
   framework: pytest
   type: integration
   angle: criterion
-  description: 'Parametrised scripted decisions: next waits for host work (prints host operation), waits for the person again, ends; one JSON object names the outcome and the run id; also provider unavailable keeps the answer recorded and reports provider_unavailable.'
-  proves_clause: it continues until the run next waits for host work, waits for the person again, or ends, and then prints which of the three happened, with the run id and, for host work, the host operation the run names
+  description: The answer command prints exactly one JSON object on stdout naming the recorded answer for q-approve-7c7d, the run id run-7c7d6474612b438b and how to read that run's status, and no outcome field claiming where the run stopped.
+  proves_clause: when it returns it has printed that the answer was recorded, the run id it resumed, and how to read that run's status to see where the continuation stops
   code_file: kernel/graphs/cli.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_run_status_shows_which_of_the_three_stops_the_continuation_reached
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Parametrised scripted decisions: next waits for host work (status names the host operation), waits for the person again, stops (completed, and a provider outage giving status failed with failure.restartable true while the answer stays recorded); after the worker finishes, the run status read through DK-900e-2 shows the stop and the run id, and no host work was done by the worker.'
+  proves_clause: the continuation runs until the run next waits for host work, waits for the person again, or stops, and the run's status then shows which of the three happened, with the run id and, for host work, the host operation the run names
+  code_file: kernel/graphs/decision_runs.py
   to_be_created: true
   convention_test_file: tests/kernel/integration/test_cancel.py
 - name: test_waiting_session_is_woken_exactly_once_with_the_new_state
