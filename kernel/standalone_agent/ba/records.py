@@ -274,11 +274,17 @@ def open_l2_ids(detail: RequestDetail) -> set[str]:
     }
 
 
+def _directly_below(under: str, parent: ParentMeta, new_l2: dict[str, str]) -> bool:
+    """Say whether a place means the parent itself: empty, or its id unless an entry has that key."""
+    return under == "" or (under == parent.id and under not in new_l2)
+
+
 def render_request(entries: list[dict[str, Any]], detail: RequestDetail) -> list[Proposal]:
     """Turn the entries of a flow-less answer into new draft L2/L3 proposals.
 
     Ids are made here: a new L2 continues after the parent's last stored child, a new L3
-    after the highest Roman suffix stored or already made below its L2.
+    after the highest Roman suffix stored or already made below its L2. An entry placed under
+    the parent's own id is meant directly below the parent, like one with an empty place.
 
     Args:
         entries: The checked answer entries (key, under, title, given, when, then, relates_to).
@@ -308,7 +314,7 @@ def render_request(entries: list[dict[str, Any]], detail: RequestDetail) -> list
         if any(item not in supplied for item in relates):
             fail_output_rejected(f"'{entry['key']}' names a requirement that was not supplied")
         under = entry["under"]
-        if under == "":
+        if _directly_below(under, parent, new_l2):
             counter += 1
             above, level, ac_id = parent.id, "L2", f"{parent.id}-{counter}"
             new_l2[entry["key"]] = ac_id
@@ -374,4 +380,6 @@ def check_request_links(records: dict[str, dict], detail: RequestDetail) -> None
 #   (#DK-700a-2-ii)
 # - 2026-12-28 [python-coder]: Split the shared record fields out of _base_record and added
 #   render_request / check_request_links for an assignment without a flow. (#DK-900d-1-ii)
+# - 2026-12-31 [python-coder]: The parent's own id as the place means directly below it.
+#   (#DK-900b-2-viii)
 # ====================================================================

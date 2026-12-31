@@ -114,6 +114,9 @@ amended_by:
   - reason: 'Child DK-900b-2-vii (a refused planning answer is asked for once more) added. Reopened: a parent is done only when all its children are. Criteria unchanged.'
     date: '2026-12-29'
     by: orchestrator
+  - reason: 'Child DK-900b-2-viii (Claude is given the shape of the business analyst''s answer) added. Reopened: a parent is done only when all its children are. Criteria unchanged.'
+    date: '2026-12-31'
+    by: orchestrator
 superseded_by: null
 covered_by:
   - DK-900b-2-i
@@ -123,6 +126,7 @@ covered_by:
   - DK-900b-2-v
   - DK-900b-2-vi
   - DK-900b-2-vii
+  - DK-900b-2-viii
 implemented_by: []
 change_target: code
 risk_surface: cost

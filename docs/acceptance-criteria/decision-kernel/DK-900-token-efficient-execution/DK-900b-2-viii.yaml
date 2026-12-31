@@ -1,0 +1,142 @@
+id: DK-900b-2-viii
+title: Claude is given the shape of the business analyst's answer, so that a planning run does not stop at a missing key
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a business analyst that runs on Claude, for a request with a flow or without one,
+  When the step calls the model,
+  Then Claude is given the shape of the analyst's answer, with every key our own checks ask for, and is told to answer through the StructuredOutput tool, as the other steps are,
+  And the structured answer passes the same checks as before, and an answer that still lacks a key is refused and nothing is filled in,
+  And an entry that names the parent itself as its place is a requirement directly below the parent, while an entry that names a stored open child, or the key of an earlier entry, stays below that one.
+depends_on:
+  - DK-900b-2-vi
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-vi.yaml
+    relationship: related
+    status: exists
+    relevance: Gave the build and planning steps their answer shape and left the business analyst out.
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-4-answer-shape-by-schema.md
+    relationship: describes
+    status: exists
+    relevance: A4.5 kept the analyst's step at one turn without tools; this record changes that.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/ba/claude.py
+    state: existing
+  - path: kernel/standalone_agent/ba/records.py
+    state: existing
+  - path: unit_tests/standalone_agent/dk_900d_1_ii/test_dk_900b_2_viii_ba_answer_shape.py
+    state: to_be_created
+  - path: unit_tests/standalone_agent/test_standalone_agent_live_providers.py
+    state: existing
+it_requirements:
+  - 'claude.py: author and author_request hand answer_schema to run_installed_role, plain JSON Schemas built by answer_shape(flow) and
+    request_shape(detail). Every key is required and no other allowed. With a flow: one entry per selected node. Without one: at least
+    one entry, relates_to holds only supplied ids. The texts are single-line, not blank and at most 2000 characters long.'
+  - 'Both frames use claude_model.ANSWER_BY_TOOL and no longer say "Do not request tools" or "Return only a JSON object". The flow-less
+    frame and shape name relates_to before the texts; named last it was left out in all three real answers.'
+  - 'records.render_request: the parent''s own id as "under" counts as "". An earlier entry whose key is that id comes first.'
+  - 'The checks _validate_draft, _drafts, _request_entry and _request_entries stay as they are.'
+test_intent:
+  - clause: 'Claude is given the shape of the analyst''s answer, with every key our own checks ask for, and is told to answer through the StructuredOutput tool, as the other steps are'
+    needs_test: true
+    reason: Without the shape two paid answers of one planning run were refused for the same missing key.
+  - clause: 'the structured answer passes the same checks as before, and an answer that still lacks a key is refused and nothing is filled in'
+    needs_test: true
+    reason: A key filled in by code would hide what the analyst did not say.
+  - clause: 'an entry that names the parent itself as its place is a requirement directly below the parent, while an entry that names a stored open child, or the key of an earlier entry, stays below that one'
+    needs_test: true
+    reason: A place read wrongly puts a requirement on the wrong level.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-31'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Seen in planning run gr-plan-98801153: both answers lacked relates_to in every entry. Their place DK-900b-1 was right: it is a stored
+  open child, not the parent (DK-900b), which had no room for a further direct child.
+  Real calls on 2026-12-31 with that run's request: with the shape alone the first answer lacked the key again, the tool refused it and
+  the second was right; with relates_to named earlier the first answer was right. One call with a flow was right at once.
+test_spec:
+  - name: test_the_analyst_answers_in_the_shape_it_was_given
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Through runner.run_assignment, with and without a flow; only the claude process is replaced. The command holds --json-schema with every key required, the system text names StructuredOutput, and the structured answer becomes two records.'
+    proves_clause: 'Claude is given the shape of the analyst''s answer, with every key our own checks ask for, and is told to answer through the StructuredOutput tool, as the other steps are'
+    code_file: kernel/standalone_agent/ba/claude.py
+    convention_test_file: unit_tests/standalone_agent/build_pair/test_dk_900b_2_vi_answer_schema.py
+    must_catch:
+      - call the model without the answer shape
+  - name: test_the_shape_refuses_what_our_own_checks_refuse
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. Answers with one fault each (a missing or extra key, a blank, two-line or too long text, an unknown node or id, no entry) do not fit the shape; a good one does.'
+    proves_clause: 'Claude is given the shape of the analyst''s answer, with every key our own checks ask for, and is told to answer through the StructuredOutput tool, as the other steps are'
+    code_file: kernel/standalone_agent/ba/claude.py
+    convention_test_file: unit_tests/standalone_agent/build_pair/test_dk_900b_2_vi_answer_schema.py
+    must_catch:
+      - leave a key out of the required ones
+  - name: test_an_answer_that_still_lacks_a_key_is_refused_and_not_filled_in
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. A structured answer without relates_to, or without title for a flow, is refused, one call was made and no file is written.'
+    proves_clause: 'the structured answer passes the same checks as before, and an answer that still lacks a key is refused and nothing is filled in'
+    code_file: kernel/standalone_agent/ba/claude.py
+    convention_test_file: unit_tests/standalone_agent/build_pair/test_dk_900b_2_vi_answer_schema.py
+    must_catch:
+      - fill a missing key in
+  - name: test_the_parent_named_as_the_place_means_directly_below_it
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. Four entries, below the parent id, an earlier entry, a stored open child and an empty place: two L2 and two L3 records with the expected ids.'
+    proves_clause: 'an entry that names the parent itself as its place is a requirement directly below the parent, while an entry that names a stored open child, or the key of an earlier entry, stays below that one'
+    code_file: kernel/standalone_agent/ba/records.py
+    convention_test_file: unit_tests/standalone_agent/build_pair/test_dk_900b_2_vi_answer_schema.py
+    must_catch:
+      - refuse the parent as a place
+  - name: test_an_entry_whose_key_is_the_parents_id_still_takes_its_own_children
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file. The first entry has the id of the parent as its key, the second is placed below that key: one L2 and one L3 record.'
+    proves_clause: 'an entry that names the parent itself as its place is a requirement directly below the parent, while an entry that names a stored open child, or the key of an earlier entry, stays below that one'
+    code_file: kernel/standalone_agent/ba/records.py
+    convention_test_file: unit_tests/standalone_agent/build_pair/test_dk_900b_2_vi_answer_schema.py
+    must_catch:
+      - read the id of the parent as the parent even when an entry has it as its key
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-31'
+test_design_opened_files:
+  - kernel/standalone_agent/ba/claude.py
+  - kernel/standalone_agent/ba/records.py
+  - unit_tests/standalone_agent/build_pair/test_dk_900b_2_vi_answer_schema.py
+  - unit_tests/standalone_agent/dk_900d_1_ii/_flowless_support.py
+  - unit_tests/standalone_agent/test_standalone_agent_live_providers.py

@@ -261,7 +261,7 @@ def test_failed_or_blocked_live_call_never_publishes_or_falls_back_to_scripted(
     elif defect == "missing_turns":
         del response["num_turns"]
     elif defect == "extra_turn":
-        response["num_turns"] = 2
+        response["num_turns"] = 5  # one over the limit of an answer by tool
     elif defect == "invalid_turns":
         response["num_turns"] = True
     elif defect == "over_budget":
