@@ -8,6 +8,7 @@ ARCHITECTURE: Argument lists, no shell. kernel.graphs.runtime.run_code_step give
     input, which the wrong-version gate and the changelog helper need, so this wraps both.
 """
 
+# criterion: DK-900b-1-ix
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -36,8 +37,9 @@ SYNC_ANSWER = "scripts/sync_with_main_answer.py"
 OPEN_PR = "scripts/open_pr.py"
 MERGE = "scripts/merge_pr.py"
 PAGE_CHECK = "scripts/build_orchestration/page_check.py"
+LINT = "scripts/commit_guardian/check_lint_gate.py"
 NEEDED = (FAST_LANE, WV_WRITER, WV_RUNNER, WV_GATE, EMIT, KNOWLEDGE, COMMIT, SYNC,
-          SYNC_ANSWER, OPEN_PR, MERGE, PAGE_CHECK)
+          SYNC_ANSWER, OPEN_PR, MERGE, PAGE_CHECK, LINT)
 _SECONDS = 3900
 # The wrong-version step's overall limit, and the longer wait for its answer (DK-900b-1-vi).
 _WV_LIMIT_SECONDS = 14400
@@ -95,4 +97,5 @@ def answer_of(node: str, script: str, done: runtime.CodeStepAnswer) -> dict[str,
 # - 2026-12-28 [python-coder]: The shared merge step. (#BO-4600i-1-vii)
 # - 2026-12-29 [python-coder]: The wrong-version step gets four hours. (#DK-900b-1-vi)
 # - 2026-12-30 [python-coder]: The page check. (#BO-3500e-3)
+# - 2026-12-31 [python-coder]: The lint check of the commit is a needed script. (#DK-900b-1-ix)
 # ====================================================================
