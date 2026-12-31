@@ -85,6 +85,11 @@ def is_candidate(path: str, size: int) -> bool:
             and not path.startswith(_SKIPPED))
 
 
+def is_test_side(path: str) -> bool:
+    """Whether the file lies in one of the test folders."""
+    return bool(_TEST_DIRS.intersection(path.split("/")[:-1]))
+
+
 def is_proposable(path: str) -> bool:
     """Whether the file may be proposed: no test, record, changelog or generated index."""
     *folders, name = path.split("/")
@@ -197,17 +202,26 @@ class Snapshot:
         return total / max(1, len(self.documents)) or 1.0
 
     @cached_property
-    def neighbours(self) -> dict[str, set[str]]:
-        """For each file the files it imports and the files importing it."""
+    def importers(self) -> dict[str, set[str]]:
+        """For each file the files importing it."""
         modules = _Modules(list(self.documents))
-        linked: dict[str, set[str]] = defaultdict(set)
+        found: dict[str, set[str]] = defaultdict(set)
         for path, document in self.documents.items():
             suffix = PurePosixPath(path).suffix.lower()
             for wanted in document.imports:
                 for target in modules.targets(path, suffix, wanted):
                     if target != path:
-                        linked[path].add(target)
-                        linked[target].add(path)
+                        found[target].add(path)
+        return dict(found)
+
+    @cached_property
+    def neighbours(self) -> dict[str, set[str]]:
+        """For each file the files it imports and the files importing it."""
+        linked: dict[str, set[str]] = defaultdict(set)
+        for target, sources in self.importers.items():
+            for path in sources:
+                linked[path].add(target)
+                linked[target].add(path)
         return dict(linked)
 
 
@@ -249,4 +263,6 @@ def load_snapshot(workspace: Path | str, rev: str, reader: BlobReader,
 #   tickets/ and memory/ are left out only at the top of the repository. (#DK-900b-6-i)
 # - 2026-12-29 [python-coder]: The package knowledge/ may be proposed; import lines are read
 #   in linear time; a subfolder stands for its repository. (#DK-900b-6-i)
+# - 2026-12-31 [python-coder]: importers is kept on its own, neighbours is built from it, and
+#   is_test_side is public. (#DK-900b-1-xii)
 # ====================================================================

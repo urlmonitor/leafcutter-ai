@@ -41,8 +41,9 @@ MERGE = "scripts/merge_pr.py"
 PAGE_CHECK = "scripts/build_orchestration/page_check.py"
 LINT = "scripts/commit_guardian/check_lint_gate.py"
 DENSITY = "scripts/commit_guardian/check_folder_density.py"
+EXISTING_TESTS = "scripts/build_orchestration/existing_tests.py"
 NEEDED = (FAST_LANE, WV_WRITER, WV_RUNNER, WV_GATE, EMIT, KNOWLEDGE, COMMIT, SYNC,
-          SYNC_ANSWER, OPEN_PR, MERGE, PAGE_CHECK, LINT, DENSITY)
+          SYNC_ANSWER, OPEN_PR, MERGE, PAGE_CHECK, LINT, DENSITY, EXISTING_TESTS)
 _SECONDS = 3900
 # The wrong-version step's overall limit, and the longer wait for its answer (DK-900b-1-vi).
 _WV_LIMIT_SECONDS = 14400
@@ -105,4 +106,5 @@ def answer_of(node: str, script: str, done: runtime.CodeStepAnswer) -> dict[str,
 # - 2026-12-31 [python-coder]: The lint check of the commit is a needed script. (#DK-900b-1-ix)
 # - 2026-12-31 [python-coder]: The folder check of the commit is a needed script, and a call
 #   can add environment variables. (#DK-900b-1-x)
+# - 2026-12-31 [python-coder]: The existing-tests script is a needed script. (#DK-900b-1-xii)
 # ====================================================================

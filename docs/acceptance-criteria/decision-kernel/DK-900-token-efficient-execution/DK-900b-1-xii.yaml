@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -36,7 +36,7 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-  - path: kernel/graphs/build_run/existing_tests/__init__.py
+  - path: kernel/graphs/build_run/existing_test_runs/__init__.py
     state: to_be_created
   - path: kernel/graphs/build_run/file_choice/snapshot.py
     state: existing
@@ -59,7 +59,7 @@ it_requirements:
     only to be read, leave them out of the coder''s answer: every file below tests/.'
   - 'No new step, edge or state key: a new one would refuse every stopped run, and DK-900b-1 counts sixteen steps. The work is done inside
     green_gate.'
-  - 'New module kernel/graphs/build_run/existing_tests/__init__.py (about 190 lines). using(importers, changed, steps) gives each test file
+  - 'New module kernel/graphs/build_run/existing_test_runs/__init__.py (about 190 lines). using(importers, changed, steps) gives each test file
     with the number of product files in between; a file in a test folder that holds no tests is a helper and is no step.
     ranked(snap, found, lines) puts them in order: the sum of log(number of files / number of files with the word) over the words
     (snapshot.words_of) that the lines and the test share, the highest first, then the nearer one, then by path. The lines are the ones
@@ -75,12 +75,12 @@ it_requirements:
     pull request, at most 20 names of a kind and then how many more.'
   - 'file_choice/snapshot.py: a cached property importers (for each file the files importing it); neighbours is built from it and keeps its
     result. A public is_test_side(path): the file lies in one of _TEST_DIRS.'
-  - 'gate_steps.py, green_gate: when the gate passed, before record_step, answer["existing_tests"] = existing_tests.observe(env, <workspace>,
+  - 'gate_steps.py, green_gate: when the gate passed, before record_step, answer["existing_tests"] = existing_test_runs.observe(env, <workspace>,
     _drafted_files(state)). gate_steps.py is over the size it should have; add no more than these lines there.'
   - 'delivery_steps.py, _body: after the sentence of _proof the lines of in_words for the last green_gate step that has existing_tests;
     a page run has none and says nothing.'
   - 'scripts.py: EXISTING_TESTS = "scripts/build_orchestration/existing_tests.py", also in NEEDED. scripts/build_phases_graph_runs.py: add
-    existing_tests/__init__.py and, unless DK-900b-6-ii has done it, file_choice/__init__.py, git_read.py and snapshot.py, all below
+    existing_test_runs/__init__.py and, unless DK-900b-6-ii has done it, file_choice/__init__.py, git_read.py and snapshot.py, all below
     kernel/graphs/build_run/; without them an installed run ends with an import error.'
   - 'Add a DECISION HISTORY entry to each changed file and "# criterion: DK-900b-1-xii" to the new module.'
 test_intent:
@@ -116,6 +116,9 @@ amended_by:
 - reason: 'Test design only: it asked for an __init__.py and a conftest.py, which a test writer may not write and the tests do not need. Build run gr-build-65588715 stopped on it. Criteria unchanged.'
   date: '2026-12-31'
   by: orchestrator
+- reason: 'Path only: the new package is kernel/graphs/build_run/existing_test_runs/, because is_test_path counts every folder ending in _tests as a test folder and the coder''s answer for existing_tests/ was refused (build run gr-build-38835094). Criteria unchanged.'
+  date: '2026-12-31'
+  by: orchestrator
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -146,7 +149,7 @@ test_spec:
       failed_before exactly the red one; the roles called are _answers.ROLES. The pull request text (runs/<id>/work/pr-body.md below
       project.log_root) holds "Fails since this change: " with the badge test and an error behind it and "1 failed already before it".'
     proves_clause: the run also runs the existing tests that use the changed code and names the ones that broke in its pull request, each with its error
-    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    code_file: kernel/graphs/build_run/existing_test_runs/__init__.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
     must_catch:
@@ -159,7 +162,7 @@ test_spec:
     description: 'Same file. scripts.call replaced by one that gives the script of EXISTING_TESTS an option it does not know and passes every other
       call on: status waiting_host, and the pull request text holds "Existing tests that use the changed code: not run, ".'
     proves_clause: whatever these tests show, or when they cannot be run at all, the run goes on as before and calls no further model
-    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    code_file: kernel/graphs/build_run/existing_test_runs/__init__.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
     must_catch:
@@ -173,7 +176,7 @@ test_spec:
       same code again and for the code with one more empty line: the script is asked exactly twice, each time for test_old_badge.py and
       test_old_red.py.'
     proves_clause: the same draft of the code is not tested a second time, and once the drafts of a run have used up half an hour a further draft is not tested and the pull request says so
-    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    code_file: kernel/graphs/build_run/existing_test_runs/__init__.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
     must_catch:
@@ -187,7 +190,7 @@ test_spec:
     description: 'Same file, with old_tests and a scripts.call that answers "seconds": 900 each time. Three different drafts: the script is asked for the
       first two only, each with 600 as its limit, and the third answer holds error with "used up".'
     proves_clause: the same draft of the code is not tested a second time, and once the drafts of a run have used up half an hour a further draft is not tested and the pull request says so
-    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    code_file: kernel/graphs/build_run/existing_test_runs/__init__.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
     must_catch:
@@ -200,7 +203,7 @@ test_spec:
     description: 'Same file, with old_tests and its snapshot of HEAD. ranked() for the two old tests: with the line return "sold" the red test comes
       first although it is further away; with return "in-stock" and equal distance the badge test; without a line the nearer one.'
     proves_clause: the tests that name what the change took away are run first, because the time limit may leave out the last ones
-    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    code_file: kernel/graphs/build_run/existing_test_runs/__init__.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
     must_catch:
@@ -215,7 +218,7 @@ test_spec:
       helper behind it), and by b.py; b.py by a test and by c.py; c.py by a test. With 0 steps the three tests that reach a.py directly or
       through helpers, each with 0; with 1 step also the test of b.py, with 1; never the test of c.py.'
     proves_clause: a test counts as using a file when it imports it itself, through test helpers or through at most two other files of the product
-    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    code_file: kernel/graphs/build_run/existing_test_runs/__init__.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
     must_catch:
@@ -230,7 +233,7 @@ test_spec:
       that import it from there. scripts.call answers the first call with test_one broken and the three others not run, the second with
       test_two broken: the second call is sent exactly test_two.py, failing_tests holds both, not_run the two old tests.'
     proves_clause: when a test breaks, the tests not run yet that use the same test helpers are run as well within a second limit, first those of the helper of whose tests the largest share broke
-    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    code_file: kernel/graphs/build_run/existing_test_runs/__init__.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
     must_catch:
@@ -245,7 +248,7 @@ test_spec:
       product file by the broken one and one more. Left are two tests of _few.py, the one of the product file and the other one of _most.py, in
       this order: the answer is the one of _most.py, then the two of _few.py, and not the one of the product file.'
     proves_clause: when a test breaks, the tests not run yet that use the same test helpers are run as well within a second limit, first those of the helper of whose tests the largest share broke
-    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    code_file: kernel/graphs/build_run/existing_test_runs/__init__.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
     must_catch:
@@ -258,7 +261,7 @@ test_spec:
     description: 'Same file. in_words with 25 broken tests and one file not run: 20 broken ones are named, one line says "5 more", and the file not
       run is named.'
     proves_clause: the pull request also says how many had failed before and names the files that were not run or cannot run on this machine
-    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    code_file: kernel/graphs/build_run/existing_test_runs/__init__.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
     must_catch:

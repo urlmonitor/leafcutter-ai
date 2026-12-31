@@ -157,7 +157,7 @@
                 "graphs/build_run/done_mark/__init__.py": "portable",
                 "graphs/build_run/done_mark/rehearsal.py": "portable",
                 "graphs/build_run/drive.py": "portable",
-                "graphs/build_run/existing_tests/__init__.py": "portable",
+                "graphs/build_run/existing_test_runs/__init__.py": "portable",
                 "graphs/build_run/file_choice/__init__.py": "portable",
                 "graphs/build_run/file_choice/git_read.py": "portable",
                 "graphs/build_run/file_choice/snapshot.py": "portable",

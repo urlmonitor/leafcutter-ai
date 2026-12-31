@@ -161,6 +161,14 @@ finding fails the gate: the author of the file drafts again, within the same num
 a question at that gate names the first finding. If the lint check gives no verdict, the run stops
 with the code `lint_not_checked`; repair what the failure names, then `leafcutter resume <run-id>`.
 
+When the green gate passes, the run also runs the existing tests that use the changed code. The pull
+request names the ones that broke, each with its error, how many had failed before, and the files
+that were not run or cannot run on this machine. This only reports: whatever the tests show, and also
+when they cannot be run, the run goes on and asks you nothing. A test is found through its imports;
+one that reads a file by its path or starts a program is not. Testing takes up to 15 minutes for one
+draft, and up to as long again to check the failed files at the last commit; once the drafts of a
+run have used up half an hour, a further draft is not tested and the pull request says so.
+
 `cancel` ends the run, removes its own files and releases the claim. A file of the run that you
 changed meanwhile is left in place; in the requirement record only the claim line is set back to
 `todo`. The run record names what was left, and says so if the claim could not be released. A retry or redraft that does
