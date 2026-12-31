@@ -1,0 +1,258 @@
+id: DK-900b-1-xv
+title: A build run settles existing tests its change breaks
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a build run whose code makes its own tests pass and breaks existing tests,
+  When its green gate has found them,
+  Then the test-failure-triage role is asked, and when it says the code is wrong, the coder gets the broken tests with their errors, within the redraft it has,
+  And when it says a test is outdated, the run adapts only that test and its helpers and keeps the change only when the existing tests are green again, no assertion got looser and no mistake caught before is missed now,
+  And a change that is refused is asked for once more with the reason,
+  And when that fails too, the adapted tests are put back and the run goes on, with the broken tests named in the pull request,
+  And the reviewer and the pull request are told each adapted test with its reason and its sentence,
+  And a run in which no existing test breaks calls the same models as before.
+depends_on:
+  - DK-900b-1-xii
+  - DK-900b-1-xiii
+  - DK-900b-1-xiv
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1.yaml
+    relationship: parent
+    status: exists
+    relevance: The build run and its steps.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-6-v.yaml
+    relationship: related
+    status: exists
+    relevance: Widens which code files the coder may write; it does not touch tests.
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/build_run/existing_tests/settle.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/delivery_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/state.py
+    state: existing
+  - path: kernel/graphs/build_run/scripts.py
+    state: existing
+  - path: kernel/standalone_agent/families/review/reviewer.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xv_settle.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/finish_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/tree.py
+    state: existing
+it_requirements:
+  - 'Before the run, by hand: config-before-xv.patch (the allowance of the model step settle_existing_tests and one line in
+    config/package_boundary.json). Declared only to be read, leave them out of the coder''s answer: every file below tests/, finish_steps.py
+    and tree.py. existing_tests/__init__.py of DK-900b-1-xii is not changed either.'
+  - 'No new step, edge or gate: all of it happens inside green_gate, as wrong_version_check asks test-breaker again inside its own step
+    (finish_steps._reply). The model call is recorded under the name settle_existing_tests with its own attempt numbers.'
+  - 'New module kernel/graphs/build_run/existing_tests/settle.py (about 130 lines). Asked only when existing_tests.failing_tests is not
+    empty and at most 12 files are broken; with more, or when the role is refused or not installed, the run goes on as with DK-900b-1-xii.
+    may_change is the broken test files and the helpers they import themselves (importers of the snapshot, is_test_side, no conftest.py).'
+  - 'Any regression: the green gate counts as failed; its answer gets failing_tests and errors of those tests, so gate_result, the coder''s
+    one redraft and the question to a person work as they do. No outdated test is adapted in that round.'
+  - 'All stale_test: apply the replacements with Ledger.write, record them with consumer_sweep.py record (status strengthened, the reason),
+    run existing_tests.py on the broken files, then consumer_sweep.py check and adapted_tests.py. All three good: keep. Otherwise
+    Ledger.take_back, and ask once more with the reason. After the second refusal go on without the change.'
+  - 'State key adapted_tests (path, reason, sentence); a run saved before has none. Its files belong to changed_files, but not to
+    _drafted_files and not to what implement takes back as the coder''s. implement and a return of the tests take the adapted tests back
+    first, because new code needs a new decision.'
+  - 'delivery_steps.py: name each adapted test with its reason and sentence. reviewer.py: NOTE gets one sentence: an existing test changed
+    here must not check less than before or accept what the requirement does not ask for; if it does, that is a high finding. A high finding
+    ends the run, as today.'
+  - 'scripts.py: SWEEP and ADAPTED, also in NEEDED. preflight.py stays as it is, because a start does not need test-failure-triage. Add a
+    DECISION HISTORY entry to each changed file and "# criterion: DK-900b-1-xv" to the new module.'
+test_intent:
+  - clause: when it says the code is wrong, the coder gets the broken tests with their errors, within the redraft it has
+    needs_test: true
+    reason: The coder knows the change; an existing test that is right must win.
+  - clause: when it says a test is outdated, the run adapts only that test and its helpers and keeps the change only when the existing tests are green again, no assertion got looser and no mistake caught before is missed now
+    needs_test: true
+    reason: The three proofs replace trust in the agent.
+  - clause: a change that is refused is asked for once more with the reason
+    needs_test: true
+    reason: Most refusals are a slip.
+  - clause: when that fails too, the adapted tests are put back and the run goes on, with the broken tests named in the pull request
+    needs_test: true
+    reason: A stop would help nobody, because a person cannot change tests inside a run, but can in the pull request, which GitHub keeps from being merged.
+  - clause: the reviewer and the pull request are told each adapted test with its reason and its sentence
+    needs_test: true
+    reason: The second look and the person must see it without searching.
+  - clause: a run in which no existing test breaks calls the same models as before
+    needs_test: true
+    reason: Most runs break nothing and must not get dearer.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-30'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Agreed with the user on 2026-12-30: one agent decides and may adapt an outdated test, a second one checks. The second look is the
+  reviewer the run asks anyway, so it costs no further call; the mechanical proofs come before it.
+  Start only after DK-900b-1-xii has run in about five builds, so that it is known how often existing tests break.
+  Overlap: DK-900b-6-iii and -v change author_steps.py and state.py, too. Build one after the other.
+test_spec:
+  - name: test_an_outdated_test_is_adapted_and_the_run_ends
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xv_settle.py, used by all entries; the project old_tests of
+      test_dk_900b_1_xii_run.py and an answer for test-failure-triage added to the stand-ins of _answers.install in this file. The role
+      calls the badge test outdated and replaces the expected word: status waiting_host, the commit holds the adapted test, existing tests
+      green. An answer that replaces the assertion by assert True is refused both times and is not in the commit.'
+    proves_clause: when it says a test is outdated, the run adapts only that test and its helpers and keeps the change only when the existing tests are green again, no assertion got looser and no mistake caught before is missed now
+    code_file: kernel/graphs/build_run/existing_tests/settle.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
+    must_catch:
+      - keep an adapted test that catches less than before
+      - keep an adapted test without running it
+  - name: test_wrong_code_goes_back_to_the_coder
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. The role says regression: the coder is asked a second time and its assignment holds the name and the error of the badge
+      test; no test file is changed.'
+    proves_clause: when it says the code is wrong, the coder gets the broken tests with their errors, within the redraft it has
+    code_file: kernel/graphs/build_run/existing_tests/settle.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
+    must_catch:
+      - adapt a test although the code is wrong
+  - name: test_a_refused_change_is_asked_for_once_more
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. First answer assert True, second the right word: the role is asked twice, the second time with the reason of the refusal,
+      and the adapted test is in the commit.'
+    proves_clause: a change that is refused is asked for once more with the reason
+    code_file: kernel/graphs/build_run/existing_tests/settle.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
+    must_catch:
+      - ask again without the reason
+  - name: test_after_two_refusals_the_run_goes_on_with_the_test_as_it_was
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. Both answers assert True: the role is asked exactly twice, the test file is as committed, status waiting_host, and the
+      pull request text names the badge test as broken.'
+    proves_clause: when that fails too, the adapted tests are put back and the run goes on, with the broken tests named in the pull request
+    code_file: kernel/graphs/build_run/existing_tests/settle.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
+    must_catch:
+      - leave the refused test in the workspace
+  - name: test_reviewer_and_pull_request_are_told
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Same file, with the run of the first entry: the pull request text holds the path, the reason and the sentence; the note of the
+      reviewer role holds the sentence on changed existing tests.'
+    proves_clause: the reviewer and the pull request are told each adapted test with its reason and its sentence
+    code_file: kernel/graphs/build_run/existing_tests/settle.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
+    must_catch:
+      - leave the adapted tests out of the pull request
+  - name: test_a_run_that_breaks_nothing_calls_the_same_models
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file, the plain project without the two old tests, and once with only the one that was red before: the roles called are exactly
+      _answers.ROLES. This test is green before the change, too; it guards the cost of an ordinary run.'
+    proves_clause: a run in which no existing test breaks calls the same models as before
+    code_file: kernel/graphs/build_run/existing_tests/settle.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
+    must_catch:
+      - ask the role about a test that failed before the change
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/graphs/build_run/gate_steps.py
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/graphs/build_run/finish_steps.py
+  - kernel/graphs/build_run/tree.py
+  - kernel/standalone_agent/families/review/reviewer.py
+file_findings:
+  - file: kernel/graphs/build_run/gate_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Holds the one redraft per gate and the question to a person; both are used as they are.
+    decision: null
+  - file: kernel/graphs/build_run/author_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: implement takes back every changed file that is not one of the run's new tests; adapted tests have to be told apart.
+    decision: null
+  - file: kernel/graphs/build_run/state.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Has no key for adapted tests yet.
+    decision: null
+  - file: kernel/graphs/build_run/delivery_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Builds the text of the pull request.
+    decision: null
+  - file: kernel/standalone_agent/families/review/reviewer.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Is sent the whole change, existing tests included, but is not told to look at them for this.
+    decision: null
+  - file: kernel/graphs/build_run/scripts.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Names the scripts a run calls.
+    decision: null
+  - file: scripts/build_phases_graph_runs.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The closed list of installed run modules.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/build_run/gate_steps.py
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/graphs/build_run/state.py
+  - kernel/graphs/build_run/delivery_steps.py
+  - kernel/standalone_agent/families/review/reviewer.py
+  - kernel/graphs/build_run/scripts.py
+  - scripts/build_phases_graph_runs.py

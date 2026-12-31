@@ -152,6 +152,9 @@ amended_by:
   - reason: 'Children DK-900b-1-ix (a lint finding in a drafted file goes back to its author) and DK-900b-1-x (no start when a folder would hold more files than the commit allows) added. Reopened: a parent is done only when all its children are. Criteria unchanged.'
     date: '2026-12-30'
     by: orchestrator
+  - reason: 'Children DK-900b-1-xi to -xv (a run also runs the existing tests that use its changed code; an outdated one may be adapted when it catches no less than before) added. The parent stays open: it is done only when all its children are. Criteria unchanged; the sixteen steps stay, and a model is asked a fifth time only when an existing test breaks.'
+    date: '2026-12-30'
+    by: orchestrator
 superseded_by: null
 covered_by:
   - DK-900b-1-i
@@ -164,6 +167,11 @@ covered_by:
   - DK-900b-1-viii
   - DK-900b-1-ix
   - DK-900b-1-x
+  - DK-900b-1-xi
+  - DK-900b-1-xii
+  - DK-900b-1-xiii
+  - DK-900b-1-xiv
+  - DK-900b-1-xv
 implemented_by: []
 change_target: code
 risk_surface: cost
