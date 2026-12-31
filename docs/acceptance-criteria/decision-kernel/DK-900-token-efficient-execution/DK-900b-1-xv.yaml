@@ -36,7 +36,7 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: L
 declared_files:
-  - path: kernel/graphs/build_run/existing_tests/settle.py
+  - path: kernel/graphs/build_run/existing_test_runs/settle.py
     state: to_be_created
   - path: kernel/graphs/build_run/gate_steps.py
     state: existing
@@ -61,10 +61,10 @@ declared_files:
 it_requirements:
   - 'Before the run, by hand: config-before-xv.patch (the allowance of the model step settle_existing_tests and one line in
     config/package_boundary.json). Declared only to be read, leave them out of the coder''s answer: every file below tests/, finish_steps.py
-    and tree.py. existing_tests/__init__.py of DK-900b-1-xii is not changed either.'
+    and tree.py. existing_test_runs/__init__.py of DK-900b-1-xii is not changed either.'
   - 'No new step, edge or gate: all of it happens inside green_gate, as wrong_version_check asks test-breaker again inside its own step
     (finish_steps._reply). The model call is recorded under the name settle_existing_tests with its own attempt numbers.'
-  - 'New module kernel/graphs/build_run/existing_tests/settle.py (about 130 lines). Asked only when existing_tests.failing_tests is not
+  - 'New module kernel/graphs/build_run/existing_test_runs/settle.py (about 130 lines). Asked only when existing_tests.failing_tests is not
     empty and at most 12 files are broken; with more, or when the role is refused or not installed, the run goes on as with DK-900b-1-xii.
     may_change is the broken test files and the helpers they import themselves (importers of the snapshot, is_test_side, no conftest.py).'
   - 'Any regression: the green gate counts as failed; its answer gets failing_tests and errors of those tests, so gate_result, the coder''s
@@ -103,7 +103,10 @@ delivers_to: null
 expects_from: null
 origin_agent: it-po
 created: '2026-12-30'
-amended_by: []
+amended_by:
+- reason: 'Path only: the new package is kernel/graphs/build_run/existing_test_runs/, because is_test_path counts every folder ending in _tests as a test folder and the coder''s answer for existing_tests/ was refused (build run gr-build-38835094). Criteria unchanged.'
+  date: '2026-12-31'
+  by: orchestrator
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -125,7 +128,7 @@ test_spec:
       calls the badge test outdated and replaces the expected word: status waiting_host, the commit holds the adapted test, existing tests
       green. An answer that replaces the assertion by assert True is refused both times and is not in the commit.'
     proves_clause: when it says a test is outdated, the run adapts only that test and its helpers and keeps the change only when the existing tests are green again, no assertion got looser and no mistake caught before is missed now
-    code_file: kernel/graphs/build_run/existing_tests/settle.py
+    code_file: kernel/graphs/build_run/existing_test_runs/settle.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
     must_catch:
@@ -139,7 +142,7 @@ test_spec:
     description: 'Same file. The role says regression: the coder is asked a second time and its assignment holds the name and the error of the badge
       test; no test file is changed.'
     proves_clause: when it says the code is wrong, the coder gets the broken tests with their errors, within the redraft it has
-    code_file: kernel/graphs/build_run/existing_tests/settle.py
+    code_file: kernel/graphs/build_run/existing_test_runs/settle.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
     must_catch:
@@ -152,7 +155,7 @@ test_spec:
     description: 'Same file. First answer assert True, second the right word: the role is asked twice, the second time with the reason of the refusal,
       and the adapted test is in the commit.'
     proves_clause: a change that is refused is asked for once more with the reason
-    code_file: kernel/graphs/build_run/existing_tests/settle.py
+    code_file: kernel/graphs/build_run/existing_test_runs/settle.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
     must_catch:
@@ -165,7 +168,7 @@ test_spec:
     description: 'Same file. Both answers assert True: the role is asked exactly twice, the test file is as committed, status waiting_host, and the
       pull request text names the badge test as broken.'
     proves_clause: when that fails too, the adapted tests are put back and the run goes on, with the broken tests named in the pull request
-    code_file: kernel/graphs/build_run/existing_tests/settle.py
+    code_file: kernel/graphs/build_run/existing_test_runs/settle.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
     must_catch:
@@ -178,7 +181,7 @@ test_spec:
     description: 'Same file, with the run of the first entry: the pull request text holds the path, the reason and the sentence; the note of the
       reviewer role holds the sentence on changed existing tests.'
     proves_clause: the reviewer and the pull request are told each adapted test with its reason and its sentence
-    code_file: kernel/graphs/build_run/existing_tests/settle.py
+    code_file: kernel/graphs/build_run/existing_test_runs/settle.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
     must_catch:
@@ -191,7 +194,7 @@ test_spec:
     description: 'Same file, the plain project without the two old tests, and once with only the one that was red before: the roles called are exactly
       _answers.ROLES. This test is green before the change, too; it guards the cost of an ordinary run.'
     proves_clause: a run in which no existing test breaks calls the same models as before
-    code_file: kernel/graphs/build_run/existing_tests/settle.py
+    code_file: kernel/graphs/build_run/existing_test_runs/settle.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
     must_catch:

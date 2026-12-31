@@ -64,6 +64,8 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/build_run/done_mark/__init__.py",
     "kernel/graphs/build_run/done_mark/rehearsal.py",
     "kernel/graphs/build_run/drive.py",
+    *(f"kernel/graphs/build_run/{name}.py" for name in ("existing_test_runs/__init__",
+        "file_choice/__init__", "file_choice/git_read", "file_choice/snapshot")),
     "kernel/graphs/build_run/finish_steps.py",
     "kernel/graphs/build_run/gate_steps.py",
     "kernel/graphs/build_run/graph.py",
@@ -384,6 +386,7 @@ def check_graph_run_closure(package_root: Path) -> int:
 
 
 # DECISION HISTORY
+# 2026-12-31 [DK-900b-1-xii] Carry the existing-tests run and the file search. (#DK-900b-1-xii)
 # 2026-12-30 [DK-900f-1-v] Carry the passing on of an answer. (#DK-900f-1-v)
 # 2026-12-25 [DK-900g-1] Carry the graph runs in their own phase and guard the carried set and
 # the two graph pins before anything is written. The list is explicit so that a new module is a
@@ -394,6 +397,4 @@ def check_graph_run_closure(package_root: Path) -> int:
 # 2026-12-26 [DK-900c-1] Carry the step record and the usage records. (#DK-900c-1)
 # 2026-12-26 [DK-900e-1-iii] Carry the watching of a pull request. (#DK-900e-1-iii)
 # 2026-12-30 [DK-900b-2-vii] Carry the repeat of a refused step. (#DK-900b-2-vii)
-# 2026-12-30 [BO-3500e-2] Carry the schema reader: the start check reads the accepted ids.
-# (#BO-3500e-2)
-# 2026-12-30 [BO-3500e-3] Carry the page gate of a build run. (#BO-3500e-3)
+# 2026-12-30 [BO-3500e-2, -3] Carry the schema reader and the page gate. (#BO-3500e-2) (#BO-3500e-3)

@@ -35,7 +35,7 @@ from kernel.contracts import ActorKind, Choice, HumanQuestion, schema_ids
 from kernel.contracts.base import sha256_hex
 from kernel.contracts.enums import RunStatus
 from kernel.graphs import runtime
-from kernel.graphs.build_run import scripts
+from kernel.graphs.build_run import existing_test_runs, scripts
 from kernel.graphs.build_run.request import DecisionRefused, StageStop
 from kernel.graphs.build_run.state import (
     AC_ROOT,
@@ -281,6 +281,9 @@ def green_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
     findings = _lint(env, state, GREEN_GATE, _drafted_files(state))
     answer = _with_lint(_gate(env, state, GREEN_GATE, "verify_green_and_coverage"), findings)
     passed = answer.get("green") is True and answer.get("coverage_ok") is True and not findings
+    if passed:
+        answer["existing_tests"] = existing_test_runs.observe(
+            env, Path(state["workspace"]), _drafted_files(state))
     runtime.record_step(env.store, env.run_id, GREEN_GATE, "code", attempt=number,
                         outcome="completed" if passed else "failed", output=answer)
     update = {"green_runs": number, "checked_attempt": state.get("code_attempt", 0),
@@ -457,4 +460,6 @@ def record_decision(
 #   the author of the file. (#DK-900b-1-ix)
 # - 2026-12-31 [python-coder]: The red gate's question holds the gate's refusal text.
 #   (#TQ-500f-3-viii)
+# - 2026-12-31 [python-coder]: A passed green gate also records the existing tests that use
+#   the drafted files. (#DK-900b-1-xii)
 # ====================================================================

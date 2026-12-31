@@ -21,7 +21,7 @@ from typing import Any
 from langgraph.types import interrupt
 
 from kernel.graphs import runtime
-from kernel.graphs.build_run import scripts
+from kernel.graphs.build_run import existing_test_runs, scripts
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import BuildState, RunEnv
 from kernel.graphs.build_run.tree import Ledger, git, git_result, head, status, write_bytes
@@ -190,9 +190,17 @@ def _proof(env: RunEnv, state: BuildState) -> str:
     return f"Red gate and green gate passed; {runs}."
 
 
+def _existing_lines(env: RunEnv) -> list[str]:
+    """The lines about the existing tests of the last green gate that has them; none for a page."""
+    seen = [found for step in env.store.read_step_runs(env.run_id)
+            if step.node_id == "green_gate"
+            and (found := (step.output or {}).get("existing_tests")) is not None]
+    return ["", *existing_test_runs.in_words(seen[-1])] if seen else []
+
+
 def _body(env: RunEnv, state: BuildState) -> str:
     lines = [f"Build of {state['ac_id']} (run {env.run_id}).", "",
-             _proof(env, state), "", "Files:",
+             _proof(env, state), *_existing_lines(env), "", "Files:",
              *(f"- {name}" for name in state["changed_files"])]
     if state.get("findings"):
         lines += ["", "Review findings of medium confidence:",
@@ -292,4 +300,6 @@ def watch_merge(env: RunEnv, state: BuildState) -> dict[str, Any]:
 # - 2026-12-28 [python-coder]: The pull request says what the done mark could not do.
 #   (#ACD-600c-3)
 # - 2026-12-30 [python-coder]: The pull request of a page names the page check. (#BO-3500e-3)
+# - 2026-12-31 [python-coder]: The pull request names the existing tests that broke.
+#   (#DK-900b-1-xii)
 # ====================================================================
