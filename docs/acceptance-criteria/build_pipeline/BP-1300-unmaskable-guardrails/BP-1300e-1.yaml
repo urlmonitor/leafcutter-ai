@@ -66,7 +66,7 @@ doc_links:
   - path: docs/acceptance-criteria/build_pipeline/BP-1300-unmaskable-guardrails/BP-1300e.yaml
     relationship: parent
     status: exists
-  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20261009-required-ci-ruff-has-no-local-pre-commit-counterpart.md
+  - path: docs/known-issues/commit-guardian/resolved/resolved-high-ki-cg-20261009-required-ci-ruff-has-no-local-pre-commit-counterpart.md
     relationship: context
     status: exists
     relevance: "The defect, the PR #1058 instance, and the verified history showing no commit-time lint hook has ever existed."

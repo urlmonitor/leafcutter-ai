@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-10-09'
-last_updated: '2026-10-09'
+last_updated: '2026-12-30'
 components:
   - commit_guardian
 related_docs:
@@ -21,11 +21,16 @@ related_docs:
   can always be committed and pushed locally, and nothing local says so. Each instance costs a
   red PR and a fix-up commit, and a reader of the local hook output has every reason to believe
   ruff already ran (see "Texts that claim a hook exists").
-- **Status:** open, no AC of its own. The nearest ACs are `BO-570` ("Render and lint defects are
-  caught locally at sign-off, before the PR or CI") and its children `BO-570-3`, `BO-570-4`,
-  `BO-570-4-i` and `BO-570-4-ii` (a repo-ruff runner and a python sign-off gate). All are
-  `readiness: approved` and `work_status: todo`. Those specify a **sign-off** gate in the build
-  pipeline, not a pre-commit hook, so even built they would not cover a hand commit.
+- **Status:** RESOLVED 2026-10-12 by `BP-1300e-1` and its children `-i` to `-v` (commit
+  `8cbe233d9`, PR #1163). The hook `check-lint-gate` is registered in `commit_guardian.json`
+  (`hooks_manifest.hooks`) and runs `check_lint_gate.py` at every commit. CI's job `lint` and
+  `scripts/run_ci_local.py` run the same script with `--mode full`, and all three read folders and
+  rules from `leafcutter-lint.json`, so local and CI lint cannot disagree. Seen at work: it refused
+  the commit of `gr-build-37880354` on 2026-12-30 (4 x F811). This entry was closed only then; until
+  that day it said that no such hook exists. Of the three texts below, the first is true since the
+  hook exists and the tree list of `run_ci_local.py` is gone. Still wrong is the second: the comment
+  of `exception_handling` in `commit_guardian.json` names a `pyproject.toml` this repository does not
+  have, and nothing reads the key `ruff_rules` beside it. The text below is the record of 2026-10-09.
 - **Occurrences:** 1 recorded here (PR #1058, 2026-10-08). The 2026-07-06
   EPIC-WorktreeQualityGateGuard retrospective, quoted in the root CLAUDE.md Pre-Drive Checklist,
   describes the same escape for `F401`/`F841`.

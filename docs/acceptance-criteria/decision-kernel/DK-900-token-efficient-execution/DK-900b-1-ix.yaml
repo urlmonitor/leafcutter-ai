@@ -1,0 +1,272 @@
+id: DK-900b-1-ix
+title: A lint finding in a file the build run drafted goes back to the author of the file and does not wait for the commit
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a build run whose test writer or coder has drafted Python files,
+  When the red check judges the drafted tests or the green check the drafted code,
+  Then the lint check the commit makes also judges exactly these files, before anything is staged and by the rules of the project,
+  And a finding fails the check, so the author of the file drafts again and is told file, line, rule and message together with the tests that failed, but no error of tests that are red as they should be,
+  And no draft is added for it: where a failed check asks a person today, the question names the first finding,
+  And a lint check that gives no verdict stops the run at that check, before the next model step, and the run can be continued,
+  And an install without the lint check starts no build run, and drafted web files are not judged by it.
+depends_on:
+  - DK-900b-1-vii
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-3-i.yaml
+    relationship: related
+    status: exists
+    relevance: What happens after a refused commit; this record keeps one cause away from the commit and changes nothing there.
+  - path: docs/acceptance-criteria/build_pipeline/BP-1300-unmaskable-guardrails/BP-1300e-1.yaml
+    relationship: related
+    status: exists
+    relevance: The lint check of the commit and its answer for named files, which is called here.
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: related
+    status: exists
+    relevance: Rule 9.3, one automatic redraft for output rejected for its content.
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    relationship: describes
+    status: exists
+    relevance: Gets one sentence on lint findings at the red and the green gate, by hand after the build run.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/scripts.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_ix_lint_findings.py
+    state: to_be_created
+  - path: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    state: existing
+  - path: tests/kernel/integration/build_run/producers/_web_support.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+it_requirements:
+  - 'Files to change: gate_steps.py (about 45 lines) and scripts.py (3 lines), both in kernel/graphs/build_run/. Make no new
+    module, node, edge or state key; graph.py stays unchanged. Declared only to be read, leave them out of the coder''s answer:
+    every file below tests/.'
+  - 'scripts.py: LINT = "scripts/commit_guardian/check_lint_gate.py", also added to NEEDED. The preflight then refuses an install
+    without it (install_incomplete); nothing is changed there.'
+  - 'gate_steps.py gets one helper that takes env, state, the node and a list of files. It keeps the names that end in ".py" and
+    returns [] without a call when none is left: told by name, the lint check reads any file as Python. Otherwise it calls
+    scripts.call(env, node, scripts.LINT, ["--mode", "files", "--json", "--files", *names], cwd=<workspace>) and reads the answer
+    with scripts.answer_of. Never call ruff itself and name no rule here: rules, folders and the wanted version of ruff are read
+    by that script from the project.'
+  - 'Its answer is a JSON object. outcome is ok, nothing_to_inspect, refused or could_not_check; detail is a text; findings is a
+    list of objects with path, line, col, code and message (among others). The exit code is 1 for refused and for could_not_check,
+    so read outcome. The helper returns one text per finding, "<path>:<line>:<col>: <code> <message>". For any outcome but the
+    first three it raises StageStop (from kernel.graphs.build_run.request) with kind "step_answer", code "lint_not_checked",
+    step_answer the output and a remedy that holds detail; restartable stays at its default.'
+  - 'red_gate: after ledger.verify, ask the helper for state["test_files"], then run the gate as today, also when there are
+    findings, because the test writer has one draft for everything. Passed means gate_passed and no finding. The recorded output is
+    the gate''s answer with the findings added under the key "lint" (no key without findings). When the tests are red as they
+    should be and only the lint check has findings, the state''s red_gate_answer is {"gate_passed": False, "reason":
+    "lint_findings", "lint": findings} instead: the errors of rightly red tests would be repaired otherwise.'
+  - 'green_gate: after the branch for surviving wrong versions, ask the helper for _drafted_files(state), then run the gate; the
+    findings are added to its answer under "lint" before it is recorded, and passed also needs that there are none. gate_result,
+    _give_back and the rules for returning tests stay as they are: a finding is no failed test and uses the coder''s redraft.'
+  - 'Questions: when the answer holds findings, open_red_gate says "the lint check of the commit refuses <first finding>" where the
+    reason stands today, and open_code_gate says it where "the tests are not green" stands. Without findings both questions stay
+    word for word as they are; existing tests compare them.'
+  - 'Add one DECISION HISTORY line to each of the two files, one sentence to the module docstring of gate_steps.py and
+    "# criterion: DK-900b-1-ix" below the other two there.'
+  - 'No existing test has to be changed. Start the run when DK-900b-1-viii is on main: it changes gate_steps.py too, in other
+    functions (_tests_go_back, _give_back).'
+  - 'By hand after the run: one sentence in docs/how-to/answer-or-cancel-a-waiting-run.md below the table of the build gates. A run
+    of the python-coder takes no .md file among the declared files.'
+test_intent:
+  - clause: the lint check the commit makes also judges exactly these files, before anything is staged and by the rules of the project
+    needs_test: true
+    reason: A second set of rules would refuse what the commit takes, or let through what it refuses.
+  - clause: a finding fails the check, so the author of the file drafts again and is told file, line, rule and message together with the tests that failed, but no error of tests that are red as they should be
+    needs_test: true
+    reason: In gr-build-37880354 four findings in the drafted tests ended the run at its commit, after 65 minutes.
+  - clause: 'no draft is added for it: where a failed check asks a person today, the question names the first finding'
+    needs_test: true
+    reason: No run may draft without end, and a person can only decide about a finding they can read.
+  - clause: a lint check that gives no verdict stops the run at that check, before the next model step, and the run can be continued
+    needs_test: true
+    reason: The commit refuses that too; taken for a pass, the run would still end there, and no author can repair a missing ruff.
+  - clause: an install without the lint check starts no build run, and drafted web files are not judged by it
+    needs_test: true
+    reason: Read as Python, every TypeScript file has findings and no front-end requirement could be built.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Seen in gr-build-37880354 (2026-12-30): all eleven steps before the commit passed at the first attempt, then "Check Lint Gate"
+  refused the test writer's file (4 x F811). No step before the commit looks at lint, and the run cannot go on after a repair by
+  hand, because its files were changed by someone else.
+  Not a single case: the kept drafts of the 17 build runs with drafts were put to this check again. Four runs had findings: tests
+  in two (F811, F401), code in two (TRY300, TRY003).
+  DK-900b-3-i stays needed: it handles every refused commit, this record only removes one cause of it.
+  Known limit: after a return of the tests (DK-900b-1-iii, -v, -vii) a finding in the new tests asks a person at once, as any
+  failed red check does then.
+  Known limit: files the run writes outside its two authors' drafts are not judged here; none of them is Python.
+  Known limit: a project that switched the lint hook off is still judged by it here.
+  Other commit checks that can refuse drafted files are not covered: folder density (15 files), complexity, file size. The type
+  check runs only in CI.
+test_spec:
+  - name: test_a_finding_in_the_tests_goes_to_the_test_writer_before_any_code
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_ix_lint_findings.py, used by all entries,
+      pytestmark = pytest.mark.shared_layout_reader. From test_dk_900b_1_v_three_returns import CODE, GOOD, _drafts, _roles and _run.
+      SOURCE = _answers.SOURCE_PATH, TEST = _answers.TEST_PATH. UNCLEAN = GOOD with "import importlib.util\n" replaced by "import
+      importlib.util\nimport os\n" (assert UNCLEAN != GOOD); UNCLEAN_CODE = "import os\n" + CODE. TEST_FINDING = TEST + ":4:8: F401
+      `os`", CODE_FINDING = SOURCE + ":1:8: F401 `os`". Here: project, outcome = _run("ix-tests", install, tmp_path_factory, [UNCLEAN,
+      GOOD]); the key must be one no other test uses. Assert: status waiting_host; roles test-writer, test-writer, python-coder,
+      pr-reviewer, test-breaker; project.calls[1]["goal"] holds TEST_FINDING and does not hold "AssertionError".'
+    proves_clause: a finding fails the check, so the author of the file drafts again and is told file, line, rule and message together with the tests that failed, but no error of tests that are red as they should be
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - do not put the drafted tests to the lint check
+      - tell the test writer the errors of the rightly red tests along with the lint finding
+  - name: test_a_finding_in_the_code_goes_to_the_coder_with_the_failed_tests
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. gone = UNCLEAN_CODE with "\"out-of-stock\"" replaced by "\"gone\"". _run("ix-code", install,
+      tmp_path_factory, [GOOD], [{SOURCE: gone}, {SOURCE: CODE}]). Assert: status waiting_host; roles test-writer, python-coder,
+      python-coder, pr-reviewer, test-breaker; project.calls[2]["goal"] holds CODE_FINDING and "''gone'' == ''out-of-stock''".'
+    proves_clause: a finding fails the check, so the author of the file drafts again and is told file, line, rule and message together with the tests that failed, but no error of tests that are red as they should be
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - do not put the drafted code to the lint check
+      - tell the coder only the lint findings and not the failed tests
+  - name: test_a_second_unclean_draft_asks_a_person_and_names_the_finding
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file, parametrized with ids "tests" and "code": _run("ix-asks-tests", ..., [UNCLEAN]) waits at gate stage
+      red_gate, roles test-writer twice, finding TEST_FINDING; _run("ix-asks-code", ..., [GOOD], [{SOURCE: UNCLEAN_CODE}]) waits at
+      gate stage green_gate, roles test-writer, python-coder, python-coder, finding CODE_FINDING. Assert for both: status
+      waiting_human, and the question project.store().load_interaction(sup.RUN_ID, outcome.gate.interaction_id).question holds "the
+      lint check of the commit refuses " + the finding.'
+    proves_clause: 'no draft is added for it: where a failed check asks a person today, the question names the first finding'
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - let the green check pass although the drafted code has lint findings
+      - say in the question that a file was refused without naming the finding
+  - name: test_the_rules_are_those_of_the_project
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. Helper _start(install, base, patch, files, tests, codes): patch.delenv of LEAFCUTTER_KERNEL_RUN_ROOT
+      (raising=False), project = sup.make_project(install, base); when files is not empty, sup._put each below project.workspace,
+      then sup.git add -A, commit -q -m, and update-ref refs/remotes/origin/main HEAD; sup.scenario(project, patch), _drafts(patch,
+      tests, codes); return (project, sup.start(project)). Here with install, tmp_path and monkeypatch: files {"ruff.toml":
+      "[lint]\nselect = [\"E741\"]\n"}, tests [UNCLEAN + "\n\nl = 1\n", UNCLEAN], codes [{SOURCE: UNCLEAN_CODE}]. Assert: status
+      waiting_host; roles test-writer, test-writer, python-coder, pr-reviewer, test-breaker; project.calls[1]["goal"] holds "E741"
+      and not "F401".'
+    proves_clause: the lint check the commit makes also judges exactly these files, before anything is staged and by the rules of the project
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_gaps.py
+  - name: test_a_check_without_a_verdict_stops_the_run_before_any_code
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file, _start with files {"leafcutter-lint.json": "{"}, tests [GOOD], codes None. Assert: status failed; of
+      project.record().failure: node red_gate, code lint_not_checked, restartable True, and remedy holds "leafcutter-lint.json"; roles
+      test-writer only.'
+    proves_clause: a lint check that gives no verdict stops the run at that check, before the next model step, and the run can be continued
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_gaps.py
+    must_catch:
+      - take a lint check without a verdict for one without findings
+  - name: test_an_install_without_the_check_starts_no_run
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'Same file. check = install / "scripts" / "commit_guardian" / "check_lint_gate.py"; aside =
+      check.rename(check.with_suffix(".aside")); in a try block _start with files {}, tests [GOOD], codes None; in the finally block
+      aside.rename(check), because the install is shared. Assert: status failed; failure node start, code install_incomplete, remedy
+      holds "check_lint_gate.py"; project.calls is empty.'
+    proves_clause: an install without the lint check starts no build run, and drafted web files are not judged by it
+    code_file: kernel/graphs/build_run/scripts.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_gaps.py
+    must_catch:
+      - leave the lint check out of the scripts an install must hold
+  - name: test_drafted_web_files_are_not_read_as_python
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. From tests.kernel.integration.build_run.producers import _web_support as web. project =
+      web.make_web_project(install, tmp_path, monkeypatch); web.answer_with(project, monkeypatch); outcome = sup.start(project).
+      Assert: status waiting_host; roles test-writer, frontend-coder, pr-reviewer, test-breaker. This test is green before the change
+      too; it guards the ".py" condition.'
+    proves_clause: an install without the lint check starts no build run, and drafted web files are not judged by it
+    code_file: kernel/graphs/build_run/gate_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/producers/test_bo_3500e_2_frontend.py
+    must_catch:
+      - put every drafted file to the lint check, whatever its ending
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/graphs/build_run/gate_steps.py
+  - kernel/graphs/build_run/scripts.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/producers/_web_support.py
+  - tests/kernel/integration/build_run/producers/test_bo_3500e_2_frontend.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_gaps.py
+  - tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+file_findings:
+  - file: kernel/graphs/build_run/gate_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Both gates already give a draft back to its author once with their answer and then ask a person.
+    decision: null
+  - file: kernel/graphs/build_run/scripts.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Names the install scripts a run calls; the preflight reads NEEDED.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/build_run/gate_steps.py
+  - kernel/graphs/build_run/scripts.py
