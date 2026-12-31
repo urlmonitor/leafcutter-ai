@@ -25,6 +25,7 @@ from dataclasses import dataclass, replace
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 from typing import Any
 
 import yaml
@@ -118,6 +119,14 @@ class _RunnerStages:
         """Publish the validated batch through the shared runner's one atomic write."""
         runner.publish_candidate(self.admitted, self.candidate, self.files)
 
+    def exclude_from_limit(self, seconds: float) -> None:
+        """Leave ``seconds`` of the graph's own check time out of the assignment time limit.
+
+        Args:
+            seconds: Wall-clock time spent in pre-node and post-validator hooks.
+        """
+        self.admitted = replace(self.admitted, started=self.admitted.started + seconds)
+
 
 class _InjectedStages:
     """Stages for a test-only injected specialist: files come from the injected callable."""
@@ -160,6 +169,13 @@ class _InjectedStages:
             invocation_id=new_id("inv"), work_item_id=new_id("work"),
             status=ResultStatus.COMPLETED, output_schema_id=_INJECTED_SCHEMA,
             output_payload={"files": names})
+
+    def exclude_from_limit(self, seconds: float) -> None:
+        """Do nothing: an injected specialist has no time limit.
+
+        Args:
+            seconds: Wall-clock time spent in pre-node and post-validator hooks (unused).
+        """
 
     def validate(self) -> None:
         """Require safe ``.yaml`` filenames whose text parses as YAML."""
@@ -226,6 +242,27 @@ class SpecialistGraph:
                 events.append({"phase": phase, "hook_id": hook_id})
                 hook.func(ctx)
 
+    def _fire_untimed(
+        self, phase: str, ctx: HookContext, events: list[dict[str, str | None]],
+        stages: _RunnerStages | _InjectedStages,
+    ) -> None:
+        """Fire ``phase`` and leave its wall-clock time out of the assignment time limit.
+
+        The pre-node and post-validator hooks are the graph's own checks; their time must not
+        spend the specialist's ``limits.seconds``. The time is excluded even when a hook raises.
+
+        Args:
+            phase: The phase whose hooks fire now.
+            ctx: The run's hook context handed to each hook.
+            events: The run's event trace.
+            stages: The run's stages, told how long the phase took.
+        """
+        began = monotonic()
+        try:
+            self._fire(phase, ctx, events)
+        finally:
+            stages.exclude_from_limit(monotonic() - began)
+
     def run(
         self, assignment: dict[str, Any], *, workspace: Path, output_dir: Path,
         provider: str = "scripted", correction: Correction | None = None,
@@ -259,11 +296,11 @@ class SpecialistGraph:
             stages.correction = correction
         stages.admit(ctx, workspace)
         self._fire("preparation", ctx, events)
-        self._fire("pre-node", ctx, events)
+        self._fire_untimed("pre-node", ctx, events, stages)
         events.append({"phase": "provider-call", "hook_id": None})
         ctx.candidate = stages.produce(ctx)
         try:
-            self._fire("post-validator", ctx, events)
+            self._fire_untimed("post-validator", ctx, events, stages)
         except HookRejection:
             return GraphRun(stages.invocation(), ctx.candidate, events, "rejected")
         events.append({"phase": "validate", "hook_id": None})

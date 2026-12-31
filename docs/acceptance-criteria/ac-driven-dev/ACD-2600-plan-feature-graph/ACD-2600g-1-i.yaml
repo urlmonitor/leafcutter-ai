@@ -1,0 +1,79 @@
+id: ACD-2600g-1-i
+title: "The tree plan counts the requirements already in the store, not only the ones the run adds"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the existing feature-level criterion ACD-2500a already has 4 behaviour criteria in the store
+  And a behavioral request plans 3 more behaviour criteria under ACD-2500a
+  When the tree is planned
+  Then the plan places 1 behaviour criterion under ACD-2500a and the other 2 under an added feature-level criterion
+  And the gate shows ACD-2500a with 4 existing and 1 planned, and the added feature-level criterion with 2 planned
+depends_on:
+  - ACD-2600g-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch treeSplit (the plan counts the existing parent's children)."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature_units.py
+    state: to_be_created
+it_requirements:
+  - "Existing children must be counted from the AC store in the run's workspace (derived from the parent's covered_by and the records' derived parent ids, excluding superseded records only if check_ac_limits.py excludes them), with the same counting rule check_ac_limits.py uses."
+  - "The count is read once when the tree is planned and kept in the plan's existing_count, so the gate and later checks use the same number."
+  - "Who plans the split on the behavioral route, where the product owner does not run, is open (see notes); the counting function must not depend on which role produced the planned records."
+test_intent:
+  - clause: the plan places 1 behaviour criterion under ACD-2500a and the other 2 under an added feature-level criterion
+    needs_test: true
+    reason: A plan that counts only the run's own records passes single-run tests and fails at the first commit under a populated parent.
+  - clause: the gate shows ACD-2500a with 4 existing and 1 planned, and the added feature-level criterion with 2 planned
+    needs_test: true
+    reason: The existing count is read from the store and shown to the person, and a wrong source would show zero.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  SOURCE: ACD-2600g notes G3: "The plan counts existing children in the store, not only
+  the run's own." Its own test because a plan that counts only the run's own records
+  passes every single-run test and fails at the first commit under a populated parent.
+  ACD-2500a is used as an illustrative existing L1 (its real child count is not
+  asserted).
+
+  OPEN (reported): on the behavioral route the product owner does not run (flow branch
+  behavioralRoute), yet the flow puts tree planning in authorPo / treeSplit. Who plans
+  the split on a behavioral run is not stated; the criteria say "the tree is planned"
+  without naming the role.
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node treeSplit.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: treeSplit
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

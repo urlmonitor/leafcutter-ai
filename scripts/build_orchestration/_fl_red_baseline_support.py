@@ -60,6 +60,7 @@ ARCHITECTURE: verify_red_baseline itself (and the ``_run_pytest_and_parse``
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -73,6 +74,7 @@ from _fl_common import (
 )
 from _fl_vitest_red import is_js_tag, js_file_declares, ts_tag_newly_added  # TQ-500f-3-vii
 from project_python import ProjectPython, pytest_unusable  # TQ-500f-3-vi
+from pytest_outcome_reader import _PYTEST_RUN_INCOMPLETE_SENTINEL
 
 
 class _RedBaselineGitError(Exception):
@@ -87,6 +89,12 @@ class _RedBaselineGitError(Exception):
 
 _RED_OUTCOMES: frozenset[str] = frozenset({"FAILED", "XFAIL"})
 _GREEN_OUTCOMES: frozenset[str] = frozenset({"PASSED", "XPASS"})
+
+# TQ-500f-3-viii: how done_proof's message of an unfinished run tells its cases apart.
+_TIME_LIMIT_WORDS = "timeout budget"
+_RETURNCODE_RE = re.compile(r"returncode (-?\d+)$")
+# pytest ends with these when a test file cannot be collected (2) or holds no test (5).
+_TEST_FILE_RETURNCODES = frozenset({"2", "5"})
 
 
 def _run_git_in(cwd: Path, args: list[str]) -> str:
@@ -393,8 +401,9 @@ def _red_baseline_verdict(
             Additive key; always present (``[]`` when unused or when no
             caller-supplied ``ac_root`` is given). Defaults to ``[]``.
         refusal: TQ-500f-3-vi — the operator-facing text of a
-            ``project_package_not_importable`` refusal. The ``refusal`` key is
-            present only when this is given.
+            ``project_package_not_importable`` refusal or (TQ-500f-3-viii) of a
+            run that gave no result per test. The ``refusal`` key is present
+            only when this is given.
 
     Returns:
         Dict with exactly the keys ``gate_passed``, ``reason``, ``red``,
@@ -435,6 +444,75 @@ def _interpreter_unusable_verdict(judge: ProjectPython) -> dict | None:
     if not pytest_unusable(judge):
         return None
     return _red_baseline_verdict(gate_passed=False, reason="test_interpreter_unusable")
+
+
+def _finished_run_verdict(
+    newly_added_tags: list[dict],
+    red: list[dict],
+    green_at_baseline: list[dict],
+    inconclusive: list[dict],
+    preexisting: list[dict],
+    refusal: str | None,
+) -> dict:
+    """The verdict once every special refusal is ruled out (BO-2400a-3-i).
+
+    Args:
+        newly_added_tags: Covers tags of the new tests, Python and TypeScript.
+        red: New tests classified red; one of them passes the gate.
+        green_at_baseline: New tests classified green.
+        inconclusive: New tests without a red or green outcome.
+        preexisting: Pre-existing tests, reported only.
+        refusal: The message of a run that gave no result per test, or ``None``.
+
+    Returns:
+        The verdict: passed, ``no_new_covering_tests``,
+        ``no_red_outcome_among_new_tests`` or ``all_new_tests_green_at_baseline``.
+    """
+    if not newly_added_tags:
+        return _red_baseline_verdict(
+            gate_passed=False, reason="no_new_covering_tests", preexisting=preexisting
+        )
+    reason = "no_red_outcome_among_new_tests" if inconclusive else "all_new_tests_green_at_baseline"
+    return _red_baseline_verdict(
+        gate_passed=bool(red),
+        reason=None if red else reason,
+        red=red,
+        green_at_baseline=green_at_baseline,
+        inconclusive=inconclusive,
+        preexisting=preexisting,
+        refusal=None if red else refusal,
+    )
+
+
+def _unfinished_run(new_tags: list[dict], pytest_results: dict[str, str]) -> tuple[str | None, str | None]:
+    """Say why the pytest run of the new tests did not finish (TQ-500f-3-viii).
+
+    Args:
+        new_tags: The newly-added Python covers tags; without one the run judged
+            no new test and there is nothing to refuse.
+        pytest_results: The run's outcomes, or done_proof's message of an
+            unfinished run.
+
+    Returns:
+        ``(reason, refusal)``. ``reason`` is ``test_run_timed_out`` or
+        ``test_run_unfinished``; ``None`` when the run finished or its test files
+        are at fault, so today's reason stands. ``refusal`` carries the message
+        of the run, ``None`` when it has none.
+    """
+    message = pytest_results.get(_PYTEST_RUN_INCOMPLETE_SENTINEL) if new_tags else None
+    if message is None:
+        return None, None
+    ended = _RETURNCODE_RE.search(message)
+    if _TIME_LIMIT_WORDS in message:
+        reason = "test_run_timed_out"
+    elif ended is not None and ended.group(1) not in _TEST_FILE_RETURNCODES:
+        reason = "test_run_unfinished"
+    else:
+        return None, f"pytest gave no result for the single tests: {message}"
+    return reason, (
+        "The new tests were not judged, so this says nothing about whether they "
+        f"are red: {message}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -720,4 +798,7 @@ def _classify_declared_reds(
 # - 2026-12-09 [python-coder/TQ-500f-3-vii]: TypeScript covers tags are
 #   partitioned at file level (ts_tag_newly_added), matched to declared names
 #   by file text, and refused through the new declared_nodeids argument.
+# - 2026-12-31 [python-coder/TQ-500f-3-viii]: _unfinished_run reads done_proof's message
+#   of an unfinished run; it was dropped and every new test read ERROR without a cause.
+#   _finished_run_verdict moved here from fast_lane.py, same verdicts.
 # ====================================================================

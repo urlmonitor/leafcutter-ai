@@ -1,0 +1,161 @@
+id: ACD-2600g-1
+title: "Before anything is written, the requirements are arranged to fit the tree limits and the person approves that arrangement at the gate"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Eight behaviours under one feature are split before writing
+    Given a strategic request whose planned behaviour criteria number 8 under the new feature-level criterion ACD-3200a
+    When the product owner plans the tree
+    Then the plan places at most 5 behaviour criteria under ACD-3200a and the remaining 3 under an added feature-level criterion ACD-3200b
+    And no planned feature-level criterion holds more than 5 behaviour criteria and no top-level criterion more than 7 feature-level criteria
+    And no limit override is part of the plan
+    And no behaviour criterion is written before the product-owner gate is answered
+
+  Scenario: The gate shows the split
+    Given the plan of the first scenario
+    When the product-owner gate is shown
+    Then it lists every planned unit with its parent and its planned count: ACD-3200a with 5 and ACD-3200b with 3
+    And when the person approves, exactly the product owner's criteria are committed
+
+  Scenario: No stage commit is refused for a tree limit after the person approved
+    Given the person approved the plan of the first scenario
+    When each later stage of the run is committed
+    Then no commit is refused by the tree-limit check
+    And each stage's drafted criteria are checked against the tree limits before that stage's gate is shown
+depends_on:
+  - ACD-2600g
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from step authorPo, branch treeSplit and step gatePo."
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+    relevance: "child_limit_override is a temporary escape hatch and must not be used to make a run fit."
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/plan_feature_units.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature_gates.py
+    state: to_be_created
+it_requirements:
+  - "The tree limits (more than 7 L1 per L0 and more than 5 L2 per L1 refused) must be read from the same source check_ac_limits.py enforces, never restated as constants in graph code, so the plan and the commit-time check cannot disagree."
+  - "The tree plan must be validated deterministically by the graph before the product-owner gate: every planned unit within the limits counting existing children in the store, and no child_limit_override in the plan; a plan that does not fit is an output rejected for its content (ADR-084 section 9.3), never committed."
+  - "Each later stage's drafted records must be checked against the same limits before that stage's gate is shown (and again on the proposal batch before ACS-1900 lands it), so no commit after approval is refused for a tree-limit reason."
+  - "The gate payload must list every planned unit with its parent, its existing count and its planned count; approving commits exactly the product owner's records."
+  - "Companion surface, not in this record's files: the product owner's answer needs a tree-plan section (templates/agents/product-owner.md and the DK-700a result shape); whether the plan comes from the agent or from a deterministic split of its answer is an open flow binding (authorPo). Tested with the scripted provider returning a plan."
+  - "Conflict to keep visible: what the gate offers when the pre-gate limit check fails is DK-900d-1-i's (edit and cancel, no approve), which conflicts with ACD-2600a-3-ii's repair path; do not implement both."
+test_intent:
+  - clause: the plan places at most 5 behaviour criteria under ACD-3200a and the remaining 3 under an added feature-level criterion ACD-3200b
+    needs_test: true
+    reason: The split is computed against the limits and an off-by-one in the comparison would put six under one parent.
+  - clause: no planned feature-level criterion holds more than 5 behaviour criteria and no top-level criterion more than 7 feature-level criteria
+    needs_test: true
+    reason: The plan validation must apply both limits, and checking only one would let the other fail at commit.
+  - clause: no limit override is part of the plan
+    needs_test: true
+    reason: An override would make the run fit by suspending the rule, which the validation must reject.
+  - clause: no behaviour criterion is written before the product-owner gate is answered
+    needs_test: true
+    reason: Writing before approval is the ordering defect that let JS runs commit unapproved shapes.
+  - clause: 'it lists every planned unit with its parent and its planned count: ACD-3200a with 5 and ACD-3200b with 3'
+    needs_test: true
+    reason: The payload is built from the plan and a missing field would hide the split from the person.
+  - clause: when the person approves, exactly the product owner's criteria are committed
+    needs_test: true
+    reason: The commit's file list must be the product owner's records only, which a broader add would exceed.
+  - clause: no commit is refused by the tree-limit check
+    needs_test: true
+    reason: A refused commit after approval is the JS defect (plan-feature.js:2602-2608) this record prevents.
+  - clause: each stage's drafted criteria are checked against the tree limits before that stage's gate is shown
+    needs_test: true
+    reason: The pre-gate check is ordering logic that the step log of each stage shows.
+delivers_to:
+  agent: python-coder
+  contract: "Approved tree plan in run state: {units: [{unit_id: str, parent_id: str (feature-level AC id, existing or added), existing_count: int, planned_count: int, flow_slice: {flow_id: str, nodes: [str]}|null}]}; ACD-2600g-2 runs one analyst and one test-design invocation per unit from this list."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600g-1-i
+  - ACD-2600g-1-ii
+implemented_by: []
+change_target:
+  - code
+  - prompt
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: step authorPo ("a tree plan in which no planned unit holds more than five
+  behaviour criteria and no top-level criterion more than seven feature-level
+  criteria"); branch treeSplit ("the plan places at most five under the existing parent
+  and the rest under an added feature-level parent, the gate shows that split before
+  anything is written, and no stage commit is refused by the limit check after
+  approval"); step gatePo ("the gate shows every planned unit with its parent and
+  planned count, approve leads to the commit of exactly those criteria").
+
+  SOURCE: ACD-2600g notes, G3 (decision 24). Limits per check_ac_limits.py (blocked at
+  child_count > limit); the split uses the ac-tree-split skill's patterns A (sibling L0)
+  and C (intermediate L1 split). The limits come from the AC-store configuration, not a
+  graph constant. Evidence: flow-derived ACs sit under the run's one parent_l1_id
+  (plan-feature.js:2486-2491); a refused stage commit ends the run after the person
+  approved (:2602-2608).
+
+  ASSUMPTION (logged): "checked again on the proposal batch before ACS-1900 lands it"
+  (L1 notes) is expressed as "checked before that stage's gate is shown"; what the gate
+  offers when that check fails is DK-900d-1-i's (edit / cancel, no approve), which
+  conflicts with ACD-2600a-3-ii's repair path (reported).
+
+  EDGE CASE: existing children in the store are counted (ACD-2600g-1-i).
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow nodes authorPo,
+  treeSplit and gatePo.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: authorPo
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+      - Request
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gatePo
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: treeSplit
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,232 @@
+id: BO-4500a-6-i
+title: "A cherry-pick or a revert in progress is held to the same rule as a merge, and the refusal says which one it is"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-6.yaml"
+criteria: |
+  Given a cherry-pick onto feature/x of a commit that changes a.py and b.py stopped on a conflict
+    in a.py, and a person has resolved a.py and marked it resolved,
+  When a caller asks the shared commit step to commit exactly a.py,
+  Then the answer is refused with a reason naming a cherry-pick in progress, and lists b.py as
+    missing,
+  And no commit is recorded and the cherry-pick is still in progress on the same commit.
+
+  Given the same workspace,
+  When the caller names a.py and b.py and every check passes,
+  Then the answer is committed, the new commit has feature/x's previous commit as its only parent
+    and holds both files, and no cherry-pick is in progress any more.
+
+  Given a revert on feature/x of a commit that changed a.py and b.py stopped on a conflict in
+    a.py, and a person has resolved a.py and marked it resolved,
+  When a caller asks the step to commit exactly a.py,
+  Then the answer is refused with a reason naming a revert in progress, and lists b.py as missing,
+  And no commit is recorded and the revert is still in progress on the same commit.
+
+  Given the same revert,
+  When the caller names a.py and b.py and every check passes,
+  Then the answer is committed, the new commit has one parent and holds both files, and no revert
+    is in progress any more.
+depends_on: [BO-4500a-6]
+doc_links:
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261222-commit-step-drops-main-on-a-partial-merge-commit.md
+    relationship: describes
+    status: exists
+    relevance: "Fix direction names all three operations: merge, cherry-pick and revert."
+  - path: docs/reference/shared-commit-step.md
+    relationship: modifies
+    status: exists
+    relevance: "The step's reference page. Any new reason code or answer key is added here in the same change."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/commit_step_operation.py
+    state: to_be_created
+  - path: docs/reference/shared-commit-step.md
+    state: existing
+it_requirements:
+  - >-
+    A cherry-pick or a revert in progress is refused with the same code as a merge,
+    policy_operation_paths_missing. operation is cherry-pick or revert, the reason text names that
+    operation, and missing_paths has the same meaning as in BO-4500a-6. No new code or key is
+    added.
+  - >-
+    Brought in means what applying, or undoing, that one commit on the branch's last commit
+    changes or leaves in conflict. It is not every difference between that commit and the branch.
+  - >-
+    The commit keeps the author git records for the operation: concluding a cherry-pick through
+    the step keeps the picked commit's author, as concluding it with git does.
+  - >-
+    When the operation is one of a series, the step concludes only the current commit. It neither
+    continues nor discards the rest of the series.
+  - >-
+    The reference page states that the rule covers all three operations.
+  - >-
+    Errors are handled per the project error handling policy: every failure ends in the one JSON
+    answer, with diagnostics on standard error only.
+test_intent:
+  - clause: >-
+      the answer is refused with a reason naming a cherry-pick in progress, and lists b.py as
+      missing
+    needs_test: true
+    reason: "A cherry-pick is recorded by git separately from a merge, so a merge-only guard would miss it."
+  - clause: >-
+      no commit is recorded and the cherry-pick is still in progress on the same commit
+    needs_test: true
+    reason: "A refusal that ended the cherry-pick would lose the person's resolution."
+  - clause: >-
+      the answer is committed, the new commit has feature/x's previous commit as its only parent
+      and holds both files, and no cherry-pick is in progress any more
+    needs_test: true
+    reason: "A complete cherry-pick must go through as an ordinary one-parent commit and be finished afterwards."
+  - clause: >-
+      the answer is refused with a reason naming a revert in progress, and lists b.py as missing
+    needs_test: true
+    reason: "A revert is a third, separately recorded state, and its brought-in files are computed in the opposite direction."
+  - clause: >-
+      no commit is recorded and the revert is still in progress on the same commit
+    needs_test: true
+    reason: "A refusal that ended the revert would lose the person's resolution."
+  - clause: >-
+      the answer is committed, the new commit has one parent and holds both files, and no revert
+      is in progress any more
+    needs_test: true
+    reason: "A complete revert must go through as an ordinary one-parent commit and be finished afterwards."
+test_spec:
+  - name: test_cherry_pick_is_refused_until_every_picked_file_is_named
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "The side branch first commits c.py, then a commit changing a.py and b.py (author differs from the committer); only the second is picked and stops on a.py. Naming a.py: refused, policy_operation_paths_missing, operation cherry-pick, missing_paths == ['b.py'] (not c.py), reason names the cherry-pick."
+    proves_clause: "the answer is refused with a reason naming a cherry-pick in progress, and lists b.py as missing"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+    must_catch:
+      - "revert the fix"
+      - "drop the CHERRY_PICK_HEAD condition"
+      - "the gate always allows"
+      - "take every difference between the picked commit and the branch as brought in"
+  - name: test_cherry_pick_is_refused_until_every_picked_file_is_named
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "HEAD and CHERRY_PICK_HEAD are unchanged after the refusal."
+    proves_clause: "no commit is recorded and the cherry-pick is still in progress on the same commit"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+  - name: test_cherry_pick_is_refused_until_every_picked_file_is_named
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Second CLI call naming a.py and b.py: committed, one parent (previous tip), both files hold the expected content, CHERRY_PICK_HEAD gone, author is the picked commit's author."
+    proves_clause: "the answer is committed, the new commit has feature/x's previous commit as its only parent and holds both files, and no cherry-pick is in progress any more"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+  - name: test_revert_is_refused_until_every_reverted_file_is_named
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Revert of an earlier commit that changed a.py and b.py, stopped on a.py and resolved. Naming a.py: refused, operation revert, missing_paths == ['b.py']."
+    proves_clause: "the answer is refused with a reason naming a revert in progress, and lists b.py as missing"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+    must_catch:
+      - "revert the fix"
+      - "drop the REVERT_HEAD condition"
+      - "the gate always allows"
+      - "compute the revert's brought-in files in the cherry-pick direction"
+  - name: test_revert_is_refused_until_every_reverted_file_is_named
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "HEAD and REVERT_HEAD are unchanged after the refusal."
+    proves_clause: "no commit is recorded and the revert is still in progress on the same commit"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+  - name: test_revert_is_refused_until_every_reverted_file_is_named
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Naming a.py and b.py: committed, one parent, both files reverted as resolved, REVERT_HEAD gone."
+    proves_clause: "the answer is committed, the new commit has one parent and holds both files, and no revert is in progress any more"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - templates/scripts/commit_step_base.py
+  - templates/scripts/commit_step_config.py
+  - config/commit_step.json
+  - docs/reference/shared-commit-step.md
+  - docs/reference/shared-blocks.md
+  - unit_tests/build_orchestration/_commit_step_support.py
+  - unit_tests/build_orchestration/_bo4500a3_support.py
+  - unit_tests/build_orchestration/_bo4500a4_support.py
+  - unit_tests/build_orchestration/conftest.py
+  - unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+  - unit_tests/build_orchestration/test_bo4500a_5_xi_commit_in_workspace.py
+  - unit_tests/reference/test_bo4500a_4_vi_shared_commit_step_reference.py
+file_findings:
+  - file: docs/reference/shared-commit-step.md
+    verdict: describes, does not implement
+    line_range: 57-277
+    found_in: null
+    reason: "It documents the answer keys, reason codes, rules and example answers of the step but implements none of them."
+    decision:
+      choice: assignment stands
+      reason: "The page only has to state that the rule covers cherry-pick and revert too, so it stays with python-coder, who extends the behaviour."
+      by: it-po
+file_findings_opened_files:
+  - docs/reference/shared-commit-step.md
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500a-6
+    contract: >-
+      The rule that a commit made during an operation holds every file the operation brought in, or
+      is refused as refused / policy_operation_paths_missing. Answer keys: operation (string merge |
+      cherry-pick | revert, or null) and missing_paths (sorted list of repo-relative POSIX path
+      strings, [] when none). The lookup and the coverage rule are in
+      templates/scripts/commit_step_operation.py.
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
+superseded_by: null
+covered_by: []
+implemented_by:
+  - templates/scripts/commit_changes.py
+  - templates/scripts/commit_step_operation.py
+  - templates/scripts/commit_step_base.py
+  - config/commit_step.json
+notes: |
+  A partial cherry-pick or revert has one parent, so its loss does not show in the commit's
+  parents: the operation simply looks finished while half of it is missing.
+
+  Wrong version this catches: only a merge is detected.

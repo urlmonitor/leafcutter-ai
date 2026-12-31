@@ -1,0 +1,63 @@
+id: ACS-1900b
+title: "Only the drafts the agent proposed can land; one that is not part of the proposal, or changed since the agent wrote it, is turned away."
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Only the drafts the agent proposed can land; one that is not part of the proposal, or
+  changed since the agent wrote it, is turned away.
+
+  A batch lands whole or not at all: if any part of it cannot land, none of it does and
+  your project is left exactly as it was.
+depends_on:
+  - ACS-1900
+  - ACS-1900a
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by:
+- reason: 'reworded for decision 38 (drafts are placed in the workspace before review):
+    only the drafts the agent proposed can land, and one changed since the agent wrote
+    it is turned away.'
+  date: '2026-12-22'
+  by: product-owner
+  directed_by: user
+superseded_by: null
+covered_by:
+  - ACS-1900b-1
+  - ACS-1900b-2
+  - ACS-1900b-3
+  - ACS-1900b-4
+  - ACS-1900b-5
+implemented_by: []
+documentation_triggers:
+  - reference-doc
+change_target: code
+risk_surface: safety
+notes: |
+  FOR BA/IT-PO
+
+  Refusals the BA should decompose (each proved by running the step on an adversarial
+  batch, per CLAUDE.md "Verify Behaviorally, Not by Grep"):
+    - a file in the batch folder that is not in the validated manifest;
+    - a file whose content hash differs from the one the agent wrote into its proposal
+      (changed since the agent wrote it);
+    - a target path outside the AC store or the product-truth tree, or escaping the
+      workspace (.., absolute path, symlink);
+    - an unvalidated batch (no passing record-schema check for it; the rule check
+      runs after this step, before the gate);
+    - a target that would overwrite an existing record the batch did not declare as
+      an amendment.
+  All-or-nothing: on any refusal or I/O error the workspace is unchanged, with no
+  partial file and no stray temp file (atomic temp + os.replace per file, staged so a
+  late failure rolls back earlier files). Never writes work_status (decision 7).

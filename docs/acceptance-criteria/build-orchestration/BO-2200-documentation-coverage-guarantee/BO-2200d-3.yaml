@@ -43,13 +43,18 @@ it_requirements: |
 delivers_to: null
 expects_from: null
 test_required: false
+test_rationale: "Diagram only: the deliverable is docs/architecture/diagrams/c3-004-documentation-coverage-phase-flow-sequence.md. A sequence diagram has no behaviour a test could exercise."
 notes: |
   Test rationale: Diagram authoring (change_target: docs) — a sequence diagram has no executable surface to
   unit-test. Created to satisfy the S7b documentation gate for the sequence-diagram
   documentation_trigger on the BO-2200b/BO-2200d parent L1s.
 origin_agent: it-po
 created: 2026-07-15
-amended_by: []
+amended_by:
+  - action: amended
+    agent: BrainCandy
+    date: '2026-12-23'
+    reason: "Added the missing test_rationale; the deliverable exists and meets the criteria."
 superseded_by: null
 covered_by: []
 implemented_by:

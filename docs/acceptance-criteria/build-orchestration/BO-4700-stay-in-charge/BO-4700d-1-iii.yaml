@@ -1,0 +1,115 @@
+id: BO-4700d-1-iii
+title: "Stage 3: When no priority leads to the wanted place, the preview says so and names the nearest place that can be reached"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the four runs of BO-4700d-1,
+  And case A: the wanted place of isolated-ba-evaluation-20261220 is place 2, between two high runs,
+  And case B: the 35 criteria of wf_9e362833-4f2 are critical instead of high, and the wanted place of
+    isolated-ba-evaluation-20261220 is the top,
+  When any caller asks in each case what the move would need,
+  Then in case A the preview says that no priority leads to place 2, and names place 1 with the priority
+    critical as the nearest place that can be reached,
+  And in case B it says that no priority leads to place 1, because a raised run stands behind the runs
+    that are already critical, and names place 2 with the priority critical as the nearest,
+  And in neither case does it give the wanted place as the new place, or name a file, a branch, a pull
+    request or another run as moving,
+  And asking for the named priority critical then gives the full preview with exactly the named place.
+depends_on:
+  - BO-4700d-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node request-priority-change."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/priority_preview.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - The new places come from the one order function of the run list (BO-4600f-2, BO-4700d-3), fed with the changed
+    priority; the preview has no order rule of its own.
+  - 'The preview only reads: it changes no criteria file, creates no branch, commit or pull request and calls no
+    hosting service.'
+  - Nearest means the smallest distance in places; at equal distance the better place is named.
+test_intent:
+  - clause: in case A the preview says that no priority leads to place 2, and names place 1 with the priority critical
+      as the nearest place that can be reached
+    needs_test: true
+    reason: A place no priority reaches must not be promised.
+  - clause: in case B it says that no priority leads to place 1, because a raised run stands behind the runs that
+      are already critical, and names place 2 with the priority critical as the nearest
+    needs_test: true
+    reason: A raised run stands behind the critical ones, so even place 1 can be out of reach.
+  - clause: in neither case does it give the wanted place as the new place, or name a file, a branch, a pull request
+      or another run as moving
+    needs_test: true
+    reason: Naming files or moves for an unreachable place would describe a change that does not exist.
+  - clause: asking for the named priority critical then gives the full preview with exactly the named place
+    needs_test: true
+    reason: The named way out has to work as described.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700d-2
+    contract: 'The answer without a new place: the wanted place, the reason, and nearest {queue_position: int, priority:
+      critical|high|medium|low}; no files, branch, pull request or displaced runs.'
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - User decision 2026-12-23. In case A critical leads to place 1, high to place 4 (the end of the high
+    runs) and low to a place behind the medium runs; place 1 is the nearest to place 2.
+  - ASSUMPTION: when two reachable places are equally near, the one with the smaller change of priority
+    is named. When the run's own place is the nearest, the preview says that it stays where it is.
+  - Own test: taking over the priority of the run on the wanted place, as the mock data does, promises
+    place 2 for high and the list then gives place 4.
+  IT-PO (2026-12-23):
+  - No criterion settles a tie for the nearest place; the better place is used.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: request-priority-change
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

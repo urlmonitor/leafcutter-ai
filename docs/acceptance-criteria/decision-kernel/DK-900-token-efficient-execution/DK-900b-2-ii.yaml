@@ -1,0 +1,227 @@
+id: DK-900b-2-ii
+title: "Each model step runs on the model size set for it, and the run shows the size asked for next to the model that answered"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the settings of build run gr-build-0301 give the implement step the size smart
+    and the prepare-wrong-versions step the size standard,
+  And for Claude smart stands for the model opus and standard for the model sonnet,
+    both with medium effort,
+  When both steps run on Claude,
+  Then the implement step's call asks for opus and the prepare-wrong-versions step's
+    call asks for sonnet, each with medium effort,
+  And the record of the prepare-wrong-versions step shows the size standard, the
+    requested model sonnet and the requested effort medium, and separately the model
+    that answered, "claude-sonnet-5-5",
+  And when Claude's reply names no model, the model that answered is shown as unknown
+    and never filled in from the request,
+  And a planning run applies the sizes of its steps in the same way,
+  And a step on the offline stand-in asks for no model and records none as requested,
+  And with the shipped settings every model step of build and planning runs asks for
+    the size standard.
+depends_on:
+  - DK-900b-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 2.3: provider and model tier come from configuration; graph code names no model.'
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900c-1.yaml
+    relationship: related
+    status: exists
+    relevance: The usage record that already names the model that answered.
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/contracts/capability.py
+    state: existing
+  - path: kernel/graphs/model_steps.json
+    state: existing
+  - path: kernel/graphs/model_step_settings.py
+    state: existing
+  - path: kernel/graphs/model_step.py
+    state: existing
+  - path: kernel/graphs/runtime.py
+    state: existing
+  - path: kernel/standalone_agent/graph_node.py
+    state: existing
+  - path: kernel/standalone_agent/runner.py
+    state: existing
+  - path: kernel/standalone_agent/ba/claude.py
+    state: existing
+  - path: kernel/standalone_agent/ba/claude_host.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_authors.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/authors.py
+    state: existing
+  - path: kernel/persistence/step_run.py
+    state: existing
+  - path: kernel/observability/call_record.py
+    state: existing
+  - path: kernel/observability/run_usage.py
+    state: existing
+it_requirements:
+  - 'Shipped sizes (user decision 2026-12-28): default.model_tier in kernel/graphs/model_steps.json stays standard and no step sets its own size.'
+  - 'The meaning of a size is configuration: a block models in kernel/graphs/model_steps.json, per provider and size {model, effort}. Shipped for claude: fast = haiku, standard = sonnet, smart = opus, each with effort medium. No model name in graph code (ADR-084 section 2.3). An override file may replace single sizes of single providers.'
+  - 'The request is one value, RequestedModel(tier: str, model: str, effort: str or None) in kernel/contracts/capability.py. StepSettings gets requested: RequestedModel or None, default None, so callers that build StepSettings by hand keep working.'
+  - 'The value is handed down the existing path as the optional argument model: run_model_step, run_via_graph_node (with its graph state key), run_assignment, admit_assignment, LiveContext.model, run_installed_role, run_claude. run_provider stays unchanged. leafcutter agent run has no step and requests no model, as today.'
+  - 'run_claude adds --model and, if set, --effort only when a model is requested. The process gets a copy of the environment without CLAUDE_CODE_EFFORT_LEVEL, because that variable beats the flag; the environment of the kernel itself is not changed.'
+  - 'Provider scripted: no lookup, requested is None, any size word stays allowed. Provider codex: no block and no lookup, so the existing refusal by name in kernel/standalone_agent/providers.py stays the one the person sees.'
+  - 'StepServed gets requested: RequestedModel or None. It is left out of the JSON when unset, so older records load and keep their bytes. read_records and the rows of breakdown get requested_tier, requested_model and requested_effort next to model_id, which stays the model that answered.'
+  - 'The record written at the launch and the record of a failed call (kernel/observability/call_record.py) carry the request too, so a killed or refused call also shows what was asked for.'
+  - 'The effort is shown as requested only, never as confirmed: the reply does not report it.'
+  - 'No new file in kernel/graphs (it is at its limit), and kernel/graphs/runtime.py (379 lines) and kernel/standalone_agent/ba/claude_host.py (340 lines) stay under the 400-line limit.'
+  - 'The headers of kernel/graphs/model_step.py and kernel/graphs/model_step_settings.py say today that the tier is recorded but not applied; they must be corrected in the same change.'
+  - 'Must be provable offline: tests replace only the claude process (claude_host.find_claude and claude_host.subprocess). No live call, no credentials.'
+test_intent:
+  - clause: the implement step's call asks for opus and the prepare-wrong-versions step's call asks for sonnet, each with medium effort
+    needs_test: true
+    reason: Today the size is read and then dropped, so only the arguments of the real process call prove that it takes effect.
+  - clause: the record of the prepare-wrong-versions step shows the size standard, the requested model sonnet and the requested effort medium, and separately the model that answered, "claude-sonnet-5-5"
+    needs_test: true
+    reason: Requested and answering model are two facts, and a record that mixes them would hide a switch.
+  - clause: when Claude's reply names no model, the model that answered is shown as unknown and never filled in from the request
+    needs_test: true
+    reason: Filling the gap from the request would look like a confirmation nobody gave.
+  - clause: a planning run applies the sizes of its steps in the same way
+    needs_test: true
+    reason: Planning steps use their own authors, so the size can be lost there while build steps are right.
+  - clause: a step on the offline stand-in asks for no model and records none as requested
+    needs_test: true
+    reason: A request recorded for a call that used no model would be false.
+  - clause: with the shipped settings every model step of build and planning runs asks for the size standard
+    needs_test: true
+    reason: The shipped file decides the cost of every run, and one forgotten step entry would silently run on another size.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-900b-2-iii
+    contract: 'RequestedModel {tier: str, model: str, effort: str|null} of a live model step, known before the call, at run_claude and on the step record (StepServed.requested, null when no model is requested).'
+expects_from:
+  ac_id: DK-900b-2
+  contract: 'The settings of a model step read from configuration: StepSettings with provider (str) and model_tier (str), resolved per step id.'
+origin_agent: it-po
+created: 2026-12-28
+amended_by:
+  - reason: 'Written from the lane design "Model size per step takes effect". User decision (2026-12-28): the shipped starting size is standard, not smart; the last criterion clause states it.'
+    date: '2026-12-28'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  USER DECISION (2026-12-28): every step starts on the medium size, standard (Claude: sonnet, medium
+  effort). The design had proposed smart. Until now every step ran on the account's default model
+  (run gr-build-09504412: claude-opus-5-5), so this change moves all steps from Opus to Sonnet.
+  BOUNDARY: the size is set per step id, never per role. DK-700a-5-iv (role templates and
+  leafcutter agent run) is not part of this record.
+  LIMIT: no run command or run page shows the model yet; it is visible in result.json and in the
+  breakdown.
+  EXISTING TESTS that use provider claude with an invented size need a real one:
+  tests/kernel/integration/model_step/test_dk_900b_2_model_step_context.py and
+  tests/kernel/integration/planning_run/test_dk_900c_usage_rejected.py.
+test_spec:
+  - name: test_each_steps_call_asks_for_the_model_and_effort_of_its_size
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "In test_dk_900b_2_ii_size_takes_effect.py: both steps run through run_model_step_once with an override file (implement smart, prepare_wrong_versions standard) and a stand-in for the claude process; assert the exact --model and --effort values: opus and medium, sonnet and medium."
+    proves_clause: "the implement step's call asks for opus and the prepare-wrong-versions step's call asks for sonnet, each with medium effort"
+    code_file: kernel/graphs/model_step.py
+    must_catch:
+      - "every step uses the default size"
+      - "the models of smart and standard are swapped"
+    in_scope_files:
+      - kernel/graphs/model_step_settings.py
+      - kernel/graphs/model_steps.json
+  - name: test_effort_level_of_the_parent_environment_does_not_reach_the_process
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "Same file: CLAUDE_CODE_EFFORT_LEVEL=low is set in the parent; the environment passed to the process lacks it, --effort is medium, and the parent's own environment still holds it."
+    proves_clause: "the implement step's call asks for opus and the prepare-wrong-versions step's call asks for sonnet, each with medium effort"
+    code_file: kernel/standalone_agent/ba/claude_host.py
+  - name: test_record_shows_requested_size_model_and_effort_beside_the_answering_model
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: "Same file: the reply names claude-sonnet-5-5; result.json re-read with a new store shows requested standard, sonnet, medium and usage model_id claude-sonnet-5-5; the breakdown row shows requested_tier, requested_model, requested_effort and model_id."
+    proves_clause: 'the record of the prepare-wrong-versions step shows the size standard, the requested model sonnet and the requested effort medium, and separately the model that answered, "claude-sonnet-5-5"'
+    code_file: kernel/observability/run_usage.py
+  - name: test_step_record_without_a_request_loads_and_dumps_unchanged
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "Same file: a stored step record from before this change, without requested, loads and dumps to the same JSON; read_records shows its three requested fields as null."
+    proves_clause: 'the record of the prepare-wrong-versions step shows the size standard, the requested model sonnet and the requested effort medium, and separately the model that answered, "claude-sonnet-5-5"'
+    code_file: kernel/persistence/step_run.py
+  - name: test_reply_without_a_model_leaves_the_answering_model_unknown
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same file: the reply has no modelUsage; the answer is accepted, model_id is None and requested still says standard, sonnet, medium."
+    proves_clause: "when Claude's reply names no model, the model that answered is shown as unknown and never filled in from the request"
+    code_file: kernel/observability/run_usage.py
+    must_catch:
+      - "the unknown answering model is filled in from the request"
+    in_scope_files:
+      - kernel/standalone_agent/ba/claude_host.py
+      - kernel/observability/run_usage.py
+      - kernel/graphs/model_step.py
+  - name: test_planning_step_call_carries_its_size
+    target_dir: tests/kernel/integration/planning_run/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "In test_dk_900b_2_ii_planning_size.py: a planning run is started with settings that give triage the size smart and provider claude; the process stand-in sees --model opus and --effort medium for the triage call, and the step's record shows the request."
+    proves_clause: "a planning run applies the sizes of its steps in the same way"
+    code_file: kernel/standalone_agent/families/planning/authors.py
+  - name: test_offline_stand_in_requests_and_records_no_model
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In test_dk_900b_2_ii_size_takes_effect.py: a scripted step with an invented size word runs; its settings hold requested None and its result.json has no key requested."
+    proves_clause: "a step on the offline stand-in asks for no model and records none as requested"
+    code_file: kernel/graphs/model_step_settings.py
+  - name: test_every_shipped_model_step_asks_for_the_size_standard
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Same file: with the shipped model_steps.json and no override, every model step id of the build route and of the planning route, taken from the routes and not from a list in the test where they expose them, resolves to standard, sonnet, medium."
+    proves_clause: "with the shipped settings every model step of build and planning runs asks for the size standard"
+    code_file: kernel/graphs/model_steps.json
+test_design_authorship:
+  step: lane-design-with-it-po
+  date: "2026-12-28"
+test_design_opened_files:
+  - kernel/graphs/model_step_settings.py
+  - kernel/graphs/model_steps.json
+  - kernel/persistence/step_run.py
+  - kernel/observability/call_record.py
+  - kernel/standalone_agent/ba/claude_host.py
+  - kernel/standalone_agent/ba/claude_usage.py
+  - tests/kernel/run_usage_support.py

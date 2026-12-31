@@ -1,0 +1,168 @@
+id: BO-4600e-3-i
+title: "An agent's question for a person is not a failure: it opens a gate, uses none of the retry limit, and the same agent run continues with the answer"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the retry limit setting is 2,
+  And on attempt 1 the step design-tests of planning run pf-20261222-9a07 returns a waiting result
+    asking a person "Should the provider-unavailable case be covered by an offline test or by a
+    labelled live run?",
+  When the run handles the result,
+  Then a gate opens showing that question to the person,
+  And the run records no open failure for the step,
+  And design-tests is still on attempt 1 and none of the retry limit is used,
+  And when the person answers "offline test", the same design-tests run continues with that
+    answer, still as attempt 1, and no attempt 2 folder is made.
+depends_on:
+  - BO-4600e-3
+  - DK-900a-1
+  - DK-900a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Branch failureGate's condition sends only a waiting result with no one to route it to to the failure gate; a routable question is the gate path beside it."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 9.3, WAITING with a routable addressee: not a failure; the continuation is not a retry and does not count toward the retry limit (9.9)."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600e-3
+    contract: "The retry counter and attempt folders the question must not touch."
+  - ac_id: DK-900a-2
+    contract: "The answer continues the same specialist run."
+declared_files:
+  - path: kernel/graphs/failure_handling.py
+    state: to_be_created
+it_requirements:
+  - "A WAITING result whose requests the graph can all deliver (a person through a gate, or a role in the installed role catalog) records no NodeFailure, uses no retry and makes no new attempt folder; the answer continues the same specialist run through a Continuation with resume_reason interaction_answered (ADR-084 section 9.3)."
+  - "Whether an addressee is routable is decided from the typed requests and the installed role catalog, never from the question text."
+  - "The gate is raised through the shared interaction core (DK-900f-5), so the answer goes through the same submission check as every other gate."
+test_intent:
+  - clause: >-
+      a gate opens showing that question to the person
+    needs_test: true
+    reason: "A routable question must reach a person and not the failure gate, which only the opened interaction shows."
+  - clause: >-
+      the run records no open failure for the step
+    needs_test: true
+    reason: "Recording every non-completed result as a failure is the obvious wrong rule, visible in run.json."
+  - clause: >-
+      design-tests is still on attempt 1 and none of the retry limit is used
+    needs_test: true
+    reason: "Counting the question as an attempt would shrink the retry budget, which the attempt counter shows."
+  - clause: >-
+      when the person answers "offline test", the same design-tests run continues with that answer, still as attempt 1, and no attempt 2 folder is made
+    needs_test: true
+    reason: "A continuation implemented as a retry makes an attempt 2 folder and loses the specialist's state."
+test_spec:
+  - name: test_routable_waiting_result_opens_a_gate_showing_the_question
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A WAITING result from design-tests with a person addressee opens a gate through the shared interaction core; the interaction file holds the question text."
+    proves_clause: "a gate opens showing that question to the person"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_routable_waiting_result_records_no_open_failure
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "run.json has no open failure for design-tests while the gate waits; routability is decided from typed requests and the role catalog, not text."
+    proves_clause: "the run records no open failure for the step"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_question_keeps_attempt_one_and_uses_none_of_the_retry_limit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With limit 2, the attempt counter is still 1 and the retry budget is unchanged while the gate waits."
+    proves_clause: "design-tests is still on attempt 1 and none of the retry limit is used"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_answer_continues_the_same_specialist_run_still_as_attempt_one
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Answering offline test through the submission check resumes through a Continuation with resume_reason interaction_answered; the answer reaches the specialist, the attempt is still 1 and no attempt-2 folder exists."
+    proves_clause: "when the person answers \"offline test\", the same design-tests run continues with that answer, still as attempt 1, and no attempt 2 folder is made"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_waiting_question_gate_is_reachable_through_a_real_graph_run
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive a real compiled graph with the scripted provider returning a routable WAITING result; the run command's status subprocess shows a waiting run with the pending question."
+    proves_clause: "a gate opens showing that question to the person"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/failure_handling.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22; moved here from ACD-2600c-1-i under decision 39,
+  because the rule is route-neutral).
+  - Section 9.3 (decision 34): a WAITING result that names a routable addressee opens a gate;
+    its answer continues the same specialist run through a Continuation (resume_reason
+    interaction_answered) and does not count toward the retry limit. No NodeFailure is
+    recorded.
+  - Own test: the obvious implementation counts every non-COMPLETED result as an attempt and
+    would make an attempt 2 folder here.
+  - DK (cited): DK-900a-1 (a question pauses the run as waiting with its open item), DK-900a-2
+    (the answer continues the same run). This AC adds only that no failure is recorded and no
+    retry is spent.
+  - The handback-to-another-role case (resume_reason children_done) is the same rule; on
+    plan-feature it is the test designer's hand-back to the IT product owner, which ACD-2500
+    owns (flow branch itpoHandback), so it is not restated.
+  - The flow has no node of its own for "waiting with an addressee"; it is linked from
+    failureGate, whose condition draws the line between the two kinds of waiting result.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: failureGate
+    node_kind: branch
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reply of a standalone test-breaker (TQ-500g-1-iv), success or failed shape",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "anomalies"
+  ],
+  "properties": {
+    "status": {
+      "const": "failed"
+    },
+    "blocker_summary": {
+      "type": "string"
+    },
+    "work_key": {
+      "type": "string"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "status"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replacements": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "anomalies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "if": {
+    "required": [
+      "status"
+    ]
+  },
+  "then": {
+    "required": [
+      "blocker_summary"
+    ]
+  },
+  "else": {
+    "required": [
+      "work_key",
+      "entries"
+    ]
+  }
+}

@@ -526,6 +526,19 @@
         "skills_system",
         "commit_guardian"
       ]
+    },
+    {
+      "id": "graph-query",
+      "name": "Graph Query",
+      "portable": true,
+      "domain": null,
+      "template_path": "leafcutter/templates/skills/graph-query/",
+      "dependencies": [],
+      "description": "Ask the published Neo4j project graph with one command which tests cover an AC, which ADRs govern a component, what depends on an AC and what sits below an AC. Needs no request file and no environment variables; the answer names the project version it came from.",
+      "components": [
+        "skills_system",
+        "knowledge_management"
+      ]
     }
   ]
 }

@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PriorityChange illustrative mock-record design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/work-hub.mock.json entities.PriorityChange (field descriptions and stored records, v2). Design only: no Atlas work view, run-list answer or runtime validation with this shape exists. Atlas shows these values as the run command answers them and computes none of them. A field marked NO AC YET has no acceptance criterion yet. Rules between fields are the dataset's invariants and are not checked here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "pc-NN"
+    },
+    "run_id": {
+      "type": "string",
+      "description": "WorkflowRun.id"
+    },
+    "gesture": {
+      "type": "string",
+      "description": "enum: dropdown | move_to_top | move_to_bottom | drag",
+      "enum": [
+        "dropdown",
+        "move_to_top",
+        "move_to_bottom",
+        "drag"
+      ]
+    },
+    "from_priority": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "priority | null",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        null
+      ]
+    },
+    "to_priority": {
+      "type": "string",
+      "description": "priority",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "rule": {
+      "type": "string",
+      "description": "string: raise -> end of new group; lower -> top of new group; move to top/bottom or drag -> adopt the displaced neighbour's priority"
+    },
+    "queue_position_before": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "integer | null: null for a finished run"
+    },
+    "queue_position_after": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "integer | null: null for a finished run"
+    },
+    "ac_files_to_edit": {
+      "type": "integer",
+      "description": "integer: AC files whose priority line would change"
+    },
+    "ac_file_sample": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: one of those AC files"
+    },
+    "edit": {
+      "type": "string",
+      "description": "string"
+    },
+    "target_branch": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null"
+    },
+    "needs_pr": {
+      "type": "boolean",
+      "description": "boolean"
+    },
+    "pr": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: the pull request the edit would need"
+    },
+    "state": {
+      "type": "string",
+      "description": "enum: preview | refused: a preview writes nothing. NO AC YET.",
+      "enum": [
+        "preview",
+        "refused"
+      ]
+    },
+    "refused_reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: set only when refused"
+    },
+    "displaced": {
+      "type": "array",
+      "description": "[{run_id, from, to}] other queue runs whose rank shifts",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "from": {
+            "type": "integer"
+          },
+          "to": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "from",
+          "to"
+        ]
+      }
+    }
+  },
+  "required": [
+    "id",
+    "run_id",
+    "gesture",
+    "from_priority",
+    "to_priority",
+    "rule",
+    "queue_position_before",
+    "queue_position_after",
+    "ac_files_to_edit",
+    "ac_file_sample",
+    "edit",
+    "target_branch",
+    "needs_pr",
+    "pr",
+    "state",
+    "refused_reason",
+    "displaced"
+  ]
+}

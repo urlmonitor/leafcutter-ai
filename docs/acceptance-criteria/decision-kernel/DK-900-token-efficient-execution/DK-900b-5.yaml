@@ -15,8 +15,9 @@ criteria: |
   Given the build run of DK-900b-1, DK-900b-2 and DK-900b-3,
   When the component diagram is produced,
   Then it shows the run with its code steps (assemble context, red gate, green gate,
-    wrong-version check, commit, push, merge watch) and its two model steps (write
-    failing tests, implement) as separate groups,
+    changelog entry, knowledge staging, wrong-version check, mark done, commit, catch
+    up with main, push, merge watch) and its four model steps (write failing tests,
+    implement, review, prepare wrong versions) as separate groups,
   And it shows the recorded run state the model steps start from, the existing
     scripted gates the gate steps call, and the shared commit and delivery steps the
     commit and push steps call,
@@ -76,6 +77,9 @@ amended_by:
   - reason: 'ADR-086 §5.1 alignment (2026-12-22): note added that the two-model-step grouping depends on the stage A roles decision (needs BA); roadmap_phase set to phase_langgraph_migration. Criteria unchanged.'
     date: '2026-12-22'
     by: adr-alignment
+  - reason: 'ADR-086 §5.1 parity: the diagram''s groups follow DK-900b-1''s re-authored stage A list: four model steps (adds review and prepare wrong versions) and code steps adding changelog entry, knowledge staging, mark done and catch up with main. Notes updated.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -83,9 +87,10 @@ change_target: docs
 risk_surface: internal
 notes: |
   Documentation AC for DK-900b documentation_triggers: component-diagram.
-  NEEDS BA (2026-12-22, ADR-086 §5.1): the "two model steps" grouping follows
-  DK-900b-1's criteria; if stage A carries pr-reviewer and test-breaker (model
-  roles) and a changelog code step, this diagram's groups change with them.
+  RESOLVED BY THE BA (2026-12-23, ADR-086 §5.1): the groups follow DK-900b-1's
+  re-authored sixteen-step stage A list: four model steps (write failing tests,
+  implement, review, prepare wrong versions) and the code steps, now including
+  changelog entry, knowledge staging, mark done and catch up with main.
 file_findings:
   - file: docs/architecture/components/build-orchestration.md
     verdict: consistent

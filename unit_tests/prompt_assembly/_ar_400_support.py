@@ -19,6 +19,7 @@ from __future__ import annotations
 import functools
 import os
 import re
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -39,6 +40,8 @@ from _ar_300ad_support import (  # noqa: E402,F401
 )
 from _ar_300e_support import named_sub_agents, real_known_ids, real_registry, spawn_accounts  # noqa: E402,F401
 
+from scripts.suite_performance._shared_layout_producer import GRAPH_ACCESS  # noqa: E402
+
 SKILLS_ROOT = REPO_ROOT / "templates" / "skills"
 
 
@@ -58,7 +61,12 @@ def _built_roots() -> tuple[Path, ...]:
 
     base = Path(tempfile.mkdtemp(prefix="ar400_build_"))
     with MonkeyPatch.context() as mp:
+        for name, value in GRAPH_ACCESS.items():  # KM-400g-5: every declared grant is delivered
+            mp.setenv(name, value)
         pkg = real_slice(base / "src")
+        (pkg / "knowledge").mkdir()  # the build finds the settings through the package's own lookup
+        for name in ("__init__.py", "environment.py", "errors.py"):
+            shutil.copy2(REPO_ROOT / "knowledge" / name, pkg / "knowledge" / name)
         roots = build_package(pkg, base / "project" / ".leafcutter", mp)
     return tuple(roots)
 

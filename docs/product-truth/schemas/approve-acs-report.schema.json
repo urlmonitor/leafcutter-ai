@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Approval step report in id-list mode (source-reviewed documentation)",
+  "description": "Source-reviewed transcription of the JSON report scripts/ac_store/approve_acs.py prints with --ids ... --json (with or without --dry-run). build_report gives approved and held; main adds already_approved and failed in id-list mode. With --dry-run, approved lists what would be approved and nothing is written. A record whose write fails read-back is restored, listed in failed, and the run exits 1. Hold reasons come from scripts/ac_store/_approval_holds.py. Manual review only: no automatic parity with the script.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["approved", "held", "already_approved", "failed"],
+  "properties": {
+    "approved": {"type": "array", "items": {"type": "string"}},
+    "held": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "file", "reason"],
+        "properties": {
+          "id": {"type": "string"},
+          "file": {"type": "string"},
+          "reason": {"type": "string"}
+        }
+      }
+    },
+    "already_approved": {"type": "array", "items": {"type": "string"}},
+    "failed": {"type": "array", "items": {"type": "string"}}
+  }
+}

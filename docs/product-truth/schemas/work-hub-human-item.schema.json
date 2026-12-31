@@ -1,0 +1,407 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HumanItem illustrative mock-record design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/work-hub.mock.json entities.HumanItem (field descriptions and stored records, v2). Design only: no Atlas work view, run-list answer or runtime validation with this shape exists. Atlas shows these values as the run command answers them and computes none of them. A field marked NO AC YET has no acceptance criterion yet. Rules between fields are the dataset's invariants and are not checked here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string: hi-NN"
+    },
+    "interaction_id": {
+      "type": "string",
+      "description": "string: id of the run's own question"
+    },
+    "kind": {
+      "type": "string",
+      "description": "enum: decide | approve | failure",
+      "enum": [
+        "decide",
+        "approve",
+        "failure"
+      ]
+    },
+    "subkind": {
+      "type": "string",
+      "description": "enum: kernel_question | gate | final_gate | failure_gate",
+      "enum": [
+        "kernel_question",
+        "gate",
+        "final_gate",
+        "failure_gate"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "description": "enum: open | answered | refused_stale (the answer came after the assignment changed; the run is stopped for good)",
+      "enum": [
+        "open",
+        "answered",
+        "refused_stale"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "description": "string: one line for the inbox row"
+    },
+    "run_id": {
+      "type": "string",
+      "description": "WorkflowRun.id"
+    },
+    "blueprint_id": {
+      "type": "string",
+      "description": "the run's blueprint"
+    },
+    "step_id": {
+      "type": "string",
+      "description": "step id the question belongs to"
+    },
+    "gate_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: gate the run waits at; failure-gate for a failure; null for a kernel question"
+    },
+    "prompt": {
+      "type": "string",
+      "description": "string: the question exactly as the run recorded it, never cut short (BO-4600a-3)"
+    },
+    "why_research_cannot_settle": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: kernel questions only"
+    },
+    "context_from_earlier_steps": {
+      "type": "array",
+      "description": "[{step_id, label, produced, ref}]: what earlier steps produced. NO AC YET.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "step_id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "produced": {
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "step_id",
+          "label",
+          "produced",
+          "ref"
+        ]
+      }
+    },
+    "actions": {
+      "type": "array",
+      "description": "[{id, label, consequences}]: exactly the answers the question offers, in its order (BO-4600a-3, a-4)",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "consequences": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "consequences"
+        ]
+      }
+    },
+    "free_text_allowed": {
+      "type": "boolean",
+      "description": "boolean: a comment or own words can be added"
+    },
+    "artifact_paths": {
+      "type": "array",
+      "description": "[string]: the paths the question names, unchanged and in order (BO-4600a-2)",
+      "items": {
+        "type": "string"
+      }
+    },
+    "artifact_links": {
+      "type": "array",
+      "description": "[{path, shown_as: link|plain_text, href, note}]: how Atlas shows each path (BO-4600a-3, a-3-i)",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "shown_as": {
+            "type": "string",
+            "enum": [
+              "link",
+              "plain_text"
+            ]
+          },
+          "href": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "shown_as",
+          "href",
+          "note"
+        ]
+      }
+    },
+    "where_to_answer": {
+      "type": "object",
+      "description": "{terminal, atlas | null}: atlas is null when this install cannot take the answer there, and is then not mentioned (DK-1000c-1-i)",
+      "additionalProperties": false,
+      "properties": {
+        "terminal": {
+          "type": "string"
+        },
+        "atlas": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "terminal",
+        "atlas"
+      ]
+    },
+    "answer": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "{action_id, by: person, channel: atlas|terminal, at, comment} | null",
+      "additionalProperties": false,
+      "properties": {
+        "action_id": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string",
+          "enum": [
+            "person"
+          ]
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "atlas",
+            "terminal"
+          ]
+        },
+        "at": {
+          "type": "string"
+        },
+        "comment": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "action_id",
+        "by",
+        "channel",
+        "at",
+        "comment"
+      ]
+    },
+    "refusals": {
+      "type": "array",
+      "description": "[{at, channel, submitted, code, detail}]: answers that were refused and changed nothing (DK-900f-5); the stale one stops the run",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "atlas",
+              "terminal",
+              "session"
+            ]
+          },
+          "submitted": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "channel",
+          "submitted",
+          "code",
+          "detail"
+        ]
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "description": "ISO-8601 UTC"
+    },
+    "age_minutes": {
+      "type": "integer",
+      "description": "integer: whole minutes until as_of"
+    },
+    "priority": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "same as the run's priority; null without ACs",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        null
+      ]
+    },
+    "queue_position": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "integer | null: display order among open questions. NO AC YET."
+    },
+    "ac_ids": {
+      "type": "array",
+      "description": "[AC id]: same as the run",
+      "items": {
+        "type": "string"
+      }
+    },
+    "graph_path": {
+      "type": "array",
+      "description": "[node id]: where in the run graph the question waits",
+      "items": {
+        "type": "string"
+      }
+    },
+    "graph_path_labels": {
+      "type": "array",
+      "description": "[label]: the same path for people",
+      "items": {
+        "type": "string"
+      }
+    },
+    "open_in_run": {
+      "type": "string",
+      "description": "string: address fragment that opens the run at that level"
+    },
+    "realness": {
+      "type": "string",
+      "description": "string"
+    },
+    "priority_choice": {
+      "type": "object",
+      "description": "optional {options, selected}: final gate only",
+      "additionalProperties": false,
+      "properties": {
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        "selected": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            null
+          ]
+        }
+      },
+      "required": [
+        "options",
+        "selected"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "interaction_id",
+    "kind",
+    "subkind",
+    "status",
+    "title",
+    "run_id",
+    "blueprint_id",
+    "step_id",
+    "gate_id",
+    "prompt",
+    "why_research_cannot_settle",
+    "context_from_earlier_steps",
+    "actions",
+    "free_text_allowed",
+    "artifact_paths",
+    "artifact_links",
+    "where_to_answer",
+    "answer",
+    "refusals",
+    "created_at",
+    "age_minutes",
+    "priority",
+    "queue_position",
+    "ac_ids",
+    "graph_path",
+    "graph_path_labels",
+    "open_in_run",
+    "realness"
+  ]
+}

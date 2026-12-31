@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-12-22'
-last_updated: '2026-12-22'
+last_updated: '2026-12-24'
 components:
   - build_orchestration
 related_docs:
@@ -23,7 +23,8 @@ related_docs:
   must reset `work_status` by hand before relaunching.
 - **Status:** open, no AC.
 - **Occurrences:** 3 claims out of 25 on `ac/tq-700-run-tests`, all on 2026-12-22.
-- **First seen:** 2026-12-22 · **Last seen:** 2026-12-22
+  One `select_connected` on 2026-12-24, the lane's resolve step, with the same cause.
+- **First seen:** 2026-12-22 · **Last seen:** 2026-12-24
 - **Where:**
   - `scripts/build_orchestration/fast_lane.py`:552-575, the `claim` subcommand. It calls
     `filter_already_claimed`, then `claim_build_set`.
@@ -50,6 +51,13 @@ earlier the same day presumably ran on a less loaded host.
 | `wf_6dd85ef5-d33` (~11:48) | TQ-700f-1, -i, -ii | "exceeded the 120s foreground timeout and was moved to background task"; output empty, no exit status |
 | `wf_55240d85-1ae` (~11:55) | TQ-700f-1, -i, -ii | `exit_status: -1` (the runner's sentinel); background task still not exited after about 20 minutes of checks |
 | `wf_10e88b67-8fb` (22:25-22:27) | TQ-700f-2, -i | the runner backgrounded the claim and was polling it with `sleep 90` when the session ended; both ids were already `in_progress` |
+
+| `wf_5adb2d5f-ee9` (2026-12-24) | TQ-500g-1-xxxvii | the resolve step, `fast_lane.py select_connected`, ran past 120 s; `exit_status: -1` |
+
+The last row is another step with the same cause: `select_connected` also parses the whole store.
+By hand in the same workspace it took 108 s. In a new workspace the first call took about four
+minutes and the next one 37 s. Nothing was claimed yet, so nothing had to be reset. Running
+`select_connected` once by hand before starting the lane avoids it.
 
 Two walks account for about four minutes. They do not explain the 20-minute non-exit in
 `wf_55240d85-1ae`, which this measurement leaves open.

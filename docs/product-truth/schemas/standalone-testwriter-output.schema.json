@@ -15,7 +15,7 @@
       "minItems": 1,
       "items": {
         "type": "string",
-        "pattern": "^[A-Za-z0-9_./-]+\\.py$"
+        "pattern": "^[A-Za-z0-9_./-]+\\.(py|ts|tsx)$"
       }
     },
     "red_evidence": {

@@ -197,7 +197,7 @@ def run_recorded(call, gate_script: Path, cwd: Path) -> subprocess.CompletedProc
     """Execute the recorded finish command in a REAL shell, with the wrapper's path swapped for *gate_script*."""
     command = command_of(call)
     python = f'"{Path(sys.executable).as_posix()}" "{gate_script.as_posix()}"'
-    swapped, count = re.subn(r"\bpython3?\s+\S*wrong_version_gate\.py", lambda _m: python, command, count=1)
+    swapped, count = re.subn(r'\bpython3?\s+(?:"[^"]*wrong_version_gate\.py"|\S*wrong_version_gate\.py)', lambda _m: python, command, count=1)
     assert count == 1, f"the finish command does not invoke wrong_version_gate.py: {command!r}"
     # A script file, not `bash -c`: the Windows argument round-trip would rewrite quotes and backslashes in the reply.
     with tempfile.TemporaryDirectory() as scratch:

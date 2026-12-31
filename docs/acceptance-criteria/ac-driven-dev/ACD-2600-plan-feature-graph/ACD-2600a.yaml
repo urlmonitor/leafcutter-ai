@@ -1,0 +1,87 @@
+id: ACD-2600a
+title: "Decide at your own pace"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Every decision waits for you, and nothing is approved until you say so in full.
+
+  You can put off the final approval and the planning simply waits. Approving
+  without a valid priority keeps the question open, and running out of rounds of
+  changes still leaves you the choice to approve, ask for another draft, or stop.
+depends_on:
+  - ACD-2600
+  - BO-4600b
+  - DK-900f-5
+  - DK-900f-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600a-1
+  - ACD-2600a-2
+  - ACD-2600a-3
+  - ACD-2600a-4
+  - ACD-2600a-5
+implemented_by: []
+documentation_triggers:
+  - state-diagram
+  - how-to
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decisions 11 and 14.
+
+  FINAL GATE, JS parity (decision 11, all three adopted):
+    1. defer keeps the run paused (waiting for a person), not completed;
+    2. approve without a priority keeps the gate open; an invalid priority is refused,
+       the gate stays open and nothing is written;
+    3. the rule-check redraft and the person's edit get SEPARATE one-time budgets: a
+       rule-check redraft never uses up the person's edit, and vice versa.
+
+  EDIT CAP (decision 14; D9 of the architect's proposal): when the edit budget is
+  used up, the gate stays open with approve / redraft / cancel instead of aborting.
+  A DELIBERATE change from the JS route: the old abort's parity test is rewritten, not
+  carried (ADR-086 §5.2 still applies to every other gate behaviour).
+
+  ALSO HERE: the covered-route gate (cancel / amend / force) and every other gate in
+  the flow (ptGate, gatePo, gateBa, finalGate) use the same per-gate options from the
+  shared question shape (decision 8; artifact_paths is BO-4600a's addition). An
+  answer to a gate the run is not waiting at, or naming a choice the gate does not
+  offer, is refused by the shared interaction core (DK-900f-5, -iii, -iv); two answers
+  give one (DK-900f-1-iii). The person answers through DK-900f-1. The "cite"
+  confirmation gate is ACD-2600d's.
+
+  DEPENDS ON DK-900f-5 and DK-900f-1 (PR #1538, not in this store yet; the store
+  accepts the edges). They replace the deleted BO-4600d (decision 32).
+
+  BA INPUT, G5 (decision 26: an L2 under this L1). Rule-check repairs have their own
+  budget, separate from the person's edit budget. The repair loop is bounded (N,
+  configured; decision 40: default 1 round, ACD-2600a-3-ii) and every repair is listed
+  to the person at the gate (finding, what was
+  changed). A failed rule check after approve must not consume the person's edit, and
+  when repairs run out the drafts are committed or kept, never left uncommitted.
+  Evidence (origin/main plan-feature.js, gap file G5): MAX_EDIT_RETRIES = 1 (:54); a
+  failed rule check converts approve into edit (:2570); a second failure aborts with
+  drafts uncommitted (:2589-2599, :2692). Where repairs run out, the handling is the
+  M2 failure gate (BO-4600e-5; ADR-084 §9.3 "rule check still failing after its
+  redraft"), specified for plan-feature in ACD-2600a-3-ii.
+
+  FIRST-DELIVERY SLICE: the gate L2s are part of the walking-skeleton order (priority
+  high, see ACD-2600 notes).

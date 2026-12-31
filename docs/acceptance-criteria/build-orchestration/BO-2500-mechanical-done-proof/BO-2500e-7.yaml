@@ -1,0 +1,212 @@
+id: BO-2500e-7
+title: Front-end tests are run on Windows as they are on Linux
+component: build-orchestration
+components:
+  - build_orchestration
+  - testing_quality
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a web project whose vitest package is installed in its node_modules,
+  When the red check, the green check, the wrong-version runs or the done proof run its tests,
+    on Windows or on Linux,
+  Then vitest is started with node on the package's own entry file, not through the script in
+    node_modules/.bin, and its report is read as before,
+  And a test title holding characters a command shell treats specially, such as & | ^ % and
+    double quotes, selects that test,
+  And a report with characters outside ASCII is read,
+  And when node cannot be started, the tests are reported as not judged and never as passed,
+  And a project whose node_modules has no vitest entry file is started as before.
+depends_on:
+  - BO-2500e-2
+  - TQ-500f-3-vii
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-2500-mechanical-done-proof/BO-2500e.yaml
+    relationship: parent
+    status: exists
+    relevance: Parent capability.
+  - path: docs/acceptance-criteria/testing-quality/TQ-500-checks-that-can-fail/TQ-500f-3-vii.yaml
+    relationship: related
+    status: exists
+    relevance: The red check for TypeScript tests.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_done_proof_phase_helpers.py
+    state: existing
+  - path: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    state: existing
+  - path: unit_tests/build_orchestration/_tq500f3i_fixtures.py
+    state: existing
+  - path: unit_tests/ac_store/_done_proof_test_helpers.py
+    state: existing
+it_requirements:
+  - 'File to change: scripts/ac_store/_done_proof_phase_helpers.py only. The three files below unit_tests/ are read
+    only; leave them out of the answer.'
+  - '_build_vitest_command: when <vitest_bin>.parent.parent / ''vitest'' / ''vitest.mjs'' is a file, the command
+    is [''node'', str(that file), ''run'', ''--reporter=json'', *files]; else [str(vitest_bin), ...] as today. Every
+    vitest run (done proof, red gate, wrong versions) is built here, so no caller changes.'
+  - _execute_vitest passes encoding='utf-8', errors='replace' with text=True to the process start. A missing node
+    raises FileNotFoundError, which is already turned into JsRunnerUnavailable.
+  - 'The file has 887 lines, over the limit of 400: the change must not make it longer (shorten a docstring by as
+    many lines as are added).'
+test_intent:
+  - clause: vitest is started with node on the package's own entry file, not through the script in node_modules/.bin,
+      and its report is read as before
+    needs_test: true
+    reason: On Windows the .bin file is a shell script and cannot be started.
+  - clause: a test title holding characters a command shell treats specially, such as & | ^ % and double quotes,
+      selects that test
+    needs_test: true
+    reason: The wrong-version runs pass titles as a filter.
+  - clause: a report with characters outside ASCII is read
+    needs_test: true
+    reason: Windows decodes process output as cp1252 by default.
+  - clause: when node cannot be started, the tests are reported as not judged and never as passed
+    needs_test: true
+    reason: A run that did not happen must not count.
+  - clause: a project whose node_modules has no vitest entry file is started as before
+    needs_test: true
+    reason: Existing tests use a stand-in at node_modules/.bin/vitest.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Fixes the known issue KI-ACS-20261223 (read in the research report). Not measured: whether a real vitest run fits the 120 s budget on Windows (the web project allows one test 180 s). The Windows skip in unit_tests/ac_store/test_done_proof_js_integration.py can be removed by hand afterwards.
+test_spec:
+  - name: test_vitest_starts_with_node_and_its_report_is_read
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'New file unit_tests/build_orchestration/test_bo_2500e_7_vitest_launch.py. SET-UP (follow it exactly):
+      tmp_path/''site'' holds package.json (''{"name":"site"}''), site/__tests__/a.test.ts, site/node_modules/vitest/vitest.mjs
+      and site/node_modules/.bin/vitest (text ''#!/bin/sh\nexit 9\n'', chmod +x). vitest.mjs is a JavaScript stand-in
+      (ES module) that writes process.argv.slice(2) to argv.json beside package.json and prints vitest''s JSON report
+      for every file argument: {''testResults'': [{''name'': <file>, ''status'': ''passed'', ''message'': '''',
+      ''assertionResults'': [{''title'': ''t — äöü ✓'', ''status'': ''passed'', ''failureMessages'': []}]}]}. node
+      must be on PATH: the test fails when it is not, it never skips. Import scripts/ac_store/done_proof.py as unit_tests/ac_store/_done_proof_test_helpers.py''s
+      users do (sys.path). done_proof.run_vitest_and_parse([spec], project_dir=site) returns {str(spec): ''PASSED''}
+      and argv.json starts with ''run'', ''--reporter=json''.'
+    proves_clause: vitest is started with node on the package's own entry file, not through the script in node_modules/.bin,
+      and its report is read as before
+    code_file: scripts/ac_store/_done_proof_phase_helpers.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    must_catch:
+      - revert the fix
+      - start the script in node_modules/.bin when the entry file exists
+  - name: test_a_title_with_shell_characters_reaches_vitest_unchanged
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same set-up. _fl_vitest_red._launch(site, [spec], name_pattern=pat) with pat holding & | ^ % and
+      a double quote: argv.json holds ''--testNamePattern'' followed by exactly pat.'
+    proves_clause: a test title holding characters a command shell treats specially, such as & | ^ % and double
+      quotes, selects that test
+    code_file: scripts/build_orchestration/_fl_vitest_red.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    must_catch:
+      - start vitest through a command shell or a .cmd file
+  - name: test_a_non_ascii_report_is_read
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Same set-up; the stand-in's title and a failure message hold — ä ✓. _launch returns a report whose
+      title equals that text exactly.
+    proves_clause: a report with characters outside ASCII is read
+    code_file: scripts/ac_store/_done_proof_phase_helpers.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    must_catch:
+      - decode the output with the machine's default encoding
+  - name: test_without_node_the_red_gate_says_not_judged
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: Same set-up; monkeypatch PATH to an empty folder. _launch returns (None, refusal) with refusal
+      holding 'not judged', and done_proof.run_vitest_and_parse raises done_proof.JsRunnerUnavailable.
+    proves_clause: when node cannot be started, the tests are reported as not judged and never as passed
+    code_file: scripts/ac_store/_done_proof_phase_helpers.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+  - name: test_a_project_without_the_entry_file_uses_the_bin_script
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: 'site without node_modules/vitest: _build_vitest_command(bin, {..}, [spec]) starts with str(bin).
+      The existing unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py stays green unchanged.'
+    proves_clause: a project whose node_modules has no vitest entry file is started as before
+    code_file: scripts/ac_store/_done_proof_phase_helpers.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+  - name: test_red_gate_cli_judges_a_spec_through_node
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Build the repository as unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+      does (_build with runner=False, then add the two node_modules files of the set-up under site/; the stand-in
+      reports ''failed'' with an AssertionError). Run the heavy_lane_gate CLI as that file''s _gate does: verdict[''gate_passed'']
+      is True and the spec is in ''red''.'
+    proves_clause: vitest is started with node on the package's own entry file, not through the script in node_modules/.bin,
+      and its report is read as before
+    code_file: scripts/build_orchestration/_fl_vitest_red.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    must_catch:
+      - revert the fix
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - scripts/ac_store/_done_proof_phase_helpers.py
+  - scripts/build_orchestration/_fl_vitest_red.py
+  - scripts/ac_store/done_proof.py
+  - unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+  - unit_tests/build_orchestration/_tq500f3i_fixtures.py
+  - unit_tests/ac_store/_done_proof_test_helpers.py
+file_findings:
+  - file: scripts/ac_store/_done_proof_phase_helpers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It builds and starts every vitest command
+    decision: null
+  - file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: unit_tests/build_orchestration/_tq500f3i_fixtures.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: unit_tests/ac_store/_done_proof_test_helpers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/_done_proof_phase_helpers.py
+  - unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+  - unit_tests/build_orchestration/_tq500f3i_fixtures.py
+  - unit_tests/ac_store/_done_proof_test_helpers.py

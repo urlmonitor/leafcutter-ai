@@ -322,6 +322,7 @@ def _run_pytest_with_kind_plugin(
     child_env = {
         **os.environ,
         "AC_ENFORCE_STRICT": "1",
+        "PYTHONUTF8": "1",
         _KIND_OUTPUT_ENV_VAR: kind_output_path,
         "PYTHONPATH": child_pythonpath,
     }
@@ -330,7 +331,7 @@ def _run_pytest_with_kind_plugin(
         proc = subprocess.run(
             cmd,
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
             timeout=timeout_seconds,
             env=child_env,
         )

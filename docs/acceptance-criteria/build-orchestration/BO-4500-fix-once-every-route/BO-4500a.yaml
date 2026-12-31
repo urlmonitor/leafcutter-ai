@@ -5,6 +5,7 @@ components:
   - build_orchestration
   - git_vcs_operations
 level: L1
+child_limit_override: 6
 status: active
 req_status: draft
 work_status: todo
@@ -78,13 +79,17 @@ origin_agent: BrainCandy
 created: 2026-10-12
 amended_by: []
 superseded_by: null
-covered_by: [BO-4500a-1, BO-4500a-2, BO-4500a-3, BO-4500a-4, BO-4500a-5]
+covered_by: [BO-4500a-1, BO-4500a-2, BO-4500a-3, BO-4500a-4, BO-4500a-5, BO-4500a-6]
 implemented_by: []
 documentation_triggers:
   - component-diagram
   - sequence-diagram
   - reference-doc
 notes: |
+  CHILD LIMIT. child_limit_override 6 raises the L1 child cap from 5 to 6 for one extra child,
+  BO-4500a-6 (BrainCandy, 2026-12-23), as BO-4500d already does. The five existing children keep
+  their ids and proofs.
+
   BUILD ORDER -- NEW PATH FIRST, REWIRE ONLY WHEN IT WORKS (BrainCandy, final gate 2026-10-14:
   "We need a new path first AND only when that works rewire existing solutions to it"). The
   shared step (BO-4500a-1..-4) is built and proved on its own before any route moves onto it.

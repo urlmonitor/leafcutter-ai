@@ -24,12 +24,14 @@ from __future__ import annotations
 
 import argparse
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import worktree_answer as wa
 import worktree_ensure_state as wes
 import worktree_git as wg
+import worktree_head_files as whf
 import worktree_identity as wi
 import worktree_layout as wl
 import worktree_paths as wp
@@ -37,6 +39,8 @@ import worktree_readiness as wr
 import worktree_remove_half as wrh
 
 _log = logging.getLogger(__name__)
+
+_LIST_WORKERS = 8
 
 
 _err = wa.error_answer  # shared status/code rule; worktree_answer owns the table
@@ -205,9 +209,13 @@ def cmd_verify(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _list_entry(path: Path, marker: dict[str, Any]) -> dict[str, Any]:
-    """One list entry: exactly kind, slug, branch, both path spellings and ready|incomplete|half-cleared."""
+    """One list entry: exactly kind, slug, branch, both path spellings and ready|incomplete|half-cleared.
+
+    A ready record whose HEAD the files show to be readable needs no git; every other one is
+    decided as ``locate`` and ``remove`` decide it.
+    """
     state = "ready" if marker.get("state", "ready") == "ready" else "incomplete"
-    if wrh.is_half_cleared(path, marker):
+    if not (state == "ready" and whf.certainly_readable(path)) and wrh.is_half_cleared(path, marker):
         state = wrh.HALF_CLEARED_STATE
     paths = wp.path_fields(path)
     return {"kind": marker.get("kind"), "slug": marker.get("slug"), "branch": marker.get("branch"),
@@ -221,7 +229,8 @@ def cmd_list(args: argparse.Namespace) -> dict[str, Any]:
     repo_root, place, refusal = _project_and_place(args)
     if refusal is not None:
         return refusal
-    workspaces = [_list_entry(path, marker) for path, marker in wl.iter_markers(place, repo_root)]
+    with ThreadPoolExecutor(_LIST_WORKERS) as pool:  # the entries wait on files; map keeps their order
+        workspaces = list(pool.map(lambda found: _list_entry(*found), wl.iter_markers(place, repo_root)))
     return {
         "status": "ok", "landing_place": str(place), "workspaces": workspaces,
         **wp.repo_fields(repo_root), "layout": wl.layout_for(repo_root),
@@ -267,4 +276,7 @@ def cmd_list(args: argparse.Namespace) -> dict[str, Any]:
 #   markers by project_root; a refused resolution is returned as-is. (ADR-018)
 # - 2026-11-03 [python-coder/fast-lane bo-4300e-2, BO-4300e-2-x/-xi]: locate and list report a stopped clearing as half-cleared (never ready) via worktree_remove_half.
 #   (#fast-lane/BO-4300e-2) (ADR-018)
+# - 2026-12-28 [python-coder/fast-lane, BO-4600f-3]: list asks git about a
+#   workspace only when its files do not show a readable HEAD, and looks at
+#   up to eight workspaces at once. (ADR-018)
 # ===========================================================================

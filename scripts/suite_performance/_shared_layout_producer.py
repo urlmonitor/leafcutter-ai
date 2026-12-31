@@ -140,6 +140,15 @@ SOURCE_ROOT_ENV_VAR = "LEAFCUTTER_SHARED_LAYOUT_SOURCE_ROOT"
 # scripts/suite_performance/_shared_layout_producer.py -> parents[2] == worktree root
 _WORKTREE_ROOT = Path(os.environ.get(SOURCE_ROOT_ENV_VAR) or Path(__file__).resolve().parents[2])
 
+# KM-400g-5: the build tells specialists about the graph questions only where the graph settings are found.
+# The shared layout fixes that state, so every declared grant is delivered with and without a .env nearby.
+# The values are placeholders; a build never contacts the graph.
+GRAPH_ACCESS = {
+    "LEAFCUTTER_NEO4J_URI": "bolt://localhost:1",
+    "LEAFCUTTER_NEO4J_USERNAME": "placeholder",
+    "LEAFCUTTER_NEO4J_PASSWORD": "placeholder",
+}
+
 # Generous timeout for the real ~60s package deploy (see TQ-600.yaml).
 _DEPLOY_SUBPROCESS_TIMEOUT_S = 240
 
@@ -204,6 +213,7 @@ def _run_build_subprocess(target_dir: Path) -> None:
             capture_output=True,
             text=True,
             timeout=_DEPLOY_SUBPROCESS_TIMEOUT_S,
+            env={**os.environ, **GRAPH_ACCESS},
         )
     except subprocess.TimeoutExpired as exc:
         emit_execution_signal(target_dir)  # the process really ran, just too long
@@ -390,3 +400,4 @@ def get_or_produce_shared_layout() -> Path:
 #   outside the layout if ever pointed at it -- inert today, re-measure the
 #   first time a drift-gate test migrates onto the shared layout.
 #   (#TQ-600a-shared-layout-directed-build)
+# - 2026-12-23 [main-session]: The build runs with fixed graph settings (GRAPH_ACCESS). (#KM-400g-5)

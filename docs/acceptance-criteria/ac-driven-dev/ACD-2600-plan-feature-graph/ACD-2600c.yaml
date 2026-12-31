@@ -1,0 +1,129 @@
+id: ACD-2600c
+title: "Know why it failed and carry on"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  No failure ends your planning for good; you always learn what went wrong.
+
+  A passing hiccup is tried again on its own, a judgement about the content comes to
+  you as a question, and a problem with your setup stops the planning with its cause
+  and what to do. Once you have fixed it, one restart carries on from the step that
+  failed without redoing finished work.
+depends_on:
+  - ACD-2600
+  - ACD-2600b
+  - BO-4600e
+  - DK-700a-2
+  - DK-700f-1
+  - DK-900f-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600c-1
+  - ACD-2600c-2
+  - ACD-2600c-3
+  - ACD-2600c-4
+  - ACD-2600c-5
+implemented_by: []
+documentation_triggers:
+  - state-diagram
+  - how-to
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 9 (named failure per kind; "crucially, one needs to be able to
+  restart") and decision 13 (architect's model ACCEPTED as designed), now written as
+  ADR-084 §9 "Node failure and restart" (Amendment 1, PR #1554, branch
+  ac/adr-084-node-failure-restart, not merged yet), with decision 34's semantics
+  (§9.3 WAITING rule, §9.5 route fingerprint).
+
+  RECORD. Every failure is a typed NodeFailure {node, kind, code, attempt,
+  input_fingerprint, handling, restartable, remedy, artifact_paths, step_answer,
+  provider}, stored on the RunRecord's failure field (BO-4600e).
+
+  MODES.
+    M1 automatic retry: only a FAILED result with retryable=true, up to a configured
+       limit (suggested 2), then M2.
+    M2 failure gate (the person decides): retry / redraft / accept_partial / cancel.
+    M3 restartable stop: status failed with restartable=true; the person fixes the
+       environment, config or install, then runs `leafcutter resume <run-id>`.
+
+  MAPPING.
+    M2: admission prerequisite_missing; a content-type output rejection after one
+        automatic redraft; a non-retryable FAILED result, or FAILED once retries run
+        out; a PARTIAL result (accept_partial offered); a WAITING result with no
+        routable addressee (redraft or cancel only); commit hook_failed; the rule
+        check failing after its repair rounds (configurable, default 1, decision 40).
+    Not a failure (§9.3, decision 34): a WAITING result that names a routable
+        addressee (a question for a person, or a handback to another role) opens a
+        gate, and its answer continues the same specialist run (DK-900a); no
+        NodeFailure is recorded and it does not count toward the retry limit.
+    M3: role_unavailable, assignment_invalid, limit_exceeded; provider unavailable (no
+        automatic retry, no fallback; the person may switch provider in config); a
+        BLOCKED result (names its prerequisite); commit refused (step_* or policy_*);
+        worktree, approve, open_pr or rule-check JSON errors.
+    Crash mid-call: status running but the run lock is free; resume re-runs the node;
+        a COMPLETED attempt is adopted without re-running the agent.
+
+  SPLIT AFTER DECISION 39 (2026-12-22). BO-4600e's children own the general rules
+  above: M1 retry (BO-4600e-3, question-is-not-a-failure BO-4600e-3-i), the M2 failure
+  gate and its answers (BO-4600e-5), the M3 stop and resume (BO-4600e-1, blocked and
+  admission refusals BO-4600e-1-iii), crash adoption (BO-4600e-2) and the route-change
+  refusal (BO-4600e-1-i). ACD-2600c's children keep only plan-feature's own mapping and
+  depend on them:
+    c-1  commit hook_failed -> M2, commit refused -> M3 (flow commitFails)
+    c-2  approval read-back failure -> M3 (flow approvalFails)
+    c-3  unreadable rule-check report -> M3 (flow step ruleCheck)
+    c-4  state diagram of these points; c-5 how-to.
+  Two more plan-feature points stay where their trees already specify them, so no
+  scenario is written twice: rule check out of repair rounds -> M2 (ACD-2600a-3-ii,
+  rounds configurable, default 1, decision 40) and lost unit reply -> M2 (ACD-2600g-3).
+  The moved branch on resume -> M3 is ACD-2600b-3.
+
+  RESTART. Route-neutral mechanics are BO-4600e's: `leafcutter resume` is the only
+  restart verb, no --from, each attempt in <stage>/attempt-<n>/ with an atomic
+  result.json, attempt number read from disk, and resume continues only when the
+  installed graph's route fingerprint equals the recorded one (§9.5; a prompt-only
+  edit does not block it). The continue operation itself is DK-900f-2. For
+  plan-feature, resume re-runs worktree ensure first; the person may change provider,
+  tier, limits or environment before restarting, never graph state.
+
+  DEPENDS ON DK-900f-2 (PR #1538, not in this store yet; the store accepts the edge).
+
+  STATUS VOCABULARY. RunRecord gains route, route_fingerprint, failure (§9.7; no new
+  enum value). The flow uses the kernel's existing RunStatus values only: waiting_human
+  (RunStatus.WAITING_HUMAN, kernel/contracts/enums.py) while a gate waits, and failed,
+  non-terminal while failure.restartable is true.
+
+  DK-700 PREREQUISITES (another session; not yet distinct DK-700 ACs, so depends_on
+  names the nearest parents DK-700a-2 and DK-700f-1; replace with exact ids when they
+  exist): stable codes on AdmissionError, ProviderUnavailableError,
+  OutputRejectedError; run_assignment returning typed non-COMPLETED results and
+  publishing PARTIAL batches; build_invocation taking attempt and continuation; the
+  output folder allowed under the run folder (D5); possibly a transient-failure
+  mapping (D4).
+
+  Closes the flow's agentNodeFails missing binding; the ruleCheckFails, commitFails
+  and approvalFails branches change from "stop" to the modes above.

@@ -1,0 +1,12 @@
+{
+  "empty-list": {"entries": []},
+  "unknown-under": {"entries": [{"key": "a", "under": "UXP-920a-9"}]},
+  "under-stored-l3": {"entries": [{"key": "a", "under": "UXP-920a-1-i"}]},
+  "under-done-l2": {"entries": [{"key": "a", "under": "UXP-920a-2"}]},
+  "under-later-key": {"entries": [{"key": "a", "under": "b"}, {"key": "b"}]},
+  "duplicate-key": {"entries": [{"key": "a"}, {"key": "a"}]},
+  "unsupplied-relation": {"entries": [{"key": "a", "relates_to": ["UXP-777a-1"]}]},
+  "blank-clause": {"entries": [{"key": "a", "given": ""}]},
+  "extra-key": {"entries": [{"key": "a", "extra": "x"}]},
+  "no-json": {"raw": "this is not json"}
+}

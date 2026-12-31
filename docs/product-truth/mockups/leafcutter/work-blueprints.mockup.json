@@ -1,0 +1,42 @@
+{
+  "id": "leafcutter/work-blueprints",
+  "component": "ux-prototyping",
+  "screen": "work-blueprints",
+  "title": "Atlas work dashboard: blueprint catalogue",
+  "summary": "Stage 3 (later). A read-only catalogue of the routes Leafcutter runs (plan-feature, fast-lane ship, build-feature, finalize-feature, the kernel routes and the sub-graph blueprints build-ac and fast-lane-ac) with step strips coloured by actor, 'where humans come in', whether each graph is built yet (available or planned), the command that starts it, and links between a blueprint and the graphs it runs inside. The flow owns the full step contracts. Token cost per step and run, and pause, resume, cancel and archive, are shown on the runs screens and only where DK-900c, DK-900f and ADR-085 Amendment 1 provide them; there is no delete.",
+  "entities": [
+    "WorkflowBlueprint",
+    "WorkflowRun"
+  ],
+  "source": "mock",
+  "realization": "spec",
+  "renders": "work-blueprints.html",
+  "status": "active",
+  "superseded_by": null,
+  "readiness": "draft",
+  "version": 2,
+  "shape_version": 1,
+  "tags": [
+    "atlas",
+    "work-hub",
+    "langgraph",
+    "blueprints",
+    "availability",
+    "stage-3"
+  ],
+  "mock_data_ref": "leafcutter/work-hub",
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "mockup-author",
+      "date": "2026-12-22",
+      "note": "Adopted from the CD2 UI study mockup (leafcutter-mock/index.html, not redrawn), shared rendering work-hub.html, which fetches the store dataset mock-data/leafcutter/work-hub.mock.json; styled from Atlas tokens already copied from leafcutter-web/app/globals.css, kit.tsx, layout.tsx. Entry hash #/blueprints. Mock data: leafcutter/work-hub."
+    },
+    {
+      "action": "extended",
+      "by": "mockup-author",
+      "date": "2026-12-22",
+      "note": "v2: re-drawn data access for dataset v2 (graph and kernel routes, availability planned or available, no usage counts). Update of the existing screen, look unchanged; the summary no longer mentions delete."
+    }
+  ]
+}

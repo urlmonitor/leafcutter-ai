@@ -1,0 +1,247 @@
+id: BO-4900a-6
+title: The person moves an entry up, down or to a place on the board
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+criteria: |
+  Given the board shows the entries A at place 1, B at place 2 and C at place 3 and a finished run,
+  When the person moves C up one place on the board,
+  Then the board shows A, C, B with the new place numbers,
+  And the person can also move an entry down or to a place on the board,
+  And when something that an entry needs first moves along, the board says so,
+  And a move that is refused changes nothing on the board and shows the reason the run command gives,
+  And the finished run has no control to move it,
+  And a move needs no pairing of the browser, but a request that comes from another website or under another host name is refused and changes nothing.
+depends_on:
+  - BO-4900a-2
+  - BO-4900a-3
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900a-2.yaml
+    relationship: related
+    status: exists
+    relevance: The board with the places.
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900a-3.yaml
+    relationship: related
+    status: exists
+    relevance: The move operation and its rules.
+  - path: docs/acceptance-criteria/build-orchestration/BO-4600-answer-any-run/BO-4600f-4.yaml
+    relationship: related
+    status: exists
+    relevance: The run screen this extends; it offers no way to change a priority.
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+    relevance: Section 10 (Amendment 4) allows changing the order without a paired browser.
+assigned_agent: frontend-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: leafcutter-web/app/runs/actions.ts
+    state: to_be_created
+  - path: leafcutter-web/components/runs/order-controls.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-list.tsx
+    state: existing
+  - path: leafcutter-web/components/runs/run-row.tsx
+    state: existing
+  - path: leafcutter-web/components/runs/planned-row.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/run-command.ts
+    state: existing
+  - path: leafcutter-web/__tests__/bo-4900a-6/bo-4900a-6.test.tsx
+    state: to_be_created
+it_requirements:
+  - 'planned-row.tsx is created by BO-4900a-2 and extended here. New product code, about 125 lines: order-controls.tsx (70),
+    actions.ts (40), run-command.ts (10), and a few lines in run-list.tsx, run-row.tsx and planned-row.tsx.'
+  - 'actions.ts ("use server"): moveEntry(id, to) calls leafcutter order move <id> <to> through runCommand and returns {ok:
+    true, note} or {ok: false, cause}; note is the sentence of the answer or null, cause the words of the command. It checks
+    id with isSafeRunId and to against up, down or 1 to 4 digits before it starts a process. The rules of a move stay in the
+    run command (BO-4900a-3, BO-4900b-1).'
+  - 'Before anything else the action reads next/headers: Host must be localhost or 127.0.0.1 with any port, and Origin must
+    be there and name the same host and port. Otherwise {ok: false, cause} and no process starts. This is one function in
+    actions.ts; BO-4900b-3 uses it for the links. It is used for the order only: starting, answering, cancelling and continuing
+    runs keep the pairing.'
+  - 'run-command.ts: one more allowed call, ["order", "move", id, to], with the same checks inside runCommand; no other argument
+    list becomes possible. The words "read-only calls" in its head and the name ReadCall are corrected.'
+  - 'order-controls.tsx (client): for each entry of the unfinished section the buttons "Move <title> up" and "Move <title>
+    down" and a number field "Place of <title>" with the button "Move"; up is disabled at the first place, down at the last.
+    While a move runs the controls of the entry are disabled. After success router.refresh(); nothing is reordered before
+    the new answer is there. A refusal is shown beside the entry with role="alert", a note with role="status".'
+  - The controls lie above the link that covers the whole row (position relative, z-index), so that a click on them does not
+    open the run.
+  - Finished and unreadable runs, and ids that are not linkable, get no controls.
+  - If Atlas was started from an agent session, the run command refuses the move with agent_session, and the board shows that
+    reason. The mark of the session is not removed from the environment.
+  - 'ADR-085 Amendment 4 allows this change without pairing. BO-4600f-4 still forbids controls for the priority: its test fails
+    when the words of a button, field or choice name the priority or one of its levels.'
+test_intent:
+  - clause: the board shows A, C, B with the new place numbers
+    needs_test: true
+    reason: The board must show the stored order after a move, not its own guess.
+  - clause: the person can also move an entry down or to a place on the board
+    needs_test: true
+    reason: Up alone would not let the person reach a far place.
+  - clause: when something that an entry needs first moves along, the board says so
+    needs_test: true
+    reason: The entry lands one place further back than asked, which looks like a mistake without a word.
+  - clause: a move that is refused changes nothing on the board and shows the reason the run command gives
+    needs_test: true
+    reason: A refusal that is not shown looks like a move that worked.
+  - clause: the finished run has no control to move it
+    needs_test: true
+    reason: A finished run has no place that could be changed.
+  - clause: a move needs no pairing of the browser, but a request that comes from another website or under another host name
+      is refused and changes nothing
+    needs_test: true
+    reason: Without pairing this check is all that keeps other websites from changing the order.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4900a-3
+    contract: leafcutter order move <id> up|down|<place>.
+origin_agent: business-analyst
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  The user has decided that the board has these controls and that they work without pairing (2026-12-30).
+  The workspace of the build run needs npm ci in leafcutter-web before the start, otherwise the run is refused.
+test_spec:
+  - name: test_moving_up_shows_the_new_order
+    target_dir: leafcutter-web/__tests__/bo-4900a-6/
+    framework: vitest
+    type: component
+    angle: reachability
+    description: 'New file leafcutter-web/__tests__/bo-4900a-6/bo-4900a-6.test.tsx, used by all entries; mocks of server-only
+      and next/navigation as in the convention file, but with one shared refresh function, and of next/cache (revalidatePath)
+      and next/headers (headers() returns one shared Headers object, set before each test to host localhost:4319 and origin
+      http://localhost:4319; cookies() has none); newInstall, endInstall and openRunScreen of ../bo-4600g-3/support. The list
+      answer has a run A at place 1, planned work B (planned-1) at 2 and a run C at 3, built from the entries BUILDING and
+      HUB of ../bo-4600f-4/real-runs, and the finished run FINALIZE. stub.reply(["order", "move", <id of C>, "up"], {stdout:
+      {entries: []}}). Click the button "Move <name of C> up" and wait until refresh was called; stub.calls() holds exactly
+      one call that starts with order. Then the list reply is set to A, C, B with the places 1, 2, 3 and the screen is opened
+      again: the li elements of "Unfinished runs" are A, C, B, and their first children contain 1, 2 and 3.'
+    proves_clause: the board shows A, C, B with the new place numbers
+    code_file: leafcutter-web/components/runs/order-controls.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - call the move without the id of the entry
+  - name: test_an_entry_can_be_moved_down_or_to_a_place
+    target_dir: leafcutter-web/__tests__/bo-4900a-6/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: Same file. "Move <title of B> down" calls ["order", "move", "planned-1", "down"]; the value 3 in the field
+      "Place of <name of A>" and its button "Move" call ["order", "move", <id of A>, "3"]. The up button of A and the down
+      button of C are disabled.
+    proves_clause: the person can also move an entry down or to a place on the board
+    code_file: leafcutter-web/components/runs/order-controls.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - offer the controls for runs only and not for planned work
+  - name: test_the_board_says_what_moved_along
+    target_dir: leafcutter-web/__tests__/bo-4900a-6/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Same file. The move of C to 1 answers {entries: [], note: "Beta stays in front of Gamma, because Gamma needs
+      it."}. After the click an element with role status contains this text and refresh was called. The board opened anew
+      without a move has no such text.'
+    proves_clause: when something that an entry needs first moves along, the board says so
+    code_file: leafcutter-web/components/runs/order-controls.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+  - name: test_a_refused_move_shows_the_reason_and_keeps_the_order
+    target_dir: leafcutter-web/__tests__/bo-4900a-6/
+    framework: vitest
+    type: component
+    angle: failure
+    description: 'Same file. The move of C up answers with exitCode 2 and {reason: {code: "agent_session", text: "Only the
+      person moves an entry."}}. After the click an element with role alert contains this text, refresh was not called, and
+      the rows still stand A, B, C.'
+    proves_clause: a move that is refused changes nothing on the board and shows the reason the run command gives
+    code_file: leafcutter-web/app/runs/actions.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - report a refused move as done
+  - name: test_a_finished_run_cannot_be_moved
+    target_dir: leafcutter-web/__tests__/bo-4900a-6/
+    framework: vitest
+    type: component
+    angle: discrimination
+    description: Same file. The row of FINALIZE has no button and no input; the row of A has both.
+    proves_clause: the finished run has no control to move it
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - show the controls on finished runs too
+  - name: test_only_a_request_of_the_board_itself_moves_an_entry
+    target_dir: leafcutter-web/__tests__/bo-4900a-6/
+    framework: vitest
+    type: component
+    angle: failure
+    description: 'Same file. No cookie is set in any test, and the move of C up works (one order call). Then in a loop: origin
+      https://evil.example; host and origin of rebind.example:4319; no origin; origin http://localhost:9999. Each time the
+      click on the button gives role alert and stub.calls() has no further order call.'
+    proves_clause: a move needs no pairing of the browser, but a request that comes from another website or under another
+      host name is refused and changes nothing
+    code_file: leafcutter-web/app/runs/actions.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - accept a request from another website
+      - compare Origin with Host only and not Host with this machine
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  - leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4-page.test.tsx
+  - leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+  - leafcutter-web/__tests__/bo-4600f-4/real-runs.ts
+  - leafcutter-web/__tests__/bo-4600g-3/support.tsx
+  - leafcutter-web/__tests__/helpers/stub-run-command.ts
+  - leafcutter-web/app/runs/page.tsx
+  - leafcutter-web/components/runs/run-list.tsx
+  - leafcutter-web/components/runs/run-row.tsx
+  - leafcutter-web/lib/run-control/run-command.ts
+file_findings:
+  - file: leafcutter-web/components/runs/run-list.tsx
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Groups the rows by section, so it knows which ones have a place.
+    decision: null
+  - file: leafcutter-web/components/runs/run-row.tsx
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its link covers the whole row, so controls must lie above it.
+    decision: null
+  - file: leafcutter-web/lib/run-control/run-command.ts
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Allows only list and status today; every call goes through here.
+    decision: null
+file_findings_opened_files:
+  - leafcutter-web/components/runs/run-list.tsx
+  - leafcutter-web/components/runs/run-row.tsx
+  - leafcutter-web/lib/run-control/run-command.ts

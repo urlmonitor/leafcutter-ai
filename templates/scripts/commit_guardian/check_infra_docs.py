@@ -103,7 +103,7 @@ def get_staged_diff_lines(filepath: str) -> list[tuple[int, str]]:
         result = subprocess.run(
             ["git", "diff", "--cached", "-U0", "--", filepath],
             capture_output=True,
-            text=True,
+            text=True, errors="replace",
             check=True,
         )
     except subprocess.CalledProcessError:

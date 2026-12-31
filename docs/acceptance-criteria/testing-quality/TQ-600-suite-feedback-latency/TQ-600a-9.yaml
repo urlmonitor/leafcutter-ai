@@ -417,6 +417,7 @@ covered_by:
   - TQ-600a-9-i
   - TQ-600a-9-ii
   - TQ-600a-9-iii
+  - TQ-600a-9-iv
 implemented_by: []
 change_target: pipeline
 risk_surface: internal

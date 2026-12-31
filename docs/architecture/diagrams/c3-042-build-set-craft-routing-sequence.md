@@ -7,7 +7,7 @@ flight_level: L3-Component
 status: draft
 root: true
 created: 2026-12-22
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 source_ticket: null
 components:
   - build_orchestration
@@ -91,7 +91,9 @@ sequenceDiagram
         DP->>STORE: each member's assigned_agent and declared_files
         STORE-->>DP: records
         alt a declared craft is not on the roster
-            DP-->>C: {refused: true, refusal: {ac_id, declared_producer, reason_code: unresolvable_craft}}
+            DP->>REG: is the craft registered? (only when refusing)
+            REG-->>DP: registered or not
+            DP-->>C: {refused: true, refusal: {ac_id, declared_producer, reason_code, remedy}}
             Note over DP,D: The dispatcher is never called and publish is never called
         end
         loop each member, in dependency order
@@ -161,11 +163,10 @@ whole lane around this routing step.
   `check_producibility` (since BO-2400f-12), but not `dispatch_plan`, and its coder phase
   still dispatches `python-coder` for every member. It is frozen under ADR-086 §7.1 and was
   not changed for BO-3500.
-- **Built names differ from the requirement's wording in one place.** The verdict tells the
-  two refusals apart (`unresolvable_craft` and `capability_gap`). The dispatch plan's own
-  refusal does not: `compute_dispatch_plan` uses `reason_code: unresolvable_craft` for any
-  craft that is not on the roster, registered or not. That is why the verdict runs first,
-  and why the diagram shows the two refusals there.
+- **The plan's refusal is labelled like the verdict's** (BO-3500a-1-iii). When
+  `compute_dispatch_plan` meets an off-roster craft it looks the name up in the agent
+  registry: registered gives `capability_gap` / `add-capability`, unknown gives
+  `unresolvable_craft` / `fix-record`. The registry is read only on that refusal path.
 - **The verdict has two more unproducible cases**, not drawn. A record whose
   `assigned_agent` or `test_required` has the wrong type is `unclassifiable` (remedy
   `fix-record`). A record that declares `test_required: false` is reported with reason code

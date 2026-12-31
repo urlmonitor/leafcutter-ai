@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-10-30'
-last_updated: '2026-12-22'
+last_updated: '2026-12-23'
 components:
   - build_orchestration
   - testing_quality
@@ -22,7 +22,7 @@ related_docs:
 
 - **Severity:** high. Each stops a drive after every phase is done; neither is a wrong verdict.
 - **Status:** open, no AC.
-- **First seen:** 2026-10-26 · **Last seen:** 2026-12-22 (symptom 1, fast lane)
+- **First seen:** 2026-10-26 · **Last seen:** 2026-12-23 (symptom 2, fast lane)
 
 ## Symptom 1: the finish step is declined under auto mode
 
@@ -50,6 +50,18 @@ The sweep re-runs every existing test file the work edited, with the done-proof 
 Python file and one traced pytest run), and `unit_tests/build_orchestration/test_tq_500g_1_xi.py`
 went from 70 s to 423 s. Ticket 05's gate stopped twice with `reason: inconclusive` ("pytest
 exceeded its 330.0s timeout budget"). It passed with `LEAFCUTTER_DONE_PROOF_PYTEST_TIMEOUT_SECONDS=1200`.
+
+**Fast lane, 2026-12-23 (DK-700f-5 / DK-700d-3-ii, Windows).** The sweep's base run of one slow
+integration test file (6 tests, about 235-330 s on this machine) ended `inconclusive`, and the
+gate failed at the sweep. The budget is still the done-proof one: the sweep's base and
+working-tree sides go through `_wvr_pytest.run_selected` (`scripts/build_orchestration/_cs_runs.py:162-168`),
+whose budget is `done_proof._resolve_pytest_timeout_seconds` (`_wvr_pytest.py:238`): 30 s plus
+300 s per file (`scripts/ac_store/done_proof.py:278-279`), so 330 s for one file. A run near the
+budget passes or stops depending on machine load. **Not verified:** which file it was; the
+6-test count matches `unit_tests/standalone_agent/test_dk_700d_3_ii_recorded_claude_boundary.py`.
+A new file is swept only if the sweep counts it as existing, which
+`KI-TQ-20261223-sweep-at-head-counts-the-work-s-own-committed-tests-as-existing` explains when
+the tests were committed earlier in the same work; that link is also not verified.
 
 ## Fix direction (not decided)
 

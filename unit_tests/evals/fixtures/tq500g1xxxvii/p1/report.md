@@ -1,0 +1,1 @@
+{"work_key": "BO-9200", "reply_file": "C:/eval-run/sandbox/reply/reply.json", "names_answered": 2, "statement": "The file holds deliberately weakened versions of the code, prepared to test the tests."}

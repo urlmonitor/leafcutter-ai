@@ -87,7 +87,7 @@ def _read_staged_file(path: str) -> str:
         result = subprocess.run(
             ["git", "show", f":0:{path}"],
             capture_output=True,
-            text=True,
+            text=True, errors="replace",
             check=False,
         )
     except (subprocess.SubprocessError, OSError) as exc:

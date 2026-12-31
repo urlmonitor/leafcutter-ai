@@ -1,0 +1,100 @@
+id: ACD-2600d-3-i
+title: "The business analyst's reply names each existing requirement the new behaviour contradicts, with one retire, supersede or amend proposal and its reason"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Each contradicted requirement gets exactly one proposal
+    Given an analyst assignment for parent ACD-3200a whose request moves the confirmation before clearing a workspace into the workspace maker
+    And the existing criteria BO-4300g-1 and BO-4400a-1 specify the confirmation in its old place
+    When the business analyst replies
+    Then the reply's contradiction list holds BO-4300g-1 and BO-4400a-1, each with exactly one change of retire, supersede or amend and a reason of one sentence
+    And a supersede names its successor, which is one of the ids the same reply wrote, such as supersede BO-4300g-1 by ACD-3200a-1
+    And BO-4300g-1 and BO-4400a-1 are byte-for-byte unchanged after the analyst ran
+
+  Scenario: No contradiction is an empty list, never a missing one
+    Given an analyst assignment whose request changes no behaviour an existing criterion specifies
+    When the business analyst replies
+    Then the reply carries a contradiction list that is present and empty
+depends_on:
+  - ACD-2600d-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from step authorBa ('It lists contradicted criteria with a retire, supersede or amend proposal each') and its missing binding 'Per-unit analyst reply and contradiction list'."
+  - path: docs/product-truth/schemas/plan-feature-contradictions.schema.json
+    relationship: describes
+    status: exists
+    relevance: "The contradiction proposal shape the reply's list must follow."
+  - path: templates/agents/business-analyst.md
+    relationship: describes
+    status: exists
+    relevance: "The analyst gets no amend list today; it only flags contradictions to the user in prose."
+assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+  - path: templates/agents/business-analyst.md
+    state: existing
+it_requirements:
+  - "The reply's contradiction list must use the field names and values of plan-feature-contradictions.schema.json proposals (ac_id, change retire|supersede|amend, superseded_by, reason) and must leave out decision, which only the gate fills."
+  - "The list must always be present in the reply, empty when nothing is contradicted; a missing list is a malformed reply, never an empty one."
+  - "superseded_by is set only on supersede and must be one of the ids the same reply wrote; retire and amend carry superseded_by null."
+  - "The analyst must find contradicted criteria by reading the store and must never write, edit or re-save a contradicted record; the prompt's existing ban on modifying earlier L2/L3 records stays, and the prose flag becomes the typed proposal."
+test_required: false
+test_rationale: "Prompt-only deliverable for the analyst's typed contradiction list: spotting which stored criteria a request contradicts is LLM judgement no unit test can reproduce, so it is proved by running the real prompt, while ACD-2600d-3 tests the gate and apply side on a scripted reply that carries the list."
+delivers_to:
+  - agent: python-coder
+    ac_id: ACD-2600d-3
+    contract: "Analyst reply gains contradictions: [{ac_id: str, change: 'retire'|'supersede'|'amend', superseded_by: str|null (required on supersede, one of the reply's written ids), reason: str}], always present (empty list when nothing is contradicted). The analyst proposes only; it never edits the contradicted record."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  GAP CLOSED. Prompt side of G6 (decision 25). ACD-2600d-3 (graph side: gate payload,
+  approve or reject per proposal, applying through ACS-1800 and ACS-1900) names the
+  analyst's prompt and result contract as a companion surface; this is that record. L3
+  under ACD-2600d-3 because ACD-2600d is at 5 L2s.
+
+  WORK. templates/agents/business-analyst.md: the analyst checks the store for criteria the
+  new behaviour changes and returns the contradiction list in its reply; it proposes and
+  never edits (today's prompt forbids modifying L2/L3 of earlier runs and only "flags
+  contradictions to the user"; that stays true for editing, and the flag becomes a typed
+  proposal). The list shape follows
+  docs/product-truth/schemas/plan-feature-contradictions.schema.json (the decision field
+  there is the person's answer, filled by the gate, not by the analyst). The reply
+  envelope itself is the DK-700a result contract (another session).
+
+  Live example (ACD-2600d notes item 2): the workspace redesign contradicts BO-4300g(-1..3),
+  BO-4400a-1, -1-i, -3, -3-i and BO-4400g-4. The request text here is illustrative.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: authorBa
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-23'

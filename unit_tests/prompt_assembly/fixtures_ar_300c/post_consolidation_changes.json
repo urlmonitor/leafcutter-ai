@@ -9,10 +9,25 @@
     "product-owner": ["signoff"]
   },
   "added": {
-    "research-agent": ["knowledge-query"],
-    "python-coder": ["complexity-reduction"],
+    "research-agent": ["knowledge-query", "graph-query"],
+    "python-coder": ["complexity-reduction", "graph-query"],
     "retrospective-agent": ["route-knowledge"],
-    "sql-coder": ["postgres", "sql-test"],
-    "architecture-diagram-author": ["signoff"]
+    "sql-coder": ["postgres", "sql-test", "graph-query"],
+    "architecture-diagram-author": ["signoff", "graph-query"],
+    "business-analyst": ["graph-query"],
+    "it-po": ["graph-query"],
+    "product-owner": ["graph-query"],
+    "architect-review": ["graph-query"],
+    "brainstorm-worker": ["graph-query"],
+    "documentation-expert": ["graph-query"],
+    "explanation-author": ["graph-query"],
+    "reference-author": ["graph-query"],
+    "frontend-coder": ["graph-query"],
+    "llm-expert": ["graph-query"],
+    "workflow-architect": ["graph-query"],
+    "test-writer": ["graph-query"],
+    "sql-test-writer": ["graph-query"],
+    "pr-reviewer": ["graph-query"],
+    "status-checker": ["graph-query"]
   }
 }

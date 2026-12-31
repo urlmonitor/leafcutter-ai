@@ -78,7 +78,7 @@ def connect(dsn=None, *args, **kwargs):
 _HEADER = '''\
 import json, os, sys
 from pathlib import Path
-sys.path.insert(0, @WORK@)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, @SCRIPTS@)
 from refresh_config import refresh_config
 
@@ -100,8 +100,8 @@ _BODIES = {
 }
 
 
-def _test_source(work: Path, tests) -> str:
-    out = [_HEADER.replace("@WORK@", repr(str(work))).replace("@SCRIPTS@", repr(str(SCRIPTS)))]
+def _test_source(tests) -> str:
+    out = [_HEADER.replace("@SCRIPTS@", repr(str(SCRIPTS)))]
     for name in tests:
         args, uses_db = _BODIES[name]
         connect = "    _connect()\n" if uses_db else ""
@@ -179,7 +179,7 @@ def build_project(root: Path, *, setting: str | None, tests=(DB1, DB2), extras=(
     work, base_sha = gitfx.make_worktree(root, {"refresh_config.py": _BASE, ".gitignore": "__pycache__/\n.pytest_cache/\n.claude/\n"})
     names = [*tests, *([PLAIN] if with_plain else [])]
     _wb(work / "refresh_config.py", _FIX)
-    _wb(work / TEST_FILE, _test_source(work, names))
+    _wb(work / TEST_FILE, _test_source(names))
     gitfx.commit_all(work, "the fix and its tests")
     state = root / "state"
     state.mkdir(parents=True, exist_ok=True)

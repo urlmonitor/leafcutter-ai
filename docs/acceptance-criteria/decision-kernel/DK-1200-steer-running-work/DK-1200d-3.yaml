@@ -1,0 +1,101 @@
+id: DK-1200d-3
+title: "The asking agent goes on with the answer, and asking has cost it none of its attempts"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the coder of gr-build-0330 is on its first attempt and the test writer has answered its question,
+  When the coder goes on,
+  Then it has its question and the answer word for word,
+  And it is still on its first attempt,
+  And anyone can read the question, the answer and that the coder went on with it.
+depends_on:
+  - DK-1200d
+  - DK-1200d-2-iii
+  - BO-4600e-3-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node continue-with-answer."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.8 (section 9.3)."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+it_requirements:
+  - Built through its children. DK-1200d-3-iii holds the basic behaviour with its files, technical requirements,
+    contracts and tests and is built first.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+  - reason: 'User decision 2026-12-26: basic behaviour, declared files, technical requirements, contracts and test design moved to the new child DK-1200d-3-iii, because only records without children are built. Prerequisites: DK-1200d-2 replaced by DK-1200d-2-iii. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
+superseded_by: null
+covered_by:
+  - DK-1200d-3-i
+  - DK-1200d-3-ii
+  - DK-1200d-3-iii
+implemented_by: []
+notes: |
+  IT-PO (2026-12-26): the one test entry left here is the end-to-end test of DK-1200d-3-iii. It is written once, there, and names both records; an approved record of this level must carry a test.
+test_spec:
+- name: test_installed_copy_continues_the_coder_from_the_record_in_a_new_process
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In test_dk_1200d_3_continue.py: Installed copy through run_feedback/_driver.py: in the first process
+    the coder''s second turn fails with provider unavailable; a second process runs ''continue''. The coder''s
+    goal there holds question and answer (read back from a goals file the driver writes), and the run reaches
+    the merge watch. Proves the continued attempt starts from recorded state alone.'
+  proves_clause: it has its question and the answer word for word
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/runtime.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/planning/author_steps.py
+- kernel/graphs/build_run/models.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: continue-with-answer
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+    source: real
+    asof: '2026-12-25'

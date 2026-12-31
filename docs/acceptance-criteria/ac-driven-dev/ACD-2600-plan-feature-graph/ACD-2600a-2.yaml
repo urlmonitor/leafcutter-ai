@@ -1,0 +1,107 @@
+id: ACD-2600a-2
+title: "Cancelling at a gate stops the planning there, commits nothing more and lists the drafts left uncommitted"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Cancelling at a design gate keeps the draft in the workspace and names it
+    Given planning run pf-20261025-e9a3 waits at its mock-data gate with one drafted dataset that has not been committed
+    When the person cancels at that gate
+    Then the run's state is cancelled, with the mock-data gate named as where it was cancelled
+    And no further step of the run starts and no commit is made
+    And the drafted dataset is still in the workspace, unchanged
+    And the path of the drafted dataset is listed to the person as not committed
+
+  Scenario: Cancelling at a later gate keeps every stage approved before it
+    Given a planning run whose product-owner stage was approved and committed, waiting at the business-analyst gate with 3 drafted criteria that have not been committed
+    When the person cancels at the business-analyst gate
+    Then the product-owner stage's commit is still on the run's branch, unchanged
+    And the paths of the 3 drafted criteria are listed to the person as not committed
+    And no pull request is opened
+depends_on:
+  - ACD-2600a
+  - DK-900f-1-iv
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch gateCancel and its acceptance scenario."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature_gates.py
+    state: to_be_created
+it_requirements:
+  - "One cancel handler must serve every gate of the flow (ptGate, gatePo, gateBa, citeGate, finalGate and the failure gate); no gate may carry its own copy of the cancel logic."
+  - "The list of uncommitted draft paths must be derived from the gate payload's artifact_paths minus the paths the run's stage commits recorded, read from run state; it must not be found by scanning the workspace or git status."
+  - "A cancel must leave the workspace files untouched (no delete, no revert, no stash) and must not open a pull request."
+  - "The cancelled state must use the kernel's existing terminal RunStatus for a cancelled run and record the gate it was cancelled at; no new RunStatus value is added (ADR-084 section 9.7)."
+  - "The cancel answer must pass the shared interaction core (DK-900f-5); a cancel from a non-person channel is refused there (DK-900f-1-iv) and is not re-checked in graph code."
+test_intent:
+  - clause: the run's state is cancelled, with the mock-data gate named as where it was cancelled
+    needs_test: true
+    reason: The terminal state and the recorded gate are written by the cancel handler and a wrong field would hide where the run stopped.
+  - clause: no further step of the run starts and no commit is made
+    needs_test: true
+    reason: A cancel edge that falls through to the commit node is the defect this clause forbids.
+  - clause: the drafted dataset is still in the workspace, unchanged
+    needs_test: true
+    reason: A cleanup on cancel would destroy the person's draft, and only comparing the file before and after shows it.
+  - clause: the path of the drafted dataset is listed to the person as not committed
+    needs_test: true
+    reason: The uncommitted list is computed from run state and would be empty if the subtraction used the wrong source.
+  - clause: the product-owner stage's commit is still on the run's branch, unchanged
+    needs_test: true
+    reason: A cancel that resets the branch would drop an approved stage, which the branch history after the cancel reveals.
+  - clause: the paths of the 3 drafted criteria are listed to the person as not committed
+    needs_test: true
+    reason: The list must hold exactly the uncommitted drafts of the cancelled stage, not the committed stage's files.
+  - clause: no pull request is opened
+    needs_test: true
+    reason: Delivery must not run after a cancel, which a stubbed open_pr step can observe.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch gateCancel (scenario "the run is cancelled at that gate, nothing more is
+  committed, the uncommitted draft paths are listed for the person, and a cancel
+  attempted from a Claude Code session is refused"). The last clause (a cancel from an
+  agent session is refused and the run is untouched) is DK-900f-1-iv and is cited, not
+  restated.
+
+  TECHNICAL READING. "where it was cancelled" = PlanningRun.cancelled_at (mock record
+  pf-20261025-e9a3 has cancelled_at pt-gate-mockdata). The listed draft paths are the
+  gate payload's artifact_paths that the run did not commit. Applies to every gate of
+  the flow (ptGate, gatePo, gateBa, citeGate, finalGate, the failure gate); the two
+  scenarios pick a design gate and an authoring gate.
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node gateCancel.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gateCancel
+    node_kind: branch
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'

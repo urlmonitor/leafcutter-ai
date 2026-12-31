@@ -1,0 +1,106 @@
+id: ACS-1900
+title: "Drafts are placed in your project for review exactly as the agent wrote them, nothing the agent did not propose gets in, and what you approve is committed exactly as you reviewed it."
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+  - build_orchestration
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Drafts are placed in your project for review exactly as the agent wrote them, nothing
+  the agent did not propose gets in, and what you approve is committed exactly as you
+  reviewed it.
+
+  When agents draft new requirements or designs, those drafts arrive in your project
+  word for word as the agent wrote them, so what you review is what is really there.
+  Anything the agent did not propose is kept out, a batch either lands whole or not at
+  all, and you are told plainly what landed. Every kind of work that turns drafts into
+  project files uses this same trusted step.
+depends_on: []
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-078-plan-feature-pause-resume-runtime.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by:
+- reason: 'reworded for decision 38 (drafts are placed in the workspace before review and
+    committed after approval): drafts land word for word as the agent wrote them, only
+    what the agent proposed gets in, and what you approve is committed as reviewed.
+    ACS-1900a and ACS-1900b reworded to match.'
+  date: '2026-12-22'
+  by: product-owner
+  directed_by: user
+superseded_by: null
+covered_by:
+  - ACS-1900a
+  - ACS-1900b
+  - ACS-1900c
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  WHAT THIS IS (product-owner, 2026-12-22). The apply_proposals step, decision 7:
+  "one shared `apply_proposals` step script with a single JSON answer. It copies the
+  validated batch into the workspace and covers both AC records and product-truth
+  files. It sits in the shared-steps slot; the work_status writer stays separate."
+  Decision 20: "a small ac-store L0 now, which the future ADR-086 umbrella points to."
+
+  WHY IT IS NEEDED. Under ADR-083/084 an agent node only writes its proposal batch to
+  its own output folder (runner.run_assignment -> output.write_batch) and never
+  touches the store or the workspace tree. The flow's publishProposals step (missing
+  binding "Proposal batch to workspace write") names a shared writer that does not
+  exist. Today plan-feature's PO / BA / IT PO agents write records by hand with
+  Write/Edit (ADR-078 §1.3).
+
+  L1 MAP.
+    a  the proposed batch lands byte-for-byte as the agent wrote it (AC records and
+       product-truth files)
+    b  nothing outside the batch, nothing changed since the agent wrote it, all or
+       nothing
+    c  one JSON answer naming what landed or why nothing did; one step for every route
+
+  NEIGHBOURS (cite, do not duplicate).
+    - ACS-1800 (on origin/main; not on this branch until main is merged): changes ONE
+      FIELD of an EXISTING record and lists creating new record files as out of scope.
+      apply_proposals lands NEW files (and whole product-truth files). A parent's
+      covered_by update after new children land is ACS-1800's job, not this one's.
+    - ACS-1800e / the done-proof oracle: the work_status writer stays separate
+      (decision 7); apply_proposals never sets work_status.
+    - Commit step (commit_changes.py, BO-4500a): apply_proposals only places files in
+      the workspace; the per-stage commit stages and commits them.
+    - Only the record-schema check (check_ac_schema) runs before this step; the rule
+      check (requirement_rule_check.py) runs after it, on the placed drafts, before the
+      gate (decision 38: drafts are placed before review). This step refuses a batch
+      without a passing schema check but does not re-define validation.
+
+  ADR-086 UMBRELLA. Not authored yet. When it is, its slot (a) MUST depend_on
+  ACS-1900 and MUST NOT author the step a second time (same rule ADR-086 §4.3 sets for
+  open_pr.py and sync_with_main.py). First consumer: ACD-2600 (plan-feature graph).
+
+  STANDING RULES. BO-4500's "start from the hardened copy" (there is no hardened copy
+  of a batch writer today; start from ACS-1800's atomic temp + os.replace pattern,
+  _fl_lifecycle._atomic_write_text). Real-artifact tests: a real proposal batch as
+  output.write_batch produces it, and real store files with column-0 block lists in LF
+  and CRLF (CLAUDE.md "Real-artifact behavioral spot-check").
+
+  ROADMAP. phase_langgraph_migration (decision 21); that phase id does NOT exist in
+  docs/roadmap.json yet.
+
+  ID. ACS-1900 is the next free hundred after ACS-1800 (origin/main fetched
+  2026-12-22; highest ACS root ACS-1800); `git log --all -S ACS-1900` over
+  docs/acceptance-criteria is empty; no hit in the shared main tree's docs or tickets.
+  Re-verify at merge (KI-ACD-008).

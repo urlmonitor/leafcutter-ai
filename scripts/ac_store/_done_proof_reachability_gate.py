@@ -34,6 +34,7 @@ from _done_proof_automation_gate import (  # BO-2900a-3 rework
     build_no_entry_point_refusal,
     unit_is_invoked_by_automation,
 )
+from project_python import find_project_root
 
 # BO-2900d-1: shared reachability-exemption seam directory.
 #
@@ -134,7 +135,8 @@ def _sys_path_insert_dirs(test_file: Path) -> list[Path]:
 
 
 def _resolve_candidate_unit(
-    module_name: str, test_file: Path, project_root: Path, test_root: Path
+    module_name: str, test_file: Path, project_root: Path, test_root: Path,
+    searched: dict[str, Path | None] | None = None,
 ) -> Path | None:
     """Find the ``.py`` file *module_name* resolves to when imported by *test_file*.
 
@@ -157,6 +159,7 @@ def _resolve_candidate_unit(
         project_root: Root directory to search recursively (fallback only).
         test_root: Excluded from the search — a module physically living
             inside the test tree is test-support code, not implementing code.
+        searched: One check's memory of the project-wide search, by name.
 
     Returns:
         The resolved path, or ``None`` when no matching file exists.
@@ -168,17 +171,18 @@ def _resolve_candidate_unit(
         if candidate.is_file() and not _is_excluded_path(candidate):
             return candidate
 
+    if searched is not None and module_name in searched:
+        return searched[module_name]
     try:
         matches = sorted(project_root.rglob(f"{module_name}.py"))
     except OSError:
         return None
-    for candidate in matches:
-        if _is_excluded_path(candidate):
-            continue
-        if _is_within(candidate, test_root):
-            continue
-        return candidate
-    return None
+    found = next(
+        (c for c in matches if not _is_excluded_path(c) and not _is_within(c, test_root)), None
+    )
+    if searched is not None:
+        searched[module_name] = found
+    return found
 
 
 def _has_entry_point_of_its_own(module_path: Path) -> bool:
@@ -234,13 +238,16 @@ def _is_imported_elsewhere(
 
 
 def _infer_project_root(ac_root: Path, test_root: Path) -> Path:
-    """Return the common ancestor of *ac_root* and *test_root*.
+    """Return the folder that bounds the reachability scan.
 
-    Both are conventionally rooted at the same project, so their common
-    ancestor bounds the reachability scan to that project rather than the
-    whole filesystem. Falls back to *test_root* on the rare filesystem where
-    the two share no common path (e.g. different drives on Windows).
+    When *ac_root* lies outside the git checkout holding *test_root* (a copy
+    of the store), that checkout; the common ancestor would take in every
+    neighbouring checkout. Otherwise the common ancestor of both folders,
+    or *test_root* where they share no path (e.g. different Windows drives).
     """
+    checkout = find_project_root(test_root.resolve())
+    if checkout is not None and not _is_within(ac_root.resolve(), checkout):
+        return checkout
     try:
         return Path(
             os.path.commonpath([str(ac_root.resolve()), str(test_root.resolve())])
@@ -271,16 +278,19 @@ def _find_no_entry_point_unit(
         possible (absolute otherwise); ``None`` when every resolvable
         candidate has a way in.
     """
+    searched: dict[str, Path | None] = {}
+    judged: set[Path] = set()  # every unit judged and not returned has a way in
     for test in linked_tests:
         test_file = Path(test["file"])
         if test_file.suffix != ".py":
             continue
         for module_name in sorted(_local_import_module_names(test_file)):
             candidate = _resolve_candidate_unit(
-                module_name, test_file, project_root, test_root
+                module_name, test_file, project_root, test_root, searched
             )
-            if candidate is None:
+            if candidate is None or candidate in judged:
                 continue
+            judged.add(candidate)
             if _has_entry_point_of_its_own(candidate):
                 continue
             if _is_imported_elsewhere(module_name, candidate, project_root, test_root):

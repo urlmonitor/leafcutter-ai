@@ -1,0 +1,276 @@
+id: BO-4600f-5
+title: "Stage 1: A run a person signed off by hand stands with the finished runs, labelled as signed off by hand"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a run that waits or has failed, or whose process is gone, and whose run folder holds
+    manual_done.json with its run_id, the time it was marked, a reason, and the requirement and
+    pull request or commit,
+  When any caller asks for the run list or for the status of that run,
+  Then the run stands among the finished runs, has no place, waits for nobody and keeps its
+    recorded state,
+  And the run screen shows "Signed off by hand" in place of the state, without the old failure
+    reason or the failed step count,
+  And the run page also shows the reason, the proof, the recorded state and the old failure reason,
+  And no run file is changed.
+
+  Given such a signed-off run,
+  When the watching, an agent session or the person acts on it,
+  Then it is neither watched nor woken, its question is not listed, and an answer or a resume is
+    refused, saying that removing manual_done.json opens the run again,
+  And wait and result report it as signed off, without a question or a resume command,
+  And cancel works as before.
+
+  Given a manual_done.json that cannot be read, names no or another run, or lacks the time or the
+    reason,
+  When the run list is asked for,
+  Then that run is listed as if the file were not there, and the other runs are listed too.
+
+  Given a manual_done.json beside a run that is completed or cancelled, whose process is running,
+    or that is just being woken or started,
+  When the run list is asked for,
+  Then the run is not signed off.
+depends_on:
+  - BO-4600f-2
+  - BO-4600g-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_list/sign_off.py
+    state: existing
+  - path: kernel/graphs/run_list/step_records.py
+    state: existing
+  - path: kernel/graphs/run_control.py
+    state: existing
+  - path: kernel/graphs/run_list/priority.py
+    state: existing
+  - path: kernel/graphs/pr_watch/wake.py
+    state: existing
+  - path: kernel/graphs/pr_watch/watcher.py
+    state: existing
+  - path: kernel/graphs/pr_watch/block.py
+    state: existing
+  - path: kernel/graphs/answering/waiting.py
+    state: existing
+  - path: kernel/graphs/answering/operations.py
+    state: existing
+  - path: kernel/graphs/resuming/command.py
+    state: existing
+  - path: kernel/graphs/resuming/liveness.py
+    state: existing
+  - path: kernel/graphs/following/wait.py
+    state: existing
+  - path: kernel/graphs/following/result.py
+    state: existing
+  - path: leafcutter-web/lib/runs/fields.ts
+    state: existing
+  - path: leafcutter-web/lib/data/runs.ts
+    state: existing
+  - path: leafcutter-web/components/runs/run-row.tsx
+    state: existing
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: existing
+it_requirements:
+  - "manual_done.json is written by hand. Nothing in the kernel or in Atlas writes it, and run.json, checkpoints and interactions are not touched by signing off."
+  - "A signed-off run is closed for every caller; to open it again someone removes manual_done.json, and every refusal says so (code run_signed_off). cancel is unchanged. Not covered: python -m kernel resume on a decision run."
+  - "The kernel decides whether a file counts, so every caller gets the same answer; Atlas reads it only through the run command (ADR-085) and applies the same rule for the required fields."
+  - "Required: run_id (equal to the folder's run), marked_at and reason as text that is not blank. Optional: requirement, pull_request, commit."
+  - "A run is running or being woken or started when one of its process locks is held; a run that says running counts only when its process is known to be gone."
+test_intent:
+  - clause: "the run stands among the finished runs, has no place, waits for nobody and keeps its recorded state"
+    needs_test: true
+    reason: "One field left over keeps the run looking as if it waited for the person."
+  - clause: "the run is neither watched nor woken, its question is not listed, an answer or resume is refused, and wait and result report it as signed off without a question or resume command"
+    needs_test: true
+    reason: "A closed run that is woken or answered changes work a person already finished."
+  - clause: "the run screen shows \"Signed off by hand\" in place of the state, without the old failure reason or the failed step count"
+    needs_test: true
+    reason: "Old failure text on the row reads as if the run still needed someone."
+  - clause: "the run page also shows the reason, the proof, the recorded state and the old failure reason"
+    needs_test: true
+    reason: "The history must stay readable."
+  - clause: "that run is listed as if the file were not there, and the other runs are listed too"
+    needs_test: true
+    reason: "A damaged or foreign file must neither break the list nor hide an open run."
+  - clause: "a run that is completed, cancelled, running or being woken or started is not signed off"
+    needs_test: true
+    reason: "A run at work must not vanish from the queue, and an ended run keeps its own end."
+test_spec:
+  - name: test_signed_off_run_is_finished_and_waits_for_nobody
+    target_dir: tests/kernel/integration/run_priority/
+    framework: pytest
+    type: integration
+    angle: criterion
+    proves_clause: "the run stands among the finished runs, has no place, waits for nobody and keeps its recorded state"
+    description: "A waiting and a failed run with a valid file, through list and status; run files byte-identical."
+    must_catch:
+      - "labels the run but leaves it in the queue"
+      - "reports a signed-off run as completed"
+  - name: test_signed_off_decision_run_waits_on_nothing
+    target_dir: tests/kernel/integration/run_sign_off/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "the run stands among the finished runs, has no place, waits for nobody and keeps its recorded state"
+    description: "A decision run that waits with a question."
+    must_catch:
+      - "keeps the question of a decision run in waiting_on"
+  - name: test_waiting_for_checks_is_neither_watched_nor_woken
+    target_dir: tests/kernel/integration/run_sign_off/
+    framework: pytest
+    type: integration
+    angle: criterion
+    proves_clause: "the run is neither watched nor woken, its question is not listed, an answer or resume is refused, and wait and result report it as signed off without a question or resume command"
+    description: "A signed-off build run waiting for checks: list, status, watch, start and wake."
+    must_catch:
+      - "list and status still watch a signed-off run"
+      - "a running watching goes on looking"
+      - "the run process starts a watching"
+      - "wakes a signed-off run"
+  - name: test_answer_lists_no_signed_off_question_and_refuses_it_by_id
+    target_dir: tests/kernel/integration/run_sign_off/
+    framework: pytest
+    type: integration
+    angle: criterion
+    proves_clause: "the run is neither watched nor woken, its question is not listed, an answer or resume is refused, and wait and result report it as signed off without a question or resume command"
+    description: "answer and submit beside an unsigned twin."
+    must_catch:
+      - "answer still lists the question"
+      - "takes an answer given by id"
+  - name: test_resume_refuses_and_wait_and_result_say_signed_off
+    target_dir: tests/kernel/integration/run_sign_off/
+    framework: pytest
+    type: integration
+    angle: criterion
+    proves_clause: "the run is neither watched nor woken, its question is not listed, an answer or resume is refused, and wait and result report it as signed off without a question or resume command"
+    description: "Runs waiting for an answer, for checks, and failed."
+    must_catch:
+      - "resume continues a signed-off run"
+      - "wait or result still offers the question or the resume command"
+  - name: test_row_says_signed_off_without_waiting_line_old_reason_or_failed_steps
+    target_dir: leafcutter-web/__tests__/bo-4600f-5/
+    framework: vitest
+    type: integration
+    angle: reachability
+    proves_clause: "the run screen shows \"Signed off by hand\" in place of the state, without the old failure reason or the failed step count"
+    description: "Real run screen over a stub run command whose answer still carries waiting line, reason and failed count."
+    must_catch:
+      - "the row still shows the waiting line"
+      - "the row still shows the old failure reason"
+      - "the row still counts the failed step"
+  - name: test_row_without_waiting_line_is_not_asked_what_it_waits_for
+    target_dir: leafcutter-web/__tests__/bo-4600f-5/
+    framework: vitest
+    type: integration
+    angle: boundary
+    proves_clause: "the run screen shows \"Signed off by hand\" in place of the state, without the old failure reason or the failed step count"
+    description: "The only call is list."
+    must_catch:
+      - "the run command is asked what a signed-off run waits for"
+  - name: test_run_page_shows_reason_proof_recorded_state_and_old_reason
+    target_dir: leafcutter-web/__tests__/bo-4600f-5/
+    framework: vitest
+    type: integration
+    angle: reachability
+    proves_clause: "the run page also shows the reason, the proof, the recorded state and the old failure reason"
+    description: "Real run page."
+    must_catch:
+      - "the run page omits the reason"
+      - "the run page still shows the open question"
+      - "the run page still says what the run waits for"
+  - name: test_signed_off_decision_run_without_question_is_not_called_unavailable
+    target_dir: leafcutter-web/__tests__/bo-4600f-5/
+    framework: vitest
+    type: integration
+    angle: boundary
+    proves_clause: "the run page also shows the reason, the proof, the recorded state and the old failure reason"
+    description: "No pending question."
+    must_catch:
+      - "the missing question of a signed-off run is called unavailable"
+  - name: test_unusable_sign_off_shows_the_run_as_it_is
+    target_dir: leafcutter-web/__tests__/bo-4600f-5/
+    framework: vitest
+    type: integration
+    angle: failure
+    proves_clause: "that run is listed as if the file were not there, and the other runs are listed too"
+    description: "Missing or blank marked_at, blank reason: Atlas agrees with the run command."
+    must_catch:
+      - "Atlas accepts a blank text the run command refuses"
+  - name: test_unusable_or_foreign_file_flags_nothing
+    target_dir: tests/kernel/integration/run_priority/
+    framework: pytest
+    type: integration
+    angle: failure
+    proves_clause: "that run is listed as if the file were not there, and the other runs are listed too"
+    description: "Broken JSON, a list, another or no run_id, no reason, no marked_at, deeply nested."
+    must_catch:
+      - "accepts a file that names another run"
+      - "accepts a file without marked_at"
+      - "a deeply nested file breaks the whole list"
+  - name: test_running_run_is_not_signed_off
+    target_dir: tests/kernel/integration/run_priority/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "a run that is completed, cancelled, running or being woken or started is not signed off"
+    description: "status running, process.lock held."
+    must_catch:
+      - "a file beside a running run takes it out of the queue"
+  - name: test_a_run_being_woken_or_started_is_not_moved
+    target_dir: tests/kernel/integration/run_sign_off/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "a run that is completed, cancelled, running or being woken or started is not signed off"
+    description: "process.lock or start.lock held, then free."
+    must_catch:
+      - "moves a run that is being woken or started"
+  - name: test_an_ended_run_stays_completed_or_cancelled
+    target_dir: tests/kernel/integration/run_sign_off/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "a run that is completed, cancelled, running or being woken or started is not signed off"
+    description: "completed and cancelled with the file."
+    must_catch:
+      - "signs off a completed or cancelled run"
+  - name: test_a_running_run_whose_process_is_gone_is_signed_off
+    target_dir: tests/kernel/integration/run_sign_off/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "the run stands among the finished runs, has no place, waits for nobody and keeps its recorded state"
+    description: "status running, locks free."
+    must_catch:
+      - "never signs off a running run whose process is gone"
+origin_agent: BrainCandy
+created: 2026-12-30
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - ui
+risk_surface: contract_boundary
+notes: |
+  Asked for by the user on 2026-12-30: old runs whose work was finished by hand and merged still
+  stand as waiting or failed; mark them with a flag saying they were waved through by hand.

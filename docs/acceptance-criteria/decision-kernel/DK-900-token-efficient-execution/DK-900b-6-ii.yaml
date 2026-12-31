@@ -1,0 +1,302 @@
+id: DK-900b-6-ii
+title: A build run lets a small model step choose the files and records the choice
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given an approved requirement,
+  When a build run has claimed it and before any test is written,
+  Then the file search proposes files and one small model step chooses which of them to change,
+    which only to read and which new ones to create, each with a reason,
+  And a chosen path that does not exist or is protected is marked as refused with its reason,
+  And an answer that cannot be used is recorded with its reason and the run goes on,
+  And the authors are sent and may write the same files as without the step,
+  And the run records the proposed, the chosen and the finally changed files.
+depends_on:
+  - DK-900b-6-i
+  - BO-3500e-1
+  - DK-900b-1-iii
+  - DK-900b-2-vi
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b.yaml
+    relationship: parent
+    status: exists
+    relevance: Routine steps cost no model usage.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1.yaml
+    relationship: related
+    status: exists
+    relevance: The build run; says exactly four model steps.
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/build_run/file_choice/step.py
+    state: to_be_created
+  - path: kernel/standalone_agent/families/review/chooser.py
+    state: to_be_created
+  - path: templates/agents/file-chooser.md
+    state: to_be_created
+  - path: docs/product-truth/schemas/file-choice.schema.json
+    state: to_be_created
+  - path: kernel/standalone_agent/families/planning/family.py
+    state: existing
+  - path: kernel/standalone_agent/families/profiles.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/state.py
+    state: existing
+  - path: kernel/graphs/model_steps.json
+    state: existing
+  - path: config/agent_registry.json
+    state: existing
+  - path: config/package_boundary.json
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+  - path: tests/kernel/integration/build_run/conftest.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    state: existing
+it_requirements:
+  config_schema_fragment:
+    file-chooser:
+      type: agent registry entry, a tool-free decision role
+  reference_file_path: kernel/standalone_agent/families/review/breaker.py
+  n_location_rule: '1'
+  required_skills:
+    - python-coder
+  post_write_commands: []
+  constraints:
+    - 'Declared only to be read, leave them out of the answer: every file below tests/ and unit_tests/.'
+    - 'New role file-chooser: a decision role of the planning family (kernel/standalone_agent/families/review/chooser.py,
+      one STAGES entry, output docs/product-truth/schemas/file-choice.schema.json), template templates/agents/file-chooser.md
+      without tools, registry entry, model step choose_files (tier standard).'
+    - kernel/graphs/build_run/file_choice/step.py calls search.propose, sends the requirement, its test design and
+      for each candidate path, module docstring and top-level names, and checks every path. It may name a file outside
+      the 40; the same checks apply.
+    - Register the package file_choice and the new modules in config/package_boundary.json, scripts/build_phases_graph_runs.py
+      and scripts/build_phases_standalone_agent.py.
+    - config/agent_registry.json is edited in place (one entry); do not read or rewrite it whole.
+    - Every build pays one further model call. Amend DK-900b-1 (five model steps) and the records quoting four.
+test_intent:
+  - clause: the file search proposes files and one small model step chooses which of them to change, which only
+      to read and which new ones to create, each with a reason
+    needs_test: true
+    reason: The approved two-part lookup.
+  - clause: a chosen path that does not exist or is protected is marked as refused with its reason
+    needs_test: true
+    reason: The choice is a model's answer.
+  - clause: an answer that cannot be used is recorded with its reason and the run goes on
+    needs_test: true
+    reason: The choice does not steer anything yet.
+  - clause: the authors are sent and may write the same files as without the step
+    needs_test: true
+    reason: This part only observes.
+  - clause: the run records the proposed, the chosen and the finally changed files
+    needs_test: true
+    reason: It shows how good the choice is before it steers.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Built by the fast lane (.json and .md files). Proposed amendment of DK-900b-1: 'exactly five steps, choose files, write failing tests, implement, review and prepare wrong versions, call a model'; also DK-900b-1-i, DK-900b-4, DK-900b-5, DK-900c-1/-2/-3/-5 and DK-900e-5 where they quote four. Before DK-900b-6-iii, try the choice on 30 past pull requests (target: 80 % of the changed files with at most 8 chosen).
+test_spec:
+  - name: test_one_choice_step_runs_between_claim_and_tests
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/build_run/file_choice/test_dk_900b_6_ii_choice.py. SET-UP as
+      tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install, tmp_path,
+      changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. choose_files stands after assemble_context and before write_failing_tests,
+      with one usage record; the run has five model steps.'
+    proves_clause: the file search proposes files and one small model step chooses which of them to change, which
+      only to read and which new ones to create, each with a reason
+    code_file: kernel/graphs/build_run/file_choice/step.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+  - name: test_a_missing_or_protected_choice_is_marked_refused
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: 'check_choice with a missing path, a record of the AC store, ../x.py and a create path that exists:
+      each is marked refused with its reason.'
+    proves_clause: a chosen path that does not exist or is protected is marked as refused with its reason
+    code_file: kernel/standalone_agent/families/review/chooser.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+  - name: test_an_unusable_answer_does_not_stop_the_build
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. The answer is not JSON: the step records the reason, the run reaches commit.'
+    proves_clause: an answer that cannot be used is recorded with its reason and the run goes on
+    code_file: kernel/graphs/build_run/file_choice/step.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+  - name: test_the_authors_work_as_before
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. A choice naming other files than declared_files: the assignments of test-writer
+      and python-coder hold the declared files only.'
+    proves_clause: the authors are sent and may write the same files as without the step
+    code_file: kernel/graphs/build_run/file_choice/step.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+  - name: test_proposed_chosen_and_changed_are_recorded
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. After commit read_step_runs holds proposed and chosen on choose_files and
+      the changed files on commit.'
+    proves_clause: the run records the proposed, the chosen and the finally changed files
+    code_file: kernel/graphs/build_run/file_choice/step.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/standalone_agent/families/planning/family.py
+  - kernel/standalone_agent/families/profiles.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/state.py
+  - kernel/graphs/model_steps.json
+  - config/agent_registry.json
+  - config/package_boundary.json
+  - scripts/build_phases_graph_runs.py
+  - scripts/build_phases_standalone_agent.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/conftest.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py
+file_findings:
+  - file: kernel/standalone_agent/families/planning/family.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its stage table gets the choice role
+    decision: null
+  - file: kernel/standalone_agent/families/profiles.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The role profile is added here
+    decision: null
+  - file: kernel/graphs/build_run/graph.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The step is added here
+    decision: null
+  - file: kernel/graphs/build_run/state.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the choice
+    decision: null
+  - file: kernel/graphs/model_steps.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the step settings
+    decision: null
+  - file: config/agent_registry.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: A role is registered here
+    decision: null
+  - file: config/package_boundary.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Kernel files are classified here
+    decision: null
+  - file: scripts/build_phases_graph_runs.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It lists graph-run files
+    decision: null
+  - file: scripts/build_phases_standalone_agent.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It lists standalone files
+    decision: null
+  - file: tests/kernel/integration/build_run/_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/_answers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/conftest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/families/planning/family.py
+  - kernel/standalone_agent/families/profiles.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/state.py
+  - kernel/graphs/model_steps.json
+  - config/agent_registry.json
+  - config/package_boundary.json
+  - scripts/build_phases_graph_runs.py
+  - scripts/build_phases_standalone_agent.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/conftest.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py
+package_surface: true

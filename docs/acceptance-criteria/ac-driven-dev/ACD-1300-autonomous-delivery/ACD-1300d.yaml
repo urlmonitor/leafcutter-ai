@@ -6,8 +6,8 @@ priority: medium
 title: "One place to see everything agents are waiting on"
 component: ac-driven-dev
 level: L1
-status: active
-req_status: draft
+status: superseded_by
+req_status: superseded
 work_status: todo
 roadmap_phase: phase_1
 criteria: |
@@ -24,8 +24,25 @@ delivers_to: null
 expects_from: null
 origin_agent: product-owner-v3
 created: 2026-06-06
-amended_by: []
-superseded_by: null
+amended_by:
+- reason: 'retired as superseded by BO-4600: BO-4600a (see everything waiting on you, in
+    Atlas or at the terminal) and BO-4600b (answer once and the work carries on) deliver
+    this promise for every route, including the build loop, which ADR-086 moves onto the
+    same run store. No children were stranded.'
+  date: '2026-12-22'
+  by: product-owner
+  directed_by: user
+- reason: 'successor repointed after DK-900 (#1538) and DK-1000 (#1553) merged (decision
+    32): DK-900e-2 (one run list for the whole project), DK-1000c-1 (kernel decision runs
+    listed next to planning and build runs) and BO-4600a (the Atlas screen of everything
+    waiting on you) together deliver this promise.'
+  date: '2026-12-22'
+  by: product-owner
+  directed_by: user
+superseded_by:
+  - DK-900e-2
+  - DK-1000c-1
+  - BO-4600a
 covered_by: []
 implemented_by: []
 documentation_triggers:
@@ -33,3 +50,11 @@ documentation_triggers:
   - sequence-diagram
 change_target: ui
 risk_surface: contract_boundary
+notes: |
+  SUCCESSORS (decision 32, repointed 2026-12-22 after PR #1538 (DK-900) and PR #1553
+  (DK-1000) merged to main and main was merged into ac/plan-feature-langgraph-flow).
+  superseded_by lists the three records that together deliver this promise:
+  DK-900e-2 (one run list for the whole project), DK-1000c-1 (kernel decision runs
+  listed next to planning and build runs) and BO-4600a (the Atlas screen of
+  everything waiting on you). It pointed at BO-4600 until then, because the
+  superseded check refuses a successor id that is not in the store.

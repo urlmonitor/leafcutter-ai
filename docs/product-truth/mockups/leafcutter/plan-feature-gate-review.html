@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Leafcutter /plan-feature - Gate review</title>
+  <!--
+    MOCKUP. Populated from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json
+    (entities Request, PlanningRun, PlanningStage, GateDecision, Commit).
+    Styled from the Atlas design system via docs/ui-context.md pointers: tokens from
+    leafcutter-web/app/globals.css (:root), fonts from leafcutter-web/app/layout.tsx (IBM Plex Sans / Mono),
+    surface idiom (.panel, .eyebrow, tone Badge) from leafcutter-web/components/ui/kit.tsx.
+    Self-contained, no external assets.
+  -->
+  <style>
+    :root {
+      --background: 158 16% 7%; --foreground: 150 6% 98%;
+      --card: 158 12% 13%; --primary: 150 64% 56%; --primary-foreground: 160 40% 6%;
+      --secondary: 156 12% 19%; --muted: 156 12% 18%; --muted-foreground: 155 7% 80%;
+      --accent: 168 55% 46%; --destructive: 356 78% 64%; --warning: 38 94% 60%;
+      --success: 150 62% 52%; --info: 205 82% 64%;
+      --border: 155 10% 30%; --input: 155 10% 32%; --ring: 150 64% 56%;
+      --radius: 0.75rem;
+      --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; border-color: hsl(var(--border)); }
+    body { margin: 0; font-family: var(--font-sans); background-color: hsl(var(--background)); color: hsl(var(--foreground));
+      -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01";
+      background-image: radial-gradient(1200px 800px at 85% -10%, hsl(150 64% 52% / 0.06), transparent 60%), radial-gradient(900px 700px at -10% 110%, hsl(168 60% 46% / 0.05), transparent 55%);
+      background-attachment: fixed; }
+    ::selection { background: hsl(var(--primary) / 0.28); }
+    main { max-width: 1000px; margin: 0 auto; padding: 32px 24px 64px; }
+    .panel { border-radius: calc(var(--radius) + 0.25rem); border: 1px solid hsl(var(--border)); background: hsl(var(--card) / 0.95); padding: 20px; margin-bottom: 16px;
+      box-shadow: 0 1px 0 0 hsl(150 40% 90% / 0.04) inset, 0 20px 40px -24px hsl(0 0% 0% / 0.6); }
+    .panel.attn { border-color: hsl(var(--warning) / 0.6); }
+    .panel.stop { border-color: hsl(var(--destructive) / 0.6); }
+    .eyebrow { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; color: hsl(var(--muted-foreground)); margin-bottom: 6px; }
+    h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 8px; text-wrap: balance; }
+    h2 { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 4px; }
+    h3 { font-size: 15px; font-weight: 600; margin: 0; }
+    p { margin: 4px 0; }
+    ul { margin: 6px 0; padding-left: 18px; }
+    li { font-size: 13.5px; margin: 3px 0; }
+    .sub { font-size: 14px; color: hsl(var(--muted-foreground)); max-width: 46rem; }
+    .small { font-size: 12px; color: hsl(var(--muted-foreground)); }
+    .mono { font-family: var(--font-mono); font-size: 12.5px; }
+    code.mono { background: hsl(var(--muted) / 0.6); border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius) - 4px); padding: 1px 6px; word-break: break-all; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.4); color: hsl(var(--muted-foreground)); padding: 2px 8px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+    .badge::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+    .badge.success { color: hsl(var(--success)); background: hsl(var(--success) / 0.1); border-color: hsl(var(--success) / 0.3); }
+    .badge.warning { color: hsl(var(--warning)); background: hsl(var(--warning) / 0.1); border-color: hsl(var(--warning) / 0.3); }
+    .badge.destructive { color: hsl(var(--destructive)); background: hsl(var(--destructive) / 0.1); border-color: hsl(var(--destructive) / 0.3); }
+    .badge.info { color: hsl(var(--info)); background: hsl(var(--info) / 0.1); border-color: hsl(var(--info) / 0.3); }
+    .badge.accent { color: hsl(var(--accent)); background: hsl(var(--accent) / 0.1); border-color: hsl(var(--accent) / 0.3); }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
+    .inner { border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius) - 2px); background: hsl(var(--background) / 0.5); padding: 12px 14px; }
+    ol.stages { list-style: none; margin: 10px 0 0; padding: 0; }
+    ol.stages li { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid hsl(var(--border) / 0.5); margin: 0; }
+    ol.stages li:first-child { border-top: 0; }
+    ol.stages .n { color: hsl(var(--muted-foreground)); font-size: 12px; text-align: right; }
+    .gate { background: hsl(var(--secondary) / 0.5); border-radius: calc(var(--radius) - 4px); padding: 7px 8px; }
+    .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    button { font: inherit; font-size: 13px; font-weight: 500; border-radius: calc(var(--radius) - 2px); border: 1px solid hsl(var(--border)); background: hsl(var(--secondary)); color: hsl(var(--foreground)); padding: 6px 14px; cursor: pointer; }
+    button:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+    button.primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-color: hsl(var(--primary)); }
+    button.danger { color: hsl(var(--destructive)); border-color: hsl(var(--destructive) / 0.5); }
+    blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 2px solid hsl(var(--primary) / 0.6); background: hsl(var(--muted) / 0.4); font-size: 13.5px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: hsl(var(--muted-foreground)); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid hsl(var(--border)); }
+    td { padding: 7px 8px; border-bottom: 1px solid hsl(var(--border) / 0.5); vertical-align: top; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Leafcutter - /plan-feature in its own LangGraph graph</div>
+  <h1>Gate review</h1>
+  <p class="sub">Four runs of the <code class="mono">plan_feature</code> graph: agents author, a person answers every gate in Atlas or the terminal, and the shared commit step writes only what each approved stage produced.</p>
+
+  <div class="inner" style="margin-bottom:16px" aria-label="Who does each stage">
+    <div class="eyebrow">Who does each stage</div>
+    <div class="badges" style="margin-top:0">
+      <span class="badge">deterministic - a script or check</span>
+      <span class="badge info">llm - authoring agent</span>
+      <span class="badge warning">human - gate answer (Atlas or terminal)</span>
+    </div>
+  </div>
+
+  <!-- RUN 1: completed, full-set, edit round -->
+  <section class="panel" aria-labelledby="r1">
+    <div class="row">
+      <div>
+        <div class="eyebrow">Run pf-20261025-7c1e - strategic - full-set</div>
+        <h2 id="r1">Turn the /plan-feature workflow into its own LangGraph graph that other flows can reuse as a sub-graph</h2>
+      </div>
+      <span class="badge success">completed</span>
+    </div>
+    <p class="small">req-20261025-1 - submitted by human:BrainCandy - 2026-10-25 09:12 to 10:31 - checkpoint thread <code class="mono">pf-20261025-7c1e</code> (the run id) - branch <code class="mono">ac/plan-feature-langgraph-flow</code> - priority <strong>high</strong></p>
+
+    <div class="eyebrow" style="margin-top:16px">Stages (18)</div>
+    <ol class="stages">
+      <li><span class="n">1</span><span class="mono">ensure-workspace</span><span class="small">workspace-maker - branch=ac/plan-feature-langgraph-flow</span><span class="badge">deterministic</span></li>
+      <li><span class="n">2</span><span class="mono">triage-request</span><span class="small">ac-triage - route=strategic</span><span class="badge info">llm</span></li>
+      <li><span class="n">3</span><span class="mono">classify-product-truth</span><span class="small">pt-classifier</span><span class="badge info">llm</span></li>
+      <li><span class="n">4</span><span class="mono">author-mockdata</span><span class="small">mock-data-author</span><span class="badge info">llm</span></li>
+      <li class="gate"><span class="n">5</span><span class="mono">pt-gate-mockdata</span><span class="small">approved 09:19 in Atlas</span><span class="badge warning">human</span></li>
+      <li><span class="n">6</span><span class="mono">author-mockup</span><span class="small">mockup-author</span><span class="badge info">llm</span></li>
+      <li class="gate"><span class="n">7</span><span class="mono">pt-gate-mockup</span><span class="small">approved 09:26 in Atlas</span><span class="badge warning">human</span></li>
+      <li><span class="n">8</span><span class="mono">author-flow</span><span class="small">flow-author</span><span class="badge info">llm</span></li>
+      <li class="gate"><span class="n">9</span><span class="mono">pt-gate-flow</span><span class="small">approved 09:31 in Atlas</span><span class="badge warning">human</span></li>
+      <li><span class="n">10</span><span class="mono">author-po</span><span class="small">product-owner - ACD-3200, ACD-3200a</span><span class="badge info">llm</span></li>
+      <li class="gate"><span class="n">11</span><span class="mono">gate-po</span><span class="small">approved 09:42 in Atlas</span><span class="badge warning">human</span></li>
+      <li><span class="n">12</span><span class="mono">author-ba</span><span class="small">business-analyst - ran 2 times - ACD-3200a-1, ACD-3200a-2</span><span class="badge info">llm</span></li>
+      <li class="gate"><span class="n">13</span><span class="mono">gate-ba</span><span class="small">edit 09:54 in the terminal, then approved 10:03 in Atlas</span><span class="badge warning">human</span></li>
+      <li><span class="n">14</span><span class="mono">author-itpo</span><span class="small">it-po - enriched in place; readiness reviewed</span><span class="badge info">llm</span></li>
+      <li><span class="n">15</span><span class="mono">rule-check-itpo</span><span class="small">passed: 2 records, 0 findings</span><span class="badge">deterministic</span></li>
+      <li><span class="n">16</span><span class="mono">design-tests</span><span class="small">test-designer - test_spec on 2 records</span><span class="badge info">llm</span></li>
+      <li class="gate"><span class="n">17</span><span class="mono">final-gate</span><span class="small">approved 10:30 in Atlas at priority high</span><span class="badge warning">human</span></li>
+      <li><span class="n">18</span><span class="mono">approve-acs</span><span class="small">approved: 4, held: 0</span><span class="badge">deterministic</span></li>
+    </ol>
+
+    <div class="eyebrow" style="margin-top:16px">Gate edit round at gate-ba</div>
+    <blockquote>Add a scenario for resuming at gate-ba after the checkpoint was written but before the answer was applied.<div class="small">human:BrainCandy, 09:54:40, through the terminal - author-ba re-ran, then approved in Atlas at 10:03:05</div></blockquote>
+
+    <div class="eyebrow" style="margin-top:16px">Surgical commits by the shared commit step</div>
+    <table>
+      <thead><tr><th>Commit</th><th>After</th><th>Message</th><th>Paths</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">4f2a91c</td><td class="mono">pt-gate-mockdata</td><td>plan-feature(MOCK-DATA): ac-driven-dev</td><td class="small">plan-feature-runs.mock.json, index.json</td></tr>
+        <tr><td class="mono">9b6e3f1</td><td class="mono">pt-gate-mockup</td><td>plan-feature(MOCKUP): ac-driven-dev</td><td class="small">plan-feature-gate-review.mockup.json, .html, index.json</td></tr>
+        <tr><td class="mono">d2c58a4</td><td class="mono">pt-gate-flow</td><td>plan-feature(FLOW): ac-driven-dev</td><td class="small">plan-a-feature-langgraph.flow.json, index.json</td></tr>
+        <tr><td class="mono">a83d07e</td><td class="mono">gate-po</td><td>plan-feature(PO): ac-driven-dev</td><td class="small">ACD-3200.yaml, ACD-3200a.yaml</td></tr>
+        <tr><td class="mono">c19be54</td><td class="mono">gate-ba</td><td>plan-feature(BA): ac-driven-dev</td><td class="small">ACD-3200a (parent), ACD-3200a-1, ACD-3200a-2</td></tr>
+        <tr><td class="mono">07e6d2b</td><td class="mono">rule-check-itpo</td><td>plan-feature(IT-PO): ac-driven-dev</td><td class="small">ACD-3200a-1, ACD-3200a-2</td></tr>
+        <tr><td class="mono">e5b4c08</td><td class="mono">approve-acs</td><td>plan-feature(TEST-DESIGN): ac-driven-dev</td><td class="small">ACD-3200, 3200a, 3200a-1, 3200a-2</td></tr>
+      </tbody>
+    </table>
+    <p class="small">All seven commits use <code class="mono">shared-commit-step</code>; product-truth commits carry the label <code class="mono">commit-stage-output-product-truth</code> and write no AC ids.</p>
+  </section>
+
+  <!-- RUN 2: paused at gate-ba -->
+  <section class="panel attn" aria-labelledby="r2">
+    <div class="row">
+      <div>
+        <div class="eyebrow">Run pf-20261025-b402 - behavioral - no product truth</div>
+        <h2 id="r2">Show how many it-po hand-back rounds ran in the final-gate summary</h2>
+      </div>
+      <span class="badge warning">paused, waiting at gate-ba</span>
+    </div>
+    <p class="small">req-20261025-2 - human:BrainCandy - started 10:40 - checkpoint thread <code class="mono">pf-20261025-b402</code> - branch <code class="mono">ac/plan-feature-handback-rounds</code> - the run has not ended; <code class="mono">leafcutter resume pf-20261025-b402</code> continues from its checkpoint once you answer here or with <code class="mono">leafcutter answer</code>.</p>
+    <ol class="stages">
+      <li><span class="n">1</span><span class="mono">ensure-workspace</span><span class="small">branch=ac/plan-feature-handback-rounds</span><span class="badge">deterministic</span></li>
+      <li><span class="n">2</span><span class="mono">triage-request</span><span class="small">route=behavioral</span><span class="badge info">llm</span></li>
+      <li><span class="n">3</span><span class="mono">classify-product-truth</span><span class="small">outcome=none</span><span class="badge info">llm</span></li>
+      <li><span class="n">4</span><span class="mono">author-ba</span><span class="small">ACD-3210a-1</span><span class="badge info">llm</span></li>
+      <li class="gate"><span class="n">5</span><span class="mono">gate-ba</span><span class="small">awaiting your answer</span><span class="badge warning">human</span></li>
+    </ol>
+    <div class="actions" role="group" aria-label="Answer gate-ba">
+      <button class="primary" type="button">Approve</button>
+      <button type="button">Edit with feedback</button>
+      <button class="danger" type="button">Cancel run</button>
+    </div>
+  </section>
+
+  <!-- RUN 3: cancelled -->
+  <section class="panel stop" aria-labelledby="r3">
+    <div class="row">
+      <div>
+        <div class="eyebrow">Run pf-20261025-e9a3 - strategic - mockup+data</div>
+        <h2 id="r3">Export the Atlas flow finder results as a shareable link</h2>
+      </div>
+      <span class="badge destructive">cancelled at pt-gate-mockdata</span>
+    </div>
+    <p class="small">req-20261025-3 - human:BrainCandy - 11:04 to 11:19 - branch <code class="mono">ac/atlas-finder-share-link</code></p>
+    <ol class="stages">
+      <li><span class="n">1</span><span class="mono">ensure-workspace</span><span class="small">branch=ac/atlas-finder-share-link</span><span class="badge">deterministic</span></li>
+      <li><span class="n">2</span><span class="mono">triage-request</span><span class="small">route=strategic</span><span class="badge info">llm</span></li>
+      <li><span class="n">3</span><span class="mono">classify-product-truth</span><span class="small">outcome=mockup+data</span><span class="badge info">llm</span></li>
+      <li><span class="n">4</span><span class="mono">author-mockdata</span><span class="small">atlas-flows.mock.json (extended, uncommitted)</span><span class="badge info">llm</span></li>
+      <li class="gate"><span class="n">5</span><span class="mono">pt-gate-mockdata</span><span class="small">cancelled 11:19 in the terminal</span><span class="badge destructive">human</span></li>
+    </ol>
+    <blockquote>Share links belong to the Atlas site work, not this planning run; I will raise it there.<div class="small">human:BrainCandy - cancel reason, through the terminal. Nothing was committed; no stage follows the gate. Left uncommitted in the workspace: docs/product-truth/mock-data/leafcutter/atlas-flows.mock.json</div></blockquote>
+  </section>
+
+  <!-- RUN 4: covered -->
+  <section class="panel" aria-labelledby="r4">
+    <div class="row">
+      <div>
+        <div class="eyebrow">Run pf-20261025-31d8 - covered</div>
+        <h2 id="r4">Don't re-run the author stage I already approved on resume</h2>
+      </div>
+      <span class="badge success">completed, already covered</span>
+    </div>
+    <p class="small">req-20261025-4 - human:BrainCandy - 13:27 to 13:29 - branch <code class="mono">ac/plan-feature-resume-skip-approved</code> - no commit</p>
+    <ol class="stages">
+      <li><span class="n">1</span><span class="mono">ensure-workspace</span><span class="small">branch=ac/plan-feature-resume-skip-approved</span><span class="badge">deterministic</span></li>
+      <li><span class="n">2</span><span class="mono">triage-request</span><span class="small">route=covered; candidate ACD-2100c-3</span><span class="badge info">llm</span></li>
+      <li class="gate"><span class="n">3</span><span class="mono">covered-route-gate</span><span class="small">cancelled 13:28 in Atlas (cancel / amend / force offered)</span><span class="badge warning">human</span></li>
+    </ol>
+    <blockquote>ACD-2100c-3 already covers skipping an approved stage on resume.<div class="small">human:BrainCandy, through Atlas - the run completes with no new criteria.</div></blockquote>
+  </section>
+</main>
+</body>
+</html>

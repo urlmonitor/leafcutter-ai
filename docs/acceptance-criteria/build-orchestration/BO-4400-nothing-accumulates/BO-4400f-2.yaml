@@ -28,7 +28,20 @@ criteria: |
     project's durable log folders,
   When the run starts,
   Then it stops before running any test with a message naming the folder as a durable
-    location that may not hold scratch.
+    location that may not hold scratch,
+  And given a run that ends without a failed test, whatever it wrote (read-only files and
+    links included) and however it ended,
+  When the run is over,
+  Then nothing of it remains in the scratch location, no link was followed out of it, and
+    what could not be removed is named in a warning that leaves the exit code unchanged,
+  And given a run that ends with a failed test's scratch retained,
+  When the run is over,
+  Then the finished earlier runs of the same project path on the same machine are removed
+    from the scratch location, and nothing of another project, machine, route or living
+    owner, and nothing without a readable label, is touched,
+  And given a run that produced a shared reference layout,
+  When the run and all its workers are over,
+  Then the process that started the run has removed that layout, and no other run's.
 depends_on: [BO-4400f, BO-4400f-1, TQ-600b-2]
 doc_links:
   - path: docs/acceptance-criteria/testing-quality/TQ-600-suite-feedback-latency/TQ-600b-2.yaml
@@ -71,6 +84,12 @@ it_requirements:
     writes 10 MB) using the repo's pytest.ini and plugin, with HOME / XDG_CACHE_HOME redirected;
     disk inspected afterwards. Asserting that the ini string exists is explicitly insufficient
     (TQ-600a-5). No build.py spawn.
+  - >-
+    CLEAN-UP (amendment 2026-12-25): runs after every other plugin's pytest_unconfigure, since
+    pytest_sessionfinish is not reached by --markers, --help or a usage error. The project path is
+    written into the item's label.json by the plugin; new_item() keeps its signature. Never through
+    scratch.py's sweep(), which also covers third-party leftovers. A nested run that inherited
+    PYTEST_XDIST_TESTRUNUID never removes the layout of that key.
 test_required: true
 test_spec:
   - name: test_passing_tests_leave_no_scratch_anywhere
@@ -101,13 +120,49 @@ test_spec:
     description: "A run with --basetemp inside a durable folder exits before collection with a message naming the folder as durable; no test ran."
     must_catch:
       - "setting present in pytest.ini but not enforced"
+  - name: test_green_run_removes_its_folder_with_read_only_files
+    target_dir: unit_tests/suite_performance/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: "A green run whose test wrote read-only files leaves nothing in the scratch root (test_bo_4400f_2_nothing_left.py)."
+  - name: test_red_run_replaces_the_finished_earlier_red_run
+    target_dir: unit_tests/suite_performance/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: "A second red run of the same project path removes the finished first one (test_bo_4400f_2_red_run.py)."
+  - name: test_red_run_never_touches
+    target_dir: unit_tests/suite_performance/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: "Bystanders that differ from the removable run in one property each all survive (test_bo_4400f_2_red_run.py)."
+    must_catch:
+      - "pruning by name or age alone, or through a junction"
+  - name: test_nested_run_leaves_the_parents_layout_to_the_parent
+    target_dir: unit_tests/suite_performance/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: "A nested run with an inherited run key leaves the shared layout to its parent, which removes it (test_bo_4400f_2_shared_layout.py)."
 test_rationale: >-
   A pytest setting in a file was shown in this repo to enforce nothing for as long as it existed.
   Only a real pytest run, inspected on disk afterwards, proves retention and the durable-folder
   refusal actually happen.
 origin_agent: business-analyst
 created: 2026-10-09
-amended_by: []
+amended_by:
+  - action: amended
+    agent: python-coder
+    date: '2026-12-25'
+    reason: >-
+      Added what happens after the run: nothing stays after a run without a failed test, a red run
+      keeps only its failed tests' scratch and replaces the finished earlier red runs of the same
+      project path, and the starting process removes the run's shared reference layout. Test runs had
+      kept filling the disk (read-only files survived the removal, every red run stayed). The earlier
+      clauses are unchanged. readiness and work_status were left as they were; the added clauses have
+      not been through a separate approval.
 superseded_by: null
 covered_by: []
 implemented_by: []

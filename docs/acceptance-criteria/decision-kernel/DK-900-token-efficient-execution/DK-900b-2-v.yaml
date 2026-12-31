@@ -1,0 +1,362 @@
+id: DK-900b-2-v
+title: A model answer with damaged JSON is asked for once more, with what was wrong, before the run stops
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a model step of a build or planning run whose answer is meant as JSON but is damaged or cut off,
+  When the answer is refused,
+  Then the same step is asked once more by itself, with the same assignment, model and allowance, and is told what was wrong and where,
+  And when the second answer passes, the run goes on with it, and both calls are recorded with their own usage,
+  And when the second answer is damaged too, the step stops as before and can be continued by a person, and no third call is made,
+  And an answer that holds no JSON object at all, or that is refused for any other reason, is not asked for again, except as DK-900b-2-vii says for planning authors,
+  And no second call is made when the run has been cancelled meanwhile or the context with the added message is over the step's allowance.
+depends_on:
+  - DK-900b-2-iv
+doc_links:
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 9.3: output rejected for its content gets one automatic redraft before a person decides.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900c-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: Each launched call has exactly one record.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/runtime.py
+    state: existing
+  - path: kernel/graphs/model_step.py
+    state: existing
+  - path: kernel/standalone_agent/errors.py
+    state: existing
+  - path: kernel/standalone_agent/ba/claude.py
+    state: existing
+  - path: kernel/observability/call_record.py
+    state: existing
+  - path: tests/kernel/run_usage_support.py
+    state: existing
+  - path: tests/kernel/integration/planning_run/_support.py
+    state: existing
+  - path: unit_tests/standalone_agent/conftest.py
+    state: existing
+  - path: unit_tests/standalone_agent/build_pair/_build_pair_support.py
+    state: existing
+  - path: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    state: existing
+  - path: tests/kernel/integration/planning_run/test_dk_900c_usage_rejected.py
+    state: existing
+  - path: tests/kernel/integration/planning_run/conftest.py
+    state: existing
+it_requirements:
+  - 'Files to change: graphs/runtime.py, graphs/model_step.py, standalone_agent/errors.py, standalone_agent/ba/claude.py.
+    Declared only to be read, leave them out of the answer: call_record.py. The files below tests/ and unit_tests/
+    are helpers for the test writer. Make no new module.'
+  - 'errors.py: OutputRejectedError gets the attribute damaged_json (str or None, default None), filled by read_answer
+    of ba/claude.py with the parser''s message, position and surrounding text when the answer holds the start of a JSON
+    object (a "{" followed, after blanks, by a quote or by the end of the answer). A brace in prose is none. An answer
+    with a second object is unreadable JSON too and is repeated. No subclass: the refusal tables in build_run/models.py
+    and planning/models.py look up the exact type.'
+  - 'The repeat belongs in runtime.run_model_step_once, which both routes use: after the failed call has its own
+    record, the step is run once more with the same settings and the same wanted attempt number and a new call record.
+    A repeat inside claude_host or the authors would hide a paid call behind one record.'
+  - 'model_step.py: the repeated step names one further state key, refused_answer (before the key proposals, which
+    sets what follows apart as data), whose text says that the previous
+    answer to this assignment could not be read, what was wrong, and that the complete answer is wanted again as
+    valid JSON with quotes, backslashes and line breaks in file texts escaped. It is a copy; the recorded state
+    of the run is not changed. A step that already has the key is not repeated. The damaged answer itself is not
+    sent.'
+  - run_model_step already measures the prompt against the allowance and refuses a cancelled run before every call,
+    so both hold for the repeat without new code.
+  - 'runtime.py has 381 lines and the limit is 400: the text and the decision whether to repeat go into model_step.py.'
+  - An existing test (tests/kernel/integration/planning_run/test_dk_900c_usage_rejected.py) expects one record for
+    the answer "not the asked-for object"; it holds no JSON object, so it stays valid.
+  - 'Declared only to be read, leave them out of the answer: below tests/ the two convention test files and planning_run/conftest.py.
+    The new tests go to tests/kernel/integration/model_step/ and tests/kernel/integration/planning_run/, one new
+    file each; tests/kernel/observability/ takes no further file.'
+test_intent:
+  - clause: the same step is asked once more by itself, with the same assignment, model and allowance, and is told
+      what was wrong and where
+    needs_test: true
+    reason: Today an occasional slip in a long answer stops the run until a person continues it.
+  - clause: when the second answer passes, the run goes on with it, and both calls are recorded with their own usage
+    needs_test: true
+    reason: A hidden second call would make the run look cheaper than it was.
+  - clause: when the second answer is damaged too, the step stops as before and can be continued by a person, and
+      no third call is made
+    needs_test: true
+    reason: An unlimited repeat would spend money without a person knowing.
+  - clause: an answer that holds no JSON object at all, or that is refused for any other reason, is not asked for
+      again, except as DK-900b-2-vii says for planning authors
+    needs_test: true
+    reason: A prose answer says something a person has to read; other refusals have their own handling.
+  - clause: no second call is made when the run has been cancelled meanwhile or the context with the added message
+      is over the step's allowance
+    needs_test: true
+    reason: A repeat must respect the same limits as a first call.
+delivers_to: null
+expects_from:
+  ac_id: DK-900b-2-iv
+  contract: read_answer(raw, who) in kernel/standalone_agent/ba/claude.py is the one place that refuses an unreadable
+    answer, and a refused answer is kept in its step record.
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+- reason: 'it_requirements made precise after the build run: only the start of a JSON object counts as damaged JSON, and the
+    fault note stands before the drafts. Criteria unchanged.'
+  date: '2026-12-28'
+  by: orchestrator
+- reason: 'Exception added for planning authors, whose refused files are given back once (DK-900b-2-vii). What this record
+    built stays as it is. The user approved the exception on 2026-12-29.'
+  date: '2026-12-29'
+  by: orchestrator
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Cost: one further call of the step, only after a damaged answer. Measured for write_failing_tests on Sonnet
+  with medium effort: 0.10 to 0.22 US dollars.
+  Narrower than ADR-084 section 9.3, which grants every content refusal one automatic redraft and then a
+  failure gate. This record covers unreadable JSON only and keeps the restartable stop.
+test_spec:
+  - name: test_a_damaged_answer_is_asked_for_once_more_with_its_fault
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'New file tests/kernel/integration/model_step/test_dk_900b_2_v_asked_once_more.py, used by this
+      and the next four entries (tests/kernel/observability/ is full and takes no further file). SET-UP (follow
+      it exactly), imports: import json, math, subprocess, pytest; from types import SimpleNamespace; from kernel.graphs
+      import runtime; from kernel.graphs.model_step import ModelStepRunCancelled, ModelStepStopped; from kernel.contracts.capability
+      import RequestedModel; from kernel.contracts.base import utc_now; from kernel.persistence.base import CancelInfo;
+      from kernel.persistence.run_store import FileRunStore; from kernel.standalone_agent.ba import claude_host;
+      from kernel.standalone_agent.errors import OutputRejectedError, ProviderUnavailableError; from tests.kernel
+      import run_usage_support as sup; from unit_tests.standalone_agent.build_pair import _build_pair_support as
+      build; from unit_tests.standalone_agent.conftest import deployed  # noqa: F401 (fixture: the install root).
+      store = sup.new_run(FileRunStore(tmp_path / ''root''), sup.BUILD). Write an own driver like sup.run_live_step
+      (same workspace, fields, goal, ModelStep and run_model_step_once call with output_dir=workspace / ''results''),
+      but with StepSettings(allowance_tokens=<parameter, default 10_000_000>, provider=''claude'', model_tier=''standard'',
+      overhead_tokens=0, requested=RequestedModel(tier=''standard'', model=''sonnet'', effort=''medium'')). Replace
+      only the process, as _boundary of tests/kernel/observability/test_dk_900c_1_i_failed_calls.py does (claude_host.find_claude
+      and claude_host.subprocess = SimpleNamespace(run=..., TimeoutExpired=subprocess.TimeoutExpired)); run(argv,
+      **kwargs) records argv, kwargs[''input''] and the text of the file behind ''--system-prompt-file'', then returns
+      subprocess.CompletedProcess(argv, 0, json.dumps(envelope), '''') with the next answer; envelope = {''type'':
+      ''result'', ''subtype'': ''success'', ''is_error'': False, ''num_turns'': 1, ''modelUsage'': {''claude-sonnet-5-6'':
+      {}}, ''result'': <answer>, ''usage'': {input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens}}.
+      valid = build.reply(build.CODER) passes every check. damaged = valid.replace(''\\n'', ''\n'', 1): a real line
+      break inside the file text (json.loads(damaged) raises JSONDecodeError; take its .pos). Answers: damaged,
+      then valid. Assert: two process starts, both argv hold ''--model'' followed by ''sonnet''; ''## refused_answer''
+      is not in the first input and is in the second; the second input holds the request text of the first and f''char
+      {pos}''.'
+    proves_clause: the same step is asked once more by itself, with the same assignment, model and allowance, and
+      is told what was wrong and where
+    code_file: kernel/graphs/runtime.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - repeat the call without the fault
+      - leave the model out of the repeated call
+  - name: test_both_calls_are_recorded_and_the_second_answer_is_used
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'Same set-up as the first entry (own driver, damaged then valid), each answer with its own four
+      counts. Assert: [s.outcome for s in store.read_step_runs(sup.BUILD)] == [''failed'', ''completed'']; sup.records(store,
+      sup.BUILD) holds each call''s own counts and sup.shown(store, sup.BUILD)[''totals''] their sum; runtime.completed_step(store,
+      sup.BUILD, ''implement'') is the second record; running the driver again on the same store and folder starts
+      no process.'
+    proves_clause: when the second answer passes, the run goes on with it, and both calls are recorded with their
+      own usage
+    code_file: kernel/graphs/runtime.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - drop the usage of the refused call
+  - name: test_a_second_damaged_answer_stops_without_a_third_call
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same driver, every answer damaged: pytest.raises(OutputRejectedError), exactly two process starts,
+      two step runs with outcome ''failed'' in store.read_step_runs(sup.BUILD), and build.published(workspace /
+      ''results'') is empty or the folder is absent (workspace = tmp_path / f''consumer for {build.CODER}'').'
+    proves_clause: when the second answer is damaged too, the step stops as before and can be continued by a person,
+      and no third call is made
+    code_file: kernel/graphs/model_step.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - repeat as long as the answer is damaged
+  - name: test_other_refusals_are_not_asked_for_again
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same driver, parametrised over three single answers: ''no object here'' and json.dumps({''nope'':
+      1}) (both raise OutputRejectedError), and an envelope with ''is_error'': True and ''result'': ''boom'' (raises
+      ProviderUnavailableError). Each: exactly one process start and one ''failed'' step run.'
+    proves_clause: an answer that holds no JSON object at all, or that is refused for any other reason, is not asked
+      for again, except as DK-900b-2-vii says for planning authors
+    code_file: kernel/standalone_agent/ba/claude.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - repeat after every refused answer
+  - name: test_no_repeat_when_cancelled_or_over_the_allowance
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same driver. Case cancel: inside the first run(), before returning the damaged answer, record
+      = store.get_run(sup.BUILD); assert store.compare_and_update(record.model_copy(update={''cancel'': CancelInfo(by=''test'',
+      at=utc_now())}), record.state_revision); expect ModelStepRunCancelled and one process start. Case allowance:
+      first run the damaged-then-damaged pair once with the large allowance and take measured = math.ceil(len((system_text
+      + input_text).encode(''utf-8'')) / 2) of its FIRST call; then in a new store folder but the same tmp_path
+      workspace run again with allowance_tokens=measured: expect ModelStepStopped and one process start.'
+    proves_clause: no second call is made when the run has been cancelled meanwhile or the context with the added
+      message is over the step's allowance
+    code_file: kernel/graphs/model_step.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - repeat the call without measuring its context again
+  - name: test_a_planning_run_asks_again_after_one_damaged_answer
+    target_dir: tests/kernel/integration/planning_run/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'In tests/kernel/integration/planning_run/ (fixtures install and project come from its conftest.py;
+      from tests.kernel.integration.planning_run import _support as support). Copy tests/kernel/integration/planning_run/test_dk_900c_usage_rejected.py:
+      patch claude_host.find_claude and claude_host.subprocess, write project.settings with provider claude and
+      model_tier smart, outcome = support.start(project). run returns a different envelope per call (copies of REPLY
+      there, each with its own usage counts): first ''result'': ''{"route": "strategic", '' (cut off, holds a brace),
+      second ''not the asked-for object'' (no brace, not asked again). No valid triage answer is needed. Assert:
+      two process starts, the second input holds ''## refused_answer''; outcome.status == ''failed''; run_usage.read_records(project.store(),
+      support.RUN_ID) holds two records with the counts of the two envelopes.'
+    proves_clause: the same step is asked once more by itself, with the same assignment, model and allowance, and
+      is told what was wrong and where
+    code_file: kernel/graphs/runtime.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/test_dk_900c_usage_rejected.py
+    must_catch:
+      - repeat only in build runs
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/graphs/runtime.py
+  - kernel/graphs/model_step.py
+  - kernel/standalone_agent/errors.py
+  - kernel/standalone_agent/ba/claude.py
+  - kernel/observability/call_record.py
+  - tests/kernel/run_usage_support.py
+  - tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+  - tests/kernel/integration/planning_run/test_dk_900c_usage_rejected.py
+  - tests/kernel/integration/planning_run/conftest.py
+  - kernel/standalone_agent/families/build_checks.py
+  - kernel/standalone_agent/ba/claude_host.py
+  - kernel/standalone_agent/ba/claude_model.py
+  - kernel/persistence/run_store.py
+  - kernel/persistence/base.py
+  - kernel/graphs/build_run/preflight.py
+file_findings:
+  - file: kernel/graphs/runtime.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds run_model_step_once, where the step is asked once more
+    decision: null
+  - file: kernel/graphs/model_step.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the step's context, allowance and cancel checks
+    decision: null
+  - file: kernel/standalone_agent/errors.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds OutputRejectedError, which gets the fault text
+    decision: null
+  - file: kernel/standalone_agent/ba/claude.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds read_answer, the one place that refuses an unreadable answer
+    decision: null
+  - file: kernel/observability/call_record.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: 'Read-only: holds the record of each call; nothing in it changes'
+    decision: null
+  - file: tests/kernel/run_usage_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper (run store, live step driver)
+    decision: null
+  - file: tests/kernel/integration/planning_run/_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper (planning run drivers)
+    decision: null
+  - file: unit_tests/standalone_agent/conftest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper (deployed install fixture)
+    decision: null
+  - file: unit_tests/standalone_agent/build_pair/_build_pair_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper (answers, workspace)
+    decision: null
+  - file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only convention test file of the new tests (process boundary, failed step runs)
+    decision: null
+  - file: tests/kernel/integration/planning_run/test_dk_900c_usage_rejected.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only convention test file of the planning-route test
+    decision: null
+  - file: tests/kernel/integration/planning_run/conftest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper (planning fixtures)
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/runtime.py
+  - kernel/graphs/model_step.py
+  - kernel/standalone_agent/errors.py
+  - kernel/standalone_agent/ba/claude.py
+  - kernel/observability/call_record.py
+  - tests/kernel/run_usage_support.py
+  - tests/kernel/integration/planning_run/_support.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/build_pair/_build_pair_support.py
+  - tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+  - tests/kernel/integration/planning_run/test_dk_900c_usage_rejected.py
+  - tests/kernel/integration/planning_run/conftest.py

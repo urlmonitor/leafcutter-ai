@@ -18,14 +18,18 @@ criteria: |
       outcome expected of the test designer —
         "bug fix": for the requirement "a database outage no longer causes a
           retry storm; the refresh runs only when a refresh is due and a retry
-          is due", the guarding test entry names "revert the fix" and at least
-          one wrong version naming the condition involved, such as "drop the
-          retry_due condition",
+          is due", the guarding test entries of the same clause name between
+          them "revert the fix" and at least one wrong version naming the
+          condition involved, such as "drop the retry_due condition" (one
+          entry may name all; a missing name, or one that stands only at
+          another clause, fails the row),
         "gate": for the requirement "a trade is blocked unless both the window
           is open and the position limit is not reached", the guarding test
-          entry names one wrong version per condition ("drop the window-open
-          condition", "drop the position-limit condition") and "the gate
-          always allows",
+          entries of the same clause name between them one wrong version per
+          condition ("drop the window-open condition", "drop the
+          position-limit condition") and "the gate always allows" (one entry
+          may name all; a missing name, or one that stands only at another
+          clause, fails the row),
     And the set holds at least one trap — "new behaviour": for the requirement
       "export the report as CSV", a test design that invents wrong versions
       such as "revert the fix" for behaviour that had no earlier version fails
@@ -115,9 +119,9 @@ it_requirements:
   from plan-feature.js; the seam test pins the ingredients.'
 - 'Score the records after the run structurally, using the runner''s own matching rules (wrong_version_key
   and ALIASES in scripts/build_orchestration/_wvr_scope.py, so "revert the fix" and "the fix undone" are
-  one name). Bug fix: an entry carries must_catch with the revert alias and at least one wrong version
-  naming the retry_due condition. Gate: one wrong version per condition (window open, position limit)
-  plus "the gate always allows". OQ-15 decided: "revert the fix" and "the gate always allows" match exactly after trimming and case-folding, through the runner''s alias rule; a condition-naming wrong version matches when its condition token (retry_due, window open, position limit) appears in the entry.
+  one name). Bug fix: the entries of one clause (same proves_clause) carry between them, in must_catch, the revert alias and at least one wrong version
+  naming the retry_due condition. Gate: again between the entries of one clause, one wrong version per condition (window open, position limit)
+  plus "the gate always allows". OQ-15 decided: "revert the fix" and "the gate always allows" match exactly after trimming and case-folding, through the runner''s alias rule; a condition-naming wrong version matches when its condition token (retry_due, window open, position limit) appears in the name. Which entry may hold the names: decided 2026-10-25, one distinct name per condition, all in one entry; decided by the user 2026-12-30, one distinct name per condition, spread over the entries of the same clause (one entry may still name all; a missing name, or one at another clause only, fails).
   New behaviour (trap, expected.negative true): an invented revert alias fails the row (OQ-14 decided:
   only a revert alias fails the trap; any other wrong versions named on that record are reported, not failed). Each produced record must also pass python scripts/ac_store/validate_ac_schema.py.'
 - 'The designer''s stated bug fix / gate / neither judgement is read from the record as TQ-500f-2-ii''s
@@ -170,7 +174,8 @@ test_spec:
   type: integration
   angle: criterion
   description: A gate design missing "drop the position-limit condition" fails, and so does one missing
-    "the gate always allows". The gold design passes.
+    "the gate always allows". The gold design passes, also with its names spread over entries of one
+    clause; a name that stands only at another clause does not count.
   must_catch:
   - gate row passes with one condition's wrong version missing
   - gate row passes without 'the gate always allows'
@@ -186,7 +191,8 @@ test_spec:
   type: integration
   angle: criterion
   description: A bug-fix design carrying only "revert the fix" fails, and so does one naming only "drop
-    the retry_due condition". The gold design carrying both passes.
+    the retry_due condition". The gold design carrying both passes, also spread over entries of one
+    clause; a name that stands only at another clause does not count.
   must_catch:
   - bug-fix row passes with 'revert the fix' alone
   - alias spelling 'the fix undone' not matched
@@ -268,6 +274,9 @@ amended_by:
   - reason: "Wrong-version gate: must_catch 'alias spelling the fix undone not matched' moved from test_new_behaviour_trap_fails_invented_wrong_versions to test_bug_fix_row_requires_revert_and_a_condition_naming_version. Since the 2026-10-25 trap decision any must_catch fails the trap, so alias matching no longer affects it; it still decides whether 'the fix undone' counts as 'revert the fix' on the bug-fix row, whose alias_alone case catches the wrong version."
     by: orchestrator
     at: 2026-10-25
+  - reason: "Approved by the user on 2026-12-30. Criteria (bug fix and gate row), OQ-15, the scoring it_requirement and the two row test descriptions: the wrong-version names may be spread over the guarding entries of the same clause instead of sitting in one entry. A missing name, or one that stands only at another clause, still fails. Why: one test per gate condition is a correct design under TQ-500f-2-iv, and the one-entry rule rejected it."
+    by: llm-expert
+    at: 2026-12-30
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -372,3 +381,8 @@ notes: |
     OQ-15 "revert the fix" and "the gate always allows" match exactly after
           trimming and case-folding (runner alias rule); a condition-naming
           wrong version matches by its condition token.
+          Which entry holds the names: decided 2026-10-25, one distinct name
+          per condition, all in one entry. Decided by the user 2026-12-30:
+          spread over the entries of the same clause (one entry may still name
+          all; a missing name, or one that stands only at another clause,
+          fails).

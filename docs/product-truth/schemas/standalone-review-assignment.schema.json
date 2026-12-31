@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CLI assignment of a standalone review role",
+  "description": "pr-reviewer takes ac and base and the runner takes the diff itself. test-breaker takes work_key, requirement_ids and wrong_versions (the to_prepare items of the wrong-version writer's list step). A standalone run has no sub-reviewers, no research agent and no second opinion, and sees changed or named files only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "role",
+    "goal",
+    "role_policy",
+    "limits"
+  ],
+  "properties": {
+    "role": {
+      "type": "string",
+      "enum": [
+        "pr-reviewer",
+        "test-breaker"
+      ]
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ac": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base": {
+      "type": "string",
+      "minLength": 1
+    },
+    "work_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requirement_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "wrong_versions": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "role_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "read_roots",
+        "write_mode"
+      ],
+      "properties": {
+        "read_roots": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "write_mode": {
+          "type": "string",
+          "const": "proposal-only"
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reads",
+        "tokens",
+        "seconds"
+      ],
+      "properties": {
+        "reads": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

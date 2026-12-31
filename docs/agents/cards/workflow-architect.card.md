@@ -101,6 +101,7 @@ flowchart TD
 | `create-hook` | conditional | When asked to add a new pre-commit hook, load create-hook to scaffold, register and document it. |
 | `add-agent-to-package` | conditional | When asked to promote a project-local agent into the package, load add-agent-to-package. |
 | `add-skill-to-package` | conditional | When asked to promote a project-local skill into the package, load add-skill-to-package. |
+| `graph-query` | conditional | When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them. |
 ---
 
 ## Configuration

@@ -48,7 +48,15 @@ DECISION HISTORY:
     ``main`` only parses and prints; the authority and done gates stay in ``_change_locked``,
     shared by ``set_field`` / ``add_item`` and the command; every writer module is deployed.
     (#TICKETLESS reason=acs-1800e-ac-driven-no-ticket-file)
+  - 2026-12-28 [python-coder/ACS-1800f-2]: A landed answer now carries ``parent`` from
+    ``answers.parent_report`` for the record as changed: ``top_level`` for a level L0 record
+    with no explicit parent, ``not_determinable`` for a non-L0 record with no explicit parent
+    whose id yields no parent through the deployed sibling ``ac_parent_id.derive_parent_id``
+    (read only, rule not copied); every other case keeps ``parent`` null until ACS-1800f-1.
+    (#TICKETLESS reason=acs-1800f-ac-driven-no-ticket-file)
 """
+
+# Criterion: ACS-1800f-2
 
 from __future__ import annotations
 
@@ -78,6 +86,7 @@ from _ac_record_text import (
     same as _same,
     storable,
 )
+from ac_parent_id import derive_parent_id  # ACS-1800f-2: the one id-to-parent rule, only read
 
 logger = logging.getLogger(__name__)
 
@@ -311,9 +320,13 @@ def _change_locked(req: _Request, path: Path, store: Path, gate: done.Gate | Non
     check_candidate(old_text, candidate, field, expected)
     guard.swap_in(path, original, candidate.encode("utf-8"))
     guard.at_stage(guard.STAGE_AFTER_SWAP, path)
-    after = _read_back(path, field, before, {**_loaded_record(old_text), field: expected})
+    expected_record = {**_loaded_record(old_text), field: expected}
+    after = _read_back(path, field, before, expected_record)
+    # ACS-1800f-2: the parent outcome of the record as changed (null where ACS-1800f-1 owns it).
+    parent = answers.parent_report(expected_record, ac_id, derive_parent_id(ac_id))
     return answers.build(mode, ac_id, field, "landed", where=req.where, parts={
-        "value_before": before, "value_after": after, "verdict": gate.verdict if gate is not None else None})
+        "value_before": before, "value_after": after, "parent": parent,
+        "verdict": gate.verdict if gate is not None else None})
 
 
 def _edit(req: _Request, wait: float) -> dict[str, Any]:

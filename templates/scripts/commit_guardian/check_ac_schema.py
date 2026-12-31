@@ -296,7 +296,7 @@ def _load_head_yaml(
         result = subprocess.run(
             [*git_cmd, "show", f"HEAD:{rel_path}"],
             capture_output=True,
-            text=True,
+            text=True, errors="replace",
             timeout=10,
         )
     except (subprocess.SubprocessError, OSError) as exc:

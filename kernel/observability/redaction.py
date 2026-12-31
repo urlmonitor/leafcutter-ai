@@ -15,7 +15,6 @@ ARCHITECTURE: Redactor.mask(data=...) walks dicts, lists, tuples, pydantic model
 
 from __future__ import annotations
 
-import fnmatch
 import hashlib
 import math
 import re
@@ -26,6 +25,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from kernel.config import DataPolicyConfig
+from kernel.observability.deny_globs import matches_deny_glob
 
 # Vendored from templates/skills/security-scanner/scripts/scan_secrets.py (_RULES).
 _RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -59,20 +59,6 @@ def shannon_entropy(token: str) -> float:
     counts = Counter(token)
     total = len(token)
     return -sum((n / total) * math.log2(n / total) for n in counts.values())
-
-
-def matches_deny_glob(path: str, deny_globs: Iterable[str]) -> bool:
-    """Return True if a path (an optional #fragment is ignored) matches a repo deny glob."""
-    normal = path.split("#", 1)[0].replace("\\", "/").removeprefix("./")
-    base = normal.rsplit("/", 1)[-1]
-    for glob in deny_globs:
-        if fnmatch.fnmatchcase(normal, glob):
-            return True
-        if glob.startswith("**/") and fnmatch.fnmatchcase(normal, glob[3:]):
-            return True
-        if "/" not in glob and fnmatch.fnmatchcase(base, glob):
-            return True
-    return False
 
 
 class Redactor:
@@ -181,4 +167,5 @@ class Redactor:
 # - 2026-09-30 23:00 [python-coder]: The entropy rule only fires on tokens mixing letters and
 #   digits so long file paths and hex digests are not blanked; secrets in prose still are.
 #   (#KernelBootstrapV0/P2)
+# - 2026-12-24 23:00 [python-coder]: matches_deny_glob moved to deny_globs. (#DK-700a-5-x)
 # ====================================================================

@@ -1,0 +1,104 @@
+id: ACD-2600d-1-iii
+title: "A flow that is still a draft is shown and handed on as a draft, never as an approved flow"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A cited flow that is still a draft is marked as one
+    Given the classifier answered cite with reference flow leafcutter/standalone-build-pair, whose readiness is draft and which was not approved at a gate in this run
+    When the cite gate is shown and, after approval, the business analyst runs
+    Then the cite gate marks leafcutter/standalone-build-pair as a draft
+    And the business analyst's assignment marks leafcutter/standalone-build-pair as a draft, not as an approved flow
+
+  Scenario: A flow approved at its gate in this run is handed on as approved
+    Given the flow author drafted a flow in this run and the person approved it at its gate
+    When the business analyst runs
+    Then the business analyst's assignment marks that flow as approved in this run
+depends_on:
+  - ACD-2600d-1
+  - ACD-2600d-1-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Draft-flow rule applied at branch citeGate and step authorBa."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature_flows.py
+    state: to_be_created
+it_requirements:
+  - "A flow's approval state must be computed in one place from two facts only: the flow file's readiness field and whether the person approved that flow at a gate in this run (recorded in run state); the cite gate payload and the analyst's assignment must both read that one value."
+  - "The marking must be a typed field in the gate payload and in the assignment (for example flow_approval: draft or approved_in_run), not wording inside free text."
+  - "Companion surface, not in this record's files: business-analyst.md (templates/agents/business-analyst.md:277-283) calls flows approved; that prompt wording, and what 'cite it as draft' changes in the analyst's output (open, see notes), belong to an llm-expert-owned record."
+test_intent:
+  - clause: the cite gate marks leafcutter/standalone-build-pair as a draft
+    needs_test: true
+    reason: The marking is computed from readiness and run state, and a missing check would show a draft flow as approved.
+  - clause: the business analyst's assignment marks leafcutter/standalone-build-pair as a draft, not as an approved flow
+    needs_test: true
+    reason: The assignment field is what the analyst acts on, so the wrong value would let it derive criteria from an unapproved flow.
+  - clause: the business analyst's assignment marks that flow as approved in this run
+    needs_test: true
+    reason: A flow approved at its gate in this run must flip to approved even though its file still says draft, which a readiness-only check would miss.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - prompt
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  SOURCE: ACD-2600d notes item 3, "Draft flows are not approved" (decision 27): the BA
+  may derive from a draft flow only after it was approved at its gate in this run, or
+  cite it as draft. Evidence: flows are readiness draft, but business-analyst.md:277-283
+  calls them approved (prompt change on business-analyst). No flow scenario states this
+  rule; it is an L1-notes input.
+
+  OPEN (reported, not resolved): what "cite it as draft" changes in the analyst's output
+  (may it still take the draft flow's acceptance scenarios into criteria, or only link
+  to it?) is not defined. The criteria assert only the marking.
+
+  Note that the flow this tree is derived from (plan-a-feature-langgraph) is itself
+  readiness draft on this branch.
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow nodes citeGate and
+  authorBa.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: authorBa
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: citeGate
+    node_kind: branch
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

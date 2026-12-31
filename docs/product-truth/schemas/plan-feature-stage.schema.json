@@ -1,0 +1,108 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED plan-feature graph stage (PlanningStage) illustrative design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.PlanningStage.fields (v3). One node execution inside a run of the standalone plan-feature LangGraph graph, tagged with who does it (deterministic, llm or human; the graph needs no Jev credential, ADR-084 §7.1) and the role or step it invokes. No graph node record or runtime validation exists yet; ordering and gate rules live in the dataset's invariants.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "run_id",
+    "order",
+    "node",
+    "selection",
+    "capability",
+    "status",
+    "attempts",
+    "output_ref"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string — <run id>/s<order>"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "node": {
+      "type": "string",
+      "description": "string — LangGraph node name"
+    },
+    "selection": {
+      "type": "string",
+      "enum": [
+        "deterministic",
+        "llm",
+        "human"
+      ]
+    },
+    "capability": {
+      "type": "string",
+      "description": "string — the agent role or deterministic step the node invokes; human-gate for a gate"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "done",
+        "awaiting_human",
+        "cancelled",
+        "failed"
+      ]
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "output_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "attempt_path": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null — the run-relative <stage>/attempt-<n>/ folder of the latest agent attempt; its result.json is the atomic completion marker, and a COMPLETED marker is adopted on resume without running the agent again (ADR-084 §9.6). Absent on records stored before v4"
+    },
+    "edits_used": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "integer — the person's edit answers used at this stage's gate; when the edit budget is used up the gate stays open with approve, redraft and cancel (ADR-084 §9.8). Absent on records stored before v4"
+    },
+    "repairs": {
+      "type": "array",
+      "description": "rule-check repair rounds of this author stage, counted against their own bound and never against the person's edit budget (gap G5). Absent on records stored before v4",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "round",
+          "finding_count",
+          "verdict"
+        ],
+        "properties": {
+          "round": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "finding_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

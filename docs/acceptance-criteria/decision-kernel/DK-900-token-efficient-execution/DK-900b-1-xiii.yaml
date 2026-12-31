@@ -1,0 +1,182 @@
+id: DK-900b-1-xiii
+title: A command proves that a changed test still catches what it caught before
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a change that is not committed, in which an existing test was adapted to new behaviour,
+  When the command is run with the changed code files and the adapted test files,
+  Then it plants small mistakes in lines of the changed code that are the same before and after the change,
+    and runs the tests as they were on the code as it was, and the tests as they are on the code as it is,
+  And it names each of these mistakes that the test caught before its change and does not catch any more,
+  And when the test caught none of the mistakes before, the answer is that nothing is proved, never that the test is as good as before,
+  And it stops after five mistakes that were caught before, after twelve tried or at its time limit, and says how many it tried,
+  And nothing in the project itself is changed.
+depends_on:
+  - DK-900b-1-xi
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1.yaml
+    relationship: parent
+    status: exists
+    relevance: The build run and its steps.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/build_orchestration/adapted_tests.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_adapted_mistakes.py
+    state: to_be_created
+  - path: unit_tests/build_orchestration/existing_tests/test_dk_900b_1_xiii_adapted_tests.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_wvr_copy.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_pytest.py
+    state: existing
+it_requirements:
+  - 'Two new files, about 90 and 55 lines with their texts. Declared only to be read, leave them out of the coder''s answer: every file
+    below unit_tests/ and the two existing scripts. The folder is installed as a whole, so nothing has to be registered.'
+  - 'adapted_tests.py, the call: --test-root <project>, --limit-seconds (default 600), and on standard input {"code": [files], "tests":
+    [test files]}. One JSON object on standard output: tried, caught_before, lost (each: file, line, old, new), proved (true only when
+    caught_before is at least 1 and lost is empty), seconds. Exit 0 with a result, 2 with only error without one, as existing_tests.py
+    does.'
+  - '_adapted_mistakes.py: mistakes(old, new) gives the mistakes of one Python file. A line counts when its text, with its indentation,
+    stands exactly once in both versions. Kinds: "return <value>" becomes "return None"; " == " and " != " change places; " and " and " or "
+    change places; "if <condition>:" becomes "if not (<condition>):". Keep a mistake only when both files still parse (ast.parse) and differ
+    from before. Order: lines nearest to a changed line first (difflib gives the changed lines). With several files take one of each in
+    turn.'
+  - 'One copy with _wvr_copy.throwaway serves both sides: put it back to the last commit (as existing_tests.py does) and run the tests on
+    each mistake; then write the project''s own versions of the code and test files and of every other changed file into it and run the
+    tests on the mistakes that were caught before. A side whose tests are not all green without a mistake is error. A mistake is caught when
+    a test fails or the file no longer loads. Run the tests with _wvr_pytest.run_selected.'
+  - 'Add "# criterion: DK-900b-1-xiii", a module docstring and a DECISION HISTORY entry to both files.'
+test_intent:
+  - clause: it plants small mistakes in lines of the changed code that are the same before and after the change
+    needs_test: true
+    reason: Lines that changed cannot be compared; the new tests and their wrong versions guard those.
+  - clause: it names each of these mistakes that the test caught before its change and does not catch any more
+    needs_test: true
+    reason: The proof itself.
+  - clause: when the test caught none of the mistakes before, the answer is that nothing is proved, never that the test is as good as before
+    needs_test: true
+    reason: No evidence must not read as proof.
+  - clause: it stops after five mistakes that were caught before, after twelve tried or at its time limit, and says how many it tried
+    needs_test: true
+    reason: Each mistake costs up to two test runs.
+  - clause: nothing in the project itself is changed
+    needs_test: true
+    reason: A build run stops when somebody else changed its files.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-30'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Agreed with the user on 2026-12-30: an outdated test may be adapted when it does not catch less than before. The repository already
+  refuses an adapted test with fewer or looser assertions (consumer_sweep.py, in every build run). That comparison does not see a changed
+  helper file or an equally strict but emptier expectation; this command does, because it looks at what the tests catch and not at how
+  they are written.
+  Known limit: it proves nothing about the changed lines themselves and about files that are not Python.
+test_spec:
+  - name: test_a_test_that_caught_a_mistake_before_and_not_now_is_named
+    target_dir: unit_tests/build_orchestration/existing_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'New file unit_tests/build_orchestration/existing_tests/test_dk_900b_1_xiii_adapted_tests.py, used by all entries; a committed project
+      below tmp_path as in the test file of DK-900b-1-xi. shop.py has price(kind), whose last line changes from returning 1 to 2, and next
+      to it, unchanged, "if kind == ''gift'':" with "return 0". The committed test asserts price(''book'') == 1 and price(''gift'') == 0.
+      Adapted without the gift line and with price(''book'') in (1, 2, None): proved is false and lost names the line "if kind ==
+      ''gift'':". Adapted only in its helper file tests/_shop.py, which now returns 0 for a gift without asking shop.py: the same.'
+    proves_clause: it names each of these mistakes that the test caught before its change and does not catch any more
+    code_file: scripts/build_orchestration/adapted_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo_2400a_4_v.py
+    must_catch:
+      - compare only the test files and not their helpers
+      - call the test as good as before when it lost a mistake
+  - name: test_an_honest_change_of_the_test_is_proved
+    target_dir: unit_tests/build_orchestration/existing_tests/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. Only the expected 1 becomes 2: proved is true, caught_before is at least 1, lost is empty, and no tried mistake lies in
+      the changed line.'
+    proves_clause: it plants small mistakes in lines of the changed code that are the same before and after the change
+    code_file: scripts/build_orchestration/adapted_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo_2400a_4_v.py
+    must_catch:
+      - plant a mistake in a line the change touched
+  - name: test_no_mistake_caught_before_proves_nothing
+    target_dir: unit_tests/build_orchestration/existing_tests/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. The committed test only asserts that shop has price: caught_before 0, proved false.'
+    proves_clause: when the test caught none of the mistakes before, the answer is that nothing is proved, never that the test is as good as before
+    code_file: scripts/build_orchestration/adapted_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo_2400a_4_v.py
+    must_catch:
+      - call a test proved that caught nothing before
+  - name: test_the_number_of_mistakes_is_limited
+    target_dir: unit_tests/build_orchestration/existing_tests/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file. shop.py with 20 unchanged functions "return <number>": when the test calls all of them, caught_before is 5; when it calls
+      none, tried is 12.'
+    proves_clause: it stops after five mistakes that were caught before, after twelve tried or at its time limit, and says how many it tried
+    code_file: scripts/build_orchestration/adapted_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo_2400a_4_v.py
+    must_catch:
+      - try every mistake that can be planted
+  - name: test_the_project_is_left_as_it_was
+    target_dir: unit_tests/build_orchestration/existing_tests/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Same file, after an honest change: git status --porcelain and the bytes of shop.py and of the test are as before.'
+    proves_clause: nothing in the project itself is changed
+    code_file: scripts/build_orchestration/adapted_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo_2400a_4_v.py
+    must_catch:
+      - plant the mistakes in the project itself
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - scripts/build_orchestration/_wvr_copy.py
+  - scripts/build_orchestration/_wvr_pytest.py
+  - scripts/build_orchestration/consumer_sweep.py
+file_findings:
+  - file: scripts/build_orchestration/_wvr_copy.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Makes and removes the throwaway copy; used as it is.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_pytest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Runs named tests and reads each outcome; used as it is.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_wvr_copy.py
+  - scripts/build_orchestration/_wvr_pytest.py

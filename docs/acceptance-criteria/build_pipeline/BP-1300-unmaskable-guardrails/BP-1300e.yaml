@@ -23,7 +23,7 @@ criteria: |
   check follows the adopter's own lint rules and the scope they declared.
 depends_on: [BP-1300]
 doc_links:
-  - docs/known-issues/commit-guardian/open-high-ki-cg-20261009-required-ci-ruff-has-no-local-pre-commit-counterpart.md
+  - docs/known-issues/commit-guardian/resolved/resolved-high-ki-cg-20261009-required-ci-ruff-has-no-local-pre-commit-counterpart.md
 delivers_to: null
 expects_from: null
 origin_agent: BrainCandy

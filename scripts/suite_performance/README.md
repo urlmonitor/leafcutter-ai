@@ -15,7 +15,10 @@ for the full measured evidence and the read-vs-mutate boundary this fixture sits
 |------|---------|
 | `pytest_shared_reference_layout.py` | The pytest plugin/fixture registration surface. Registered whole-suite via `pytest.ini`'s `addopts` (`-p scripts.suite_performance.pytest_shared_reference_layout`), mirroring the existing `-p scripts.ac_store.pytest_ac_enforcement` precedent. Exposes the `shared_reference_layout` fixture. |
 | `_shared_layout_producer.py` | Runs a real, DIRECTED `build.py --target-dir <staging>` subprocess straight into an empty private staging directory (no source-tree copy first), and publishes the result atomically once complete. Owns `get_or_produce_shared_layout()`, the low-level entry point. |
-| `_shared_layout_coordination.py` | Cross-process coordination primitives: run identity (`PYTEST_XDIST_TESTRUNUID` when present, else a process-lifetime UUID), the run-scoped shared directory, the `LEAFCUTTER_SHARED_LAYOUT_EXECUTION_LOG` execution signal, the `fcntl.flock`-based lock, and the durable on-disk success/failure records. |
+| `_shared_layout_coordination.py` | Cross-process coordination primitives: run identity (`PYTEST_XDIST_TESTRUNUID` when present, else a process-lifetime UUID), the run-scoped shared directory, the `LEAFCUTTER_SHARED_LAYOUT_EXECUTION_LOG` execution signal, the cross-process lock (`fcntl.flock` on POSIX, `msvcrt.locking` on Windows), and the durable on-disk success/failure records. |
+| `pytest_scratch_basetemp.py` | The scratch plugin (BO-4400f-2): puts a run's `tmp_path` folders into its own labelled item in the scratch root, refuses a `--basetemp` inside the project, and prints where a failed test's files are. |
+| `_scratch_run_cleanup.py` | What happens when a run is over: see "What a run leaves behind". |
+| `_scratch_removal.py` | Removes folders including read-only files, never through a symlink or junction, and returns what is left. |
 
 ## Critical Context
 
@@ -54,7 +57,22 @@ for the full measured evidence and the read-vs-mutate boundary this fixture sits
   deploy.
 - The run-scoped shared directory lives under the OS temp root
   (`tempfile.gettempdir()`), named `leafcutter-shared-reference-layout-<run key>` --
-  never under this repository.
+  never under this repository. The process that started the run removes it: under xdist
+  after the workers have ended, otherwise at process exit. A nested run that inherited
+  `PYTEST_XDIST_TESTRUNUID` leaves it to its parent, and a key given with `--testrunuid`
+  leaves it to the caller.
+- **What a run leaves behind (BO-4400f-2).** Without a failed test, nothing. After a red
+  run, only the failed tests' `tmp_path` folders (and the base folder's
+  `tmp_path_factory` folders when a failed test uses that fixture or might, via `request`), and such a run
+  replaces the finished earlier red runs of the same project path. The project path is in
+  the item's `label.json`. Never touched: another project, machine or route, a living
+  owner, an unreadable label, a link, and a `--basetemp` the caller gave. What cannot be
+  removed (e.g. a file still open on Windows) is named in a warning on stderr; the exit
+  code does not change. A run that is killed cleans up nothing.
+  Its item goes with the next red run of the same project path, or with the scratch
+  sweep once it is old enough; the sweep fails on read-only files on Windows and on
+  folders without write access on POSIX. Its shared reference layout is not
+  removed by anything and has to be deleted by hand.
 - **KNOWN NON-HERMETIC PROPERTY (recorded, not resolved).** Because the directed
   build's `--target-dir` is not also its `package_root`, the written
   `.build_manifest.json`'s `package_root` field is a relative path that escapes the
@@ -106,4 +124,4 @@ for the full measured evidence and the read-vs-mutate boundary this fixture sits
   and run in `Post-merge timing suite` (`.github/workflows/post-merge-timing.yml`) after
   every merge to main and on a 12-hour heartbeat; that suite goes red on failure and never
   holds a merge. Opt in locally with `python -m pytest -m timing_ratio <path>`.
-- Locking is POSIX-only (`fcntl.flock`); there is no Windows fallback.
+- Locking uses `fcntl.flock` on POSIX and a polled `msvcrt.locking` byte-range lock on Windows.

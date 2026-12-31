@@ -30,6 +30,7 @@ from typing import Any
 import assignment_quality
 import declared_files
 from _rc_report import (
+    CHECK_ERROR,
     DISPOSITION_DECISION,
     DISPOSITION_FAILED,
     DISPOSITION_NOT_EVALUATED,
@@ -88,7 +89,8 @@ def _evaluate_surface(ctx: Any, record: Any) -> list[Finding]:
     rules, error = _map_rules(ctx)
     if error:
         return [Finding.for_record(record, FAMILY_SURFACE, DISPOSITION_FAILED,
-                                   f"rule source unreadable: {error}", subject="surface-map")]
+                                   f"rule source unreadable: {error}", subject="surface-map",
+                                   detail=CHECK_ERROR)]
     agent = record.get("assigned_agent")
     if not isinstance(agent, str) or not agent:
         message = "not evaluated: no assigned agent to compare with the surface map"

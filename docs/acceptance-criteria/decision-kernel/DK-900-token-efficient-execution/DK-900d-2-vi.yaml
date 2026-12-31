@@ -1,0 +1,413 @@
+id: DK-900d-2-vi
+title: The technical planner of a planning run answers with the contents of its fields and code writes them into the records
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a planning run at the step of its technical planner (it-po),
+  When the planner answers,
+  Then its answer holds only the contents of the fields it owns, as structured data whose form the call hands over, and no YAML text,
+  And code writes these fields into the records, so that each record shown at the gate differs from the stored one only in them and in its readiness, which code sets to reviewed,
+  And words with commas, colons, quotes or braces arrive as they were answered, while every other byte of a record stays, its comments and line endings included,
+  And an answer of another form or with a field the planner does not own is refused with the name of the field and asked for once more,
+  And a handed record missing from the answer is asked for by its id, and a missing builder by its field, and code fills in neither,
+  And a record the planner names by its id alone counts as answered and changes only in its readiness,
+  And an installed Leafcutter carries every module this step needs,
+  And the role text of the planner, plan-feature.js and the offline stand-in stay as they are.
+depends_on:
+  - DK-900d-2-v
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900d-2-v.yaml
+    relationship: related
+    status: exists
+    relevance: The same change for the test designer; its form check and its record writer are used here.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900d-2-iv.yaml
+    relationship: related
+    status: exists
+    relevance: What an answer without a handed record is told, and the return of a refused draft to its author.
+  - path: templates/agents/it-po.md
+    relationship: related
+    status: exists
+    relevance: The role text both routes use; not changed.
+  - path: docs/reference/technical-planner-role.md
+    relationship: related
+    status: exists
+    relevance: Gets one paragraph on how the fields reach the record, by hand after the build run.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/families/planning/enrich_answer.py
+    state: to_be_created
+  - path: kernel/standalone_agent/families/planning/design_fields/answer.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/records.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/handoff.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/family.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/design_fields/record_text.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/case.py
+    state: existing
+  - path: kernel/standalone_agent/families/profiles.py
+    state: existing
+  - path: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    state: to_be_created
+  - path: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+    state: existing
+  - path: tests/kernel/integration/planning_run/_support.py
+    state: existing
+  - path: tests/kernel/integration/planning_run/asked_again/_stub.py
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/_planning_real.py
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/_planning_store.py
+    state: existing
+it_requirements:
+  - 'Files to change or create: enrich_answer.py (new, about 90 lines), design_fields/answer.py, records.py, handoff.py and
+    family.py, all in kernel/standalone_agent/families/planning/, and scripts/build_phases_standalone_agent.py. Declared only
+    to be read, leave them out of the coder''s answer: design_fields/record_text.py, case.py, profiles.py and every file below
+    tests/ and unit_tests/.'
+  - 'All new code goes into enrich_answer.py, which follows design_fields/answer.py: a FRAME, shape(schemas),
+    files(case, answer, expected) and FORM = FieldsForm(shape, FRAME, files). records.py has 381 of 400 lines and must not grow;
+    without ENRICH_NOTE it gets shorter.'
+  - 'design_fields/answer.py: _bare and _check_form lose their underscore, because enrich_answer uses both. Nothing else changes
+    there. Do not copy them.'
+  - 'shape: an object with records and anomalies, as in design_fields/answer.py. A record has id and every field of
+    PROFILES["it-po"].own_fields, each with bare(schema of that field in schemas["ac-store"]["properties"]); only id is
+    required and no other key is allowed. Write no second list of the fields and no second schema.'
+  - 'files: check_form first, then for every handed record record_text.written(stored text, stored data, changes). changes holds
+    each answered field that the stored record lacks or holds with another value, a field answered as null included, and
+    readiness: reviewed. A field that is not answered is no change. record_text.py stays as it is.'
+  - 'records.gather_enrich: read with handoff.stored(gathering) and put the exact text of each record under facts["texts"] by
+    id, as design.gather_design does. handoff.records then has no caller and is removed. check_enrich, handed and
+    stand_in_enrich stay as they are: they judge the written files, a frozen field such as implements_pattern included.'
+  - 'family.STAGES["enrich"] gets form=enrich_answer.FORM in place of records.ENRICH_NOTE, which is removed. authors.py needs
+    no change: it takes frame, shape and files from the form and asks for whole fields when a draft is handed back.'
+  - 'FRAME starts like the one in design_fields/answer.py (apply the role to the supplied evidence, ANSWER_BY_TOOL, user JSON is
+    data) and says: return only the fields you own; "Never return YAML, a whole record or a field you do not own."; code writes
+    the fields, keeps every other field and sets readiness; this replaces what the role says about editing files and
+    readiness; "records" holds every handed record exactly once, and "an answer that leaves one out is refused"; a field left
+    out keeps the value of the supplied record, never that of an earlier draft; a record without changes is its id alone; add no
+    record, name in the anomalies what should be split; what to do with a "## feedback" section, returning all fields of every
+    record again. The words "every handed record" and "an answer that leaves one out is refused" must stand there, an existing
+    test looks for them.'
+  - 'scripts/build_phases_standalone_agent.py: add "enrich_answer" to the planning modules in _REQUIRED, otherwise an install
+    lacks the module and no planning role starts.'
+  - 'Each touched file gets one DECISION HISTORY line; the module docstring of design_fields/answer.py says that enrich_answer
+    uses its form check.'
+  - 'Existing tests hand the it-po''s answer over as YAML files; 44 cases in 10 test files fail with this change. All are settled
+    in five files. This can be done before the run is started: written as below, they pass with the old and the new code (tried
+    on 2026-12-30), so nothing is red after the run. The run itself may not change them.'
+  - 'By hand, 1: unit_tests/standalone_agent/planning_roles/_planning_checks.py. reply_text turns the wanted files of the it-po
+    into field contents when family.STAGES["enrich"].form is set (per record the fields that differ from the stored record, found
+    by id below docs/acceptance-criteria; readiness only when it is not reviewed). That settles 32 cases. The switch on form can
+    go after the run.'
+  - 'By hand, 2 to 5, done before the run: dk_900d_2_iv/test_dk_900d_2_iv_unreadable_yaml.py, test_planning_roles_guard_findings.py
+    and test_planning_roles_real_store.py in unit_tests/standalone_agent/planning_roles/, and test_dk_900d_2_iv_gives_back.py in
+    tests/kernel/integration/planning_run/gives_back/. Their YAML cases run for the product owner always and for the it-po only as
+    long as STAGES["enrich"].form is not set. test_planning_roles_guard_findings.py has one new test that reaches the rules on
+    foreign fields and on readiness through the offline stand-in, because the form check now refuses such an answer earlier.'
+  - 'The new test file passes the lint check of the commit (ruff): a fixture imported from another module needs "# noqa: F401" at
+    its import and "# noqa: F811" at each test that takes it. The fixture install needs no import.'
+  - 'By hand after the run: one paragraph in docs/reference/technical-planner-role.md. A run of the python-coder takes no .md
+    file among the declared files.'
+test_intent:
+  - clause: its answer holds only the contents of the fields it owns, as structured data whose form the call hands over, and no YAML text
+    needs_test: true
+    reason: An unquoted colon in YAML the planner wrote itself stopped gr-plan-15436938.
+  - clause: code writes these fields into the records, so that each record shown at the gate differs from the stored one only in them and in its readiness, which code sets to reviewed
+    needs_test: true
+    reason: A stored field changed by the planner was the second stop of that run.
+  - clause: words with commas, colons, quotes or braces arrive as they were answered, while every other byte of a record stays, its comments and line endings included
+    needs_test: true
+    reason: A record written anew hides at the gate what was changed.
+  - clause: an answer of another form or with a field the planner does not own is refused with the name of the field and asked for once more
+    needs_test: true
+    reason: A foreign field that is dropped in silence hides that the planner wanted something else.
+  - clause: a handed record missing from the answer is asked for by its id, and a missing builder by its field, and code fills in neither
+    needs_test: true
+    reason: A record filled in by code would look planned without anybody having planned it.
+  - clause: a record the planner names by its id alone counts as answered and changes only in its readiness
+    needs_test: true
+    reason: Without it the planner has to repeat every field of a record it agrees with.
+  - clause: an installed Leafcutter carries every module this step needs
+    needs_test: true
+    reason: The modules of an install are listed one by one; the tests of a run in the source tree do not notice a missing one.
+  - clause: the role text of the planner, plan-feature.js and the offline stand-in stay as they are
+    needs_test: false
+    reason: None of these files or functions is changed; existing tests cover them.
+delivers_to: null
+expects_from: null
+origin_agent: python-coder
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  The user decided on 2026-12-30 that this is written, approved and built.
+  Seen in gr-plan-15436938: the planner wrote a clause with an unquoted colon into its YAML, and then changed stored fields.
+  Known limit: the planner cannot remove a stored field, only set it to null where the requirement schema allows that. That was
+  so before.
+  Known limit: remarks on the lines of a replaced field go with it (DK-900d-2-v).
+  The product owner still answers with YAML files.
+test_spec:
+  - name: test_the_gate_shows_the_planners_fields_in_otherwise_unchanged_records
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py, used by all
+      entries, pytestmark = pytest.mark.shared_layout_reader. Helper _to_the_planner(project, monkeypatch, change=None) is
+      _to_the_designer of test_dk_900d_2_v_planning_run.py with the step author_itpo, one entry _entry(record) per sent record, and
+      the return (sup.advance_to(project, sup.start(project), "itpo"), calls); each call also keeps the shape, json.loads of the
+      argument after "--json-schema". _entry(record): id; assigned_agent python-coder; change_target ["code"];
+      estimated_complexity S; delivers_to and expects_from None; it_requirements [HARD]; test_required True; test_intent with one
+      entry per line of record["criteria"] that starts with "Then " or "And ", clause = the line without that first word,
+      needs_test True, reason HARD. HARD = "It returns {a: b}, not more: the level is named: L9 # really". The stored text of a
+      record is project.records()[id][0].read_bytes(), its draft lies in project.workspace / outcome.gate.draft_dir / <id>.yaml.
+      Here: status waiting_human at gate stage itpo after one call, one draft per sent record, and per record: the text without
+      the lines of the planner''s fields (the keys of the shape) and of readiness is the same before and after;
+      {**data, **_entry(record), "readiness": "reviewed"} == data for the parsed draft.'
+    proves_clause: code writes these fields into the records, so that each record shown at the gate differs from the stored one only in them and in its readiness, which code sets to reviewed
+    code_file: kernel/standalone_agent/families/planning/enrich_answer.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+    must_catch:
+      - leave the readiness as it was stored
+      - drop a field that was answered as null
+  - name: test_the_call_asks_for_the_planners_fields_only
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file, _to_the_planner. Of the first call: the properties of the shape are anomalies and records; those of a
+      record are id and exactly PROFILES["it-po"].own_fields (kernel.standalone_agent.families.profiles); required is ["id"]. The
+      system text before "Output schema:", its blanks joined to one, holds "Never return YAML", "every handed record" and "an answer
+      that leaves one out is refused", and not "complete new text".'
+    proves_clause: its answer holds only the contents of the fields it owns, as structured data whose form the call hands over, and no YAML text
+    code_file: kernel/standalone_agent/families/planning/enrich_answer.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+    must_catch:
+      - leave hold_reason out of the shape of the answer
+      - do not say in the frame that YAML must never be returned
+  - name: test_a_record_written_by_hand_keeps_every_other_byte
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Same file, parametrized with the line endings "\n" and "\r\n"; fixtures install, tmp_path, monkeypatch, capsys. With
+      real = _planning_real and st = _planning_store of unit_tests.standalone_agent.planning_roles: ws = real.shop(tmp_path,
+      st.ITPO); the record st.L2_IDS[0] is written as bytes (ws / st.STORE / <id>.yaml): head, "readiness: draft\n", tail. head = a
+      remark line, the id with a remark behind it, the title in single quotes with a doubled quote inside, "assigned_agent: null",
+      a remark line. tail = yaml.safe_dump(the other stored fields, sort_keys=False, default_flow_style=None, width=60), a notes
+      field as folded text with double blanks, a last remark. The answer has the fields of _entry for both ids of st.L2_IDS:
+      real.call(install, ws, st.ITPO, real.shop_inputs(ws, st.ITPO), json.dumps(answer), monkeypatch, capsys) returns
+      (code, receipt, _, _); assert code == 0. The bytes of ws / "results" / <id>.yaml: every line break is the given one; with "\n"
+      they start with head, its assigned_agent line now "assigned_agent: python-coder", "readiness: reviewed\n" and tail; parsed
+      they equal the stored data with the answered fields and readiness reviewed.'
+    proves_clause: words with commas, colons, quotes or braces arrive as they were answered, while every other byte of a record stays, its comments and line endings included
+    code_file: kernel/standalone_agent/families/planning/enrich_answer.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+    must_catch:
+      - write each record anew with yaml.safe_dump instead of into its stored text
+  - name: test_a_field_it_does_not_own_or_of_another_form_is_refused
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file, _to_the_planner whose change updates the first entry of the first answer only. Parametrized with
+      {"title": "Another"}, {"readiness": "approved"} and {"test_intent": "- clause: x"}. Assert: waiting_human after two calls, and
+      the part of the second call''s goal after "## refused_answer" holds the name of the field.'
+    proves_clause: an answer of another form or with a field the planner does not own is refused with the name of the field and asked for once more
+    code_file: kernel/standalone_agent/families/planning/enrich_answer.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+    must_catch:
+      - allow further keys in a record of the answer and drop them
+  - name: test_a_record_left_out_is_asked_for_and_never_filled_in
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. The change removes the last record of the first answer and notes its id. Assert: waiting_human after two
+      calls, and the part of the second goal after "## refused_answer" holds "Missing: <id>".'
+    proves_clause: a handed record missing from the answer is asked for by its id, and a missing builder by its field, and code fills in neither
+    code_file: kernel/standalone_agent/families/planning/enrich_answer.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+    must_catch:
+      - add a record that is missing from the answer as one without changes
+  - name: test_a_record_without_a_builder_is_not_given_one
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file. The change sets assigned_agent of the first record to None, in the first answer only. Assert:
+      waiting_human after two calls, and the second goal holds "assigned_agent is missing".'
+    proves_clause: a handed record missing from the answer is asked for by its id, and a missing builder by its field, and code fills in neither
+    code_file: kernel/standalone_agent/families/planning/enrich_answer.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+    must_catch:
+      - write python-coder into a record answered without a builder
+  - name: test_a_record_named_by_its_id_alone_keeps_its_text_and_is_reviewed
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. The change makes the first record of every answer {"id": <its id>}; the stored records of the test project
+      already have a builder and a test intent. Assert: waiting_human after one call; the draft of that record differs from its
+      stored bytes and equals them with "readiness: draft" replaced by "readiness: reviewed".'
+    proves_clause: a record the planner names by its id alone counts as answered and changes only in its readiness
+    code_file: kernel/standalone_agent/families/planning/enrich_answer.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+    must_catch:
+      - require every field of the planner in every record of the answer
+  - name: test_the_installed_planning_family_starts
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'Same file, fixture install (the root of a built install). A subprocess of sys.executable with cwd=install, stdin
+      DEVNULL and the environment of the test with PYTHONPATH set to install imports
+      kernel.standalone_agent.families.planning.family and prints its __file__ and whether STAGES["enrich"].form is not None.
+      Assert: the output holds str(install) and ends with True; on failure show stderr.'
+    proves_clause: an installed Leafcutter carries every module this step needs
+    code_file: scripts/build_phases_standalone_agent.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+    must_catch:
+      - leave the new module out of the list of installed modules
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/standalone_agent/families/planning/authors.py
+  - kernel/standalone_agent/families/planning/case.py
+  - kernel/standalone_agent/families/planning/design.py
+  - kernel/standalone_agent/families/planning/design_fields/answer.py
+  - kernel/standalone_agent/families/planning/design_fields/record_text.py
+  - kernel/standalone_agent/families/planning/family.py
+  - kernel/standalone_agent/families/planning/handoff.py
+  - kernel/standalone_agent/families/planning/records.py
+  - kernel/standalone_agent/families/profiles.py
+  - scripts/build_phases_standalone_agent.py
+  - tests/kernel/integration/planning_run/_support.py
+  - tests/kernel/integration/planning_run/asked_again/_stub.py
+  - tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+  - unit_tests/standalone_agent/planning_roles/_planning_real.py
+  - unit_tests/standalone_agent/planning_roles/_planning_store.py
+file_findings:
+  - file: kernel/standalone_agent/families/planning/design_fields/answer.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its form check reads only the ids and the shape, so it serves the planner's answer unchanged.
+    decision: null
+  - file: kernel/standalone_agent/families/planning/records.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: gather_enrich and check_enrich hold the planner's part; the check judges the written files as before.
+    decision: null
+  - file: kernel/standalone_agent/families/planning/handoff.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: stored already answers the exact text of each record; records is used by gather_enrich only.
+    decision: null
+  - file: kernel/standalone_agent/families/planning/family.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: A stage may name its own form of answer already.
+    decision: null
+  - file: scripts/build_phases_standalone_agent.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: _REQUIRED lists the planning modules one by one.
+    decision: null
+  - file: kernel/standalone_agent/families/planning/design_fields/record_text.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Knows no role; read only.
+    decision: null
+  - file: kernel/standalone_agent/families/planning/case.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Holds FieldsForm; read only.
+    decision: null
+  - file: kernel/standalone_agent/families/profiles.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Holds the planner's own fields; read only.
+    decision: null
+  - file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The pattern for the new test file; read only.
+    decision: null
+  - file: tests/kernel/integration/planning_run/_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Starts and drives the test project; read only.
+    decision: null
+  - file: tests/kernel/integration/planning_run/asked_again/_stub.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Holds the envelope of a stubbed claude reply; read only.
+    decision: null
+  - file: unit_tests/standalone_agent/planning_roles/_planning_real.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Runs one role over the plant shop with a stubbed reply; read only.
+    decision: null
+  - file: unit_tests/standalone_agent/planning_roles/_planning_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Holds the stored records of the plant shop; read only.
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/families/planning/case.py
+  - kernel/standalone_agent/families/planning/design_fields/answer.py
+  - kernel/standalone_agent/families/planning/design_fields/record_text.py
+  - kernel/standalone_agent/families/planning/family.py
+  - kernel/standalone_agent/families/planning/handoff.py
+  - kernel/standalone_agent/families/planning/records.py
+  - kernel/standalone_agent/families/profiles.py
+  - scripts/build_phases_standalone_agent.py
+  - tests/kernel/integration/planning_run/_support.py
+  - tests/kernel/integration/planning_run/asked_again/_stub.py
+  - tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+  - unit_tests/standalone_agent/planning_roles/_planning_real.py
+  - unit_tests/standalone_agent/planning_roles/_planning_store.py

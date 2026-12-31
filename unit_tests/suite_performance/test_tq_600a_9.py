@@ -11,17 +11,6 @@ See ``_test_helpers_tq_600a_9.py``'s module docstring for the full ASSUMED
 PRODUCTION CONTRACT (the execution-log counter wiring every named builder
 needs, and the break-property test hook used by the discrimination tests).
 
-ALL SIX TESTS BELOW ARE RED TODAY, uniformly, because none of the four
-builder call sites this AC's it_requirements name
-(``_bp1500g1_harness.run_build``, ``test_inf_400c_4_i.py``'s inline
-``subprocess.run`` sites, ``test_build_leaves_tracked_files_clean.py``'s
-``_run_build``) calls ``emit_execution_signal`` yet -- every measured count
-below is 0 regardless of how many real subprocess builds actually ran. Each
-test asserts the count FIRST (see helper module docstring for why that is
-the deliberate RED-today design), so the per-test isolation/ordering logic
-later in a test body is correctly unreached code until python-coder's
-sharing implementation lands.
-
 SCOPE NOTE on tests 4 and 5 (aggregate count, timing ratio): this AC's own
 it_requirement ("THE VERIFICATION MUST NOT COST MORE THAN THE SAVING...")
 flags that running all thirteen files' full real-build cost to measure an
@@ -65,15 +54,12 @@ above.
 from __future__ import annotations
 
 import subprocess
-import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
 import pytest
-
-from unit_tests.build_orchestration._workspace_maker_fixtures import link_checkout, unlink_checkout
 
 from ._test_helpers import _WORKTREE_ROOT
 from ._test_helpers_tq_600a_9 import (
@@ -89,10 +75,24 @@ from ._test_helpers_tq_600a_9 import (
 _CONSUMER_INSTALL_FILE = "unit_tests/portability/test_inf_400c_4_i.py"
 _TRACKED_FILES_FILE = "unit_tests/build_guards/test_build_leaves_tracked_files_clean.py"
 
+# Sharing-OFF baseline: finishing the module-scoped fixture after every test
+# makes each of the four tests rebuild. (Setting ``cached_result = None``
+# instead gives setup errors.)
+_UNSHARE_PLUGIN_NAME = "tq600a9_unshare_plugin"
+_UNSHARE_PLUGIN_SOURCE = """
+import pytest
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_teardown(item):
+    defs = item._fixtureinfo.name2fixturedefs.get("_shared_collision_build", ())
+    for fixturedef in defs:
+        fixturedef.finish(item._request)
+"""
+
 
 class TestTQ600a9BuildSubprocessReduction(unittest.TestCase):
-    """RED test stubs for TQ-600a-9. See module docstring for the assumed
-    production contract these tests are pinned to."""
+    """Tests for TQ-600a-9; see the module docstring for the contract."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -180,11 +180,6 @@ class TestTQ600a9BuildSubprocessReduction(unittest.TestCase):
             mutation from run N survives into run N+1 -- caught by giving
             each break-run its OWN child session (OS process) and its OWN
             execution log.
-
-        RED TODAY: the per-run build count (asserted first, exactly as in
-        test 1) is 0, not 2, for every one of the four break-runs, because
-        sharing does not exist yet. The per-property isolation check below
-        is therefore unreached until python-coder's change lands.
         """
         # NOTE: deliberately NOT using self.subTest() here. Confirmed while
         # authoring this build set: a failure inside self.subTest() is
@@ -278,11 +273,13 @@ class TestTQ600a9BuildSubprocessReduction(unittest.TestCase):
     def test_tq600a_9_the_named_files_cost_at_most_two_thirds_of_their_baseline_MANUAL(self):
         # covers: TQ-600a-9
         # angle: criterion
-        """Run the colliding-capability group with sharing OFF (a
-        `git worktree` checkout of `merge-base(HEAD, origin/main)`, which by
-        construction predates this AC's change) and with sharing ON (this
-        worktree, as-is), same machine same sitting, and assert the RATIO of
-        after-time to before-time is at most two thirds.
+        """Run the colliding-capability group twice in THIS checkout, same
+        machine same sitting: with sharing OFF (the generated unshare plugin,
+        8 builds) and with sharing ON (as-is, 2 builds), and assert the RATIO
+        of after-time to before-time is at most two thirds (TQ-600a-9-iv).
+        Both build counts are read from each run's own execution log first,
+        so a baseline that silently stops unsharing fails instead of being
+        timed.
 
         must_catch (TQ-600a-9.yaml):
           - replacing the ratio with an absolute wall-clock threshold --
@@ -290,60 +287,51 @@ class TestTQ600a9BuildSubprocessReduction(unittest.TestCase):
           - reading the baseline from a figure recorded in the AC rather
             than measured alongside the after figure in the same run --
             not done here; both figures come from real runs in this test.
-
-        RED TODAY: this worktree IS the "before" state (no sharing exists
-        yet), so after-time ~= before-time and the ratio is ~1.0, which
-        exceeds two thirds.
         """
+        plugin_dir = self.tmp_path / "unshare_plugin"
         try:
-            merge_base = subprocess.run(
-                ["git", "merge-base", "HEAD", "origin/main"],
-                cwd=str(_WORKTREE_ROOT),
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=True,
-            ).stdout.strip()
-        except (subprocess.CalledProcessError, OSError) as exc:
-            self.fail(f"could not resolve a baseline ref via git merge-base: {exc}")
+            plugin_dir.mkdir()
+            (plugin_dir / f"{_UNSHARE_PLUGIN_NAME}.py").write_text(
+                _UNSHARE_PLUGIN_SOURCE, encoding="utf-8"
+            )
+        except OSError as exc:
+            self.fail(f"could not write the unshare plugin: {exc}")
 
-        baseline_worktree = self.tmp_path / "baseline_worktree"
-        try:
-            link_checkout(_WORKTREE_ROOT, ["--detach", str(baseline_worktree), merge_base])
-            self.addCleanup(
-                unlink_checkout,
-                _WORKTREE_ROOT,
-                ["--force", str(baseline_worktree)],
-                check=False,
+        elapsed: dict[str, float] = {}
+        for label, plugin_args, expected_builds in (
+            ("before", ["-p", _UNSHARE_PLUGIN_NAME], 8),
+            ("after", [], 2),
+        ):
+            log_path = self.tmp_path / f"exec_log_{label}.jsonl"
+            try:
+                start = time.monotonic()
+                result = run_child_session(
+                    COLLISION_GROUP_FILE,
+                    extra_args=["-k", COLLISION_GROUP_KEXPR, *plugin_args],
+                    env_overrides=break_env(plugin_dir, log_path),
+                )
+                elapsed[label] = time.monotonic() - start
+            except subprocess.TimeoutExpired as exc:
+                self.fail(f"the {label!r} run timed out: {exc}")
+            self.assertEqual(0, result.returncode, msg=f"{result.stdout}\n{result.stderr}")
+            count = count_events(log_path)
+            self.assertEqual(
+                expected_builds,
+                count,
+                msg=(
+                    f"the {label!r} run must start {expected_builds} real builds, "
+                    f"measured {count}.\nstdout:\n{result.stdout}"
+                ),
             )
 
-            before_start = time.monotonic()
-            before_result = subprocess.run(
-                [sys.executable, "-m", "pytest", COLLISION_GROUP_FILE, "-k", COLLISION_GROUP_KEXPR, "-q"],
-                cwd=str(baseline_worktree),
-                capture_output=True,
-                text=True,
-                timeout=300,
-            )
-            before_elapsed = time.monotonic() - before_start
-
-            after_start = time.monotonic()
-            after_result = run_child_session(
-                COLLISION_GROUP_FILE, extra_args=["-k", COLLISION_GROUP_KEXPR]
-            )
-            after_elapsed = time.monotonic() - after_start
-        except subprocess.TimeoutExpired as exc:
-            self.fail(f"a real build/test invocation timed out: {exc}")
-
-        self.assertEqual(0, before_result.returncode, msg=before_result.stdout)
-        self.assertEqual(0, after_result.returncode, msg=after_result.stdout)
-        ratio = after_elapsed / before_elapsed if before_elapsed else float("inf")
+        before, after = elapsed["before"], elapsed["after"]
+        ratio = after / before if before else float("inf")
         self.assertLessEqual(
             ratio,
             2 / 3,
             msg=(
                 f"expected after/before <= 2/3, measured {ratio:.3f} "
-                f"(before={before_elapsed:.1f}s, after={after_elapsed:.1f}s)"
+                f"(before={before:.1f}s, after={after:.1f}s)"
             ),
         )
 
@@ -365,13 +353,6 @@ class TestTQ600a9BuildSubprocessReduction(unittest.TestCase):
             (target_dir and package root stop coinciding).
           - an adopter file's build is converted from directed to
             self-targeting.
-
-        RED TODAY: no entry exists in the execution log at all (the
-        builder does not call `emit_execution_signal` yet), so there is
-        nothing to read the `target_dir` field FROM -- `events()` returns
-        an empty list and the assertion below fails on that emptiness
-        before it can even inspect a path. Shares ONE real run with sibling
-        tests via `run_plain_once`.
         """
         result, log_path, _basetemp = run_plain_once("tracked_files_whole", _TRACKED_FILES_FILE)
         self.assertEqual(
@@ -408,3 +389,8 @@ class TestTQ600a9BuildSubprocessReduction(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# DECISION HISTORY
+# ================================================================================
+# - 2026-12-23 00:00 [python-coder]: Timing baseline is measured in this checkout
+#   with sharing off; a merge-base checkout is HEAD itself on main. (#TICKETLESS reason=quick-fix-TQ-600a-9-iv)

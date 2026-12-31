@@ -25,6 +25,7 @@
     "policy": [
       "policy_protected_branch",
       "policy_detached_head",
+      "policy_head_moved",
       "policy_no_remote",
       "policy_base_is_head",
       "policy_nothing_to_deliver",

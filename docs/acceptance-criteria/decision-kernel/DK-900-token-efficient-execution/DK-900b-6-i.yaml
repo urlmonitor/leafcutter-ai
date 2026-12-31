@@ -1,0 +1,250 @@
+id: DK-900b-6-i
+title: A script proposes the files a requirement's work will change
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a requirement and a workspace at one commit,
+  When the file search runs,
+  Then it proposes at most 40 files that exist at that commit, best first, each with why it was
+    proposed, and it calls no model and uses no network,
+  And it ranks them by the words of the requirement, the paths the requirement names, the files
+    importing or imported by those, and the files of its sibling requirements,
+  And the requirement's declared_files raise the rank of a file and never limit the proposals,
+    and a requirement without the list is searched all the same,
+  And test files, acceptance criteria, changelogs and generated indexes are never proposed,
+  And the same requirement at the same commit gives the same list,
+  And a measuring command replays the merged pull requests in the repository's own history
+    through the search, each from the state before its merge, and reports the share of the
+    changed files that were among the proposals,
+  And on the pull requests merged from 2026-09-21 up to commit c84367057 that share is at
+    least 85 %.
+depends_on:
+  - DK-900b-6
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b.yaml
+    relationship: parent
+    status: exists
+    relevance: Routine steps cost no model usage.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1.yaml
+    relationship: related
+    status: exists
+    relevance: The build run; says exactly four model steps.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/build_run/file_choice/__init__.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/file_choice/git_read.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/file_choice/record.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/file_choice/snapshot.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/file_choice/search.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/file_choice/measure.py
+    state: to_be_created
+  - path: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    state: existing
+it_requirements:
+  - New package kernel/graphs/build_run/file_choice/ (build_run already holds 15 files). Its tests go to tests/kernel/integration/build_run/file_choice/ (the folder above is at its limit); no __init__.py is needed there. Standard library and yaml
+    only; files and records are read from git at the given revision (git ls-tree, git cat-file --batch), never from
+    the working tree. No build run file changes and nothing imports the package yet. Each file under 400 lines.
+    tests/kernel/integration/build_run/test_dk_900b_1_start.py is read only.
+  - 'propose(workspace, ac_id, rev=''HEAD'', limit=40) -> [{''path'',''reason''}]; command: python -m kernel.graphs.build_run.file_choice.search
+    --workspace W --ac-id X [--rev R], printing that list as JSON.'
+  - 'Candidates: tracked files under 400,000 bytes with suffix .py .js .ts .tsx .cjs .mjs .md .json .yml .yaml .ini
+    .toml .sh .ps1 .css .jsonl or none. Not below docs/analysis/, reports/, debugging/, .leafcutter/, .claude/,
+    docs/retros. Never proposed (filtered from the result, but still usable as import seeds): tests (below unit_tests/,
+    tests/, test-logs/; names holding /test_, *.test.ts(x), __tests__/), docs/acceptance-criteria/, changelogs/,
+    docs/product-truth/, docs/INDEX, tickets/, INDEX.md, index.json, index.yaml, docs/known*, memory/.'
+  - 'Requirement text: every value of the record except declared_files, file_findings, file_findings_opened_files,
+    test_design_opened_files, id, created, amended_by, covered_by, implemented_by, notes. Words: [A-Za-z][A-Za-z0-9_]*(-[A-Za-z0-9_]+)*,
+    lower case, at least 3 characters, stop words dropped; names with _ or - also give their parts.'
+  - 'Lists: (W) BM25 k1 1.2 b 0.75 over file words, idf = ln(1+(N-df+0.5)/(df+0.5)), query weight 1+ln(tf), a word
+    in over 40 % of files is ignored, a word in the file''s path adds 1.5 times its weight; (P) files whose path,
+    or unique file name, the text names; (N) files imported by or importing the first 10 of P and of W, scored 1/(3+rank)/sqrt(1+degree),
+    first 60; (S) sibling requirements are those whose id starts with the same prefix ''(.+?-\d+[a-z]+)'': count
+    for each file their declared_files, their implemented_by paths and the files of commits before rev that changed
+    their record together with at most 40 other files; (D) the declared files.'
+  - 'Result: reciprocal rank fusion, score += weight/(20+rank) over the first 200 of each list, weights W 1, P 2,
+    N 0.6, S 1.5, D 3; ties by path. The reason names the lists that found the file.'
+  - 'measure.py: python -m ...file_choice.measure --repo W --end SHA --since DATE. A case is a first-parent merge commit (a squash merge has one parent and does not count)
+    in that range in which 1 to 5 requirements of level L2 or L3 became work_status done and 1 to 20 existing files
+    not excluded above changed. Search each requirement at the merge''s first parent, merge the lists of one case
+    rank by rank, take 40, and print {cases, files, found, share, skipped}; skipped counts the merges left out because a record in them cannot be read. Read each blob and tokenize it once across cases.'
+test_intent:
+  - clause: it proposes at most 40 files that exist at that commit, best first, each with why it was proposed, and
+      it calls no model and uses no network
+    needs_test: true
+    reason: This is the whole output the later choice step reads.
+  - clause: it ranks them by the words of the requirement, the paths the requirement names, the files importing
+      or imported by those, and the files of its sibling requirements
+    needs_test: true
+    reason: Words alone reached 71 %, the mix 85 %.
+  - clause: the requirement's declared_files raise the rank of a file and never limit the proposals, and a requirement
+      without the list is searched all the same
+    needs_test: true
+    reason: The planner's lists held only 67 % of the files where they existed.
+  - clause: test files, acceptance criteria, changelogs and generated indexes are never proposed
+    needs_test: true
+    reason: They are never the author's target and would fill the list.
+  - clause: the same requirement at the same commit gives the same list
+    needs_test: true
+    reason: A continued run must not get another choice.
+  - clause: a measuring command replays the merged pull requests in the repository's own history through the search,
+      each from the state before its merge, and reports the share of the changed files that were among the proposals
+    needs_test: true
+    reason: Without this the target cannot be checked, and reading the state after the merge would flatter it.
+  - clause: on the pull requests merged from 2026-09-21 up to commit c84367057 that share is at least 85 %
+    needs_test: false
+    reason: 'Replaying about 177 merges takes minutes, too long for the suite and the gates: the measuring command
+      is run once before the merge and its figure goes into the pull request.'
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  The 85 % (and 68 %, 79 %, 71 %) come from a scratch script over 177 pull requests (2026-12-28). This is a re-implementation of its method f; its case selection differs in small ways, so the share must be measured again. Packaging (config/package_boundary.json, scripts/build_phases_graph_runs.py) comes with the choice step that first imports the package.
+test_spec:
+  - name: test_proposals_are_existing_files_with_a_reason_and_need_no_network
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'New file tests/kernel/integration/build_run/file_choice/test_dk_900b_6_i_file_search.py. SET-UP: a git repository
+      in tmp_path made with subprocess git (init, config user, commit), holding pkg/widget.py (defines render_widget),
+      pkg/uses.py (from pkg.widget import render_widget), pkg/other.py, tests/test_widget.py, changelogs/x.md, docs/acceptance-criteria/c/AB-100b-1.yaml
+      (sibling; declared_files pkg/other.py) and AB-100b.yaml (criteria mention render_widget). Import kernel.graphs.build_run.file_choice.search
+      and call propose(workspace, ac_id, rev=''HEAD'', limit=40). With socket.socket replaced by a raiser: a list
+      of {''path'',''reason''} dicts, at most 40 (also with 60 matching files among at least 100 others, because a word in over 40 % of the files is ignored), every path tracked at HEAD, every
+      reason non-empty; an untracked file is not proposed.'
+    proves_clause: it proposes at most 40 files that exist at that commit, best first, each with why it was proposed,
+      and it calls no model and uses no network
+    code_file: kernel/graphs/build_run/file_choice/search.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+  - name: test_each_of_the_four_signals_finds_its_file
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same set-up, one case per signal: a word match, a path named in it_requirements, an importer of
+      that path, the sibling''s pkg/other.py. Each is proposed although no other signal points to it.'
+    proves_clause: it ranks them by the words of the requirement, the paths the requirement names, the files importing
+      or imported by those, and the files of its sibling requirements
+    code_file: kernel/graphs/build_run/file_choice/search.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+    must_catch:
+      - drop the word search
+      - drop the named paths
+      - follow imports in one direction only
+      - drop the sibling files
+  - name: test_declared_files_are_a_hint_only
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: With declared_files pkg/other.py it ranks above where it ranks without; pkg/widget.py is still
+      proposed; a record without the key gives a non-empty list; a declared path that does not exist is not proposed.
+    proves_clause: the requirement's declared_files raise the rank of a file and never limit the proposals, and
+      a requirement without the list is searched all the same
+    code_file: kernel/graphs/build_run/file_choice/search.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+    must_catch:
+      - propose only the declared files
+      - refuse a requirement without declared_files
+  - name: test_tests_records_and_changelogs_are_never_proposed
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same set-up, the excluded files match the requirement''s words and are declared: none is proposed;
+      an INDEX.md and an index.json likewise.'
+    proves_clause: test files, acceptance criteria, changelogs and generated indexes are never proposed
+    code_file: kernel/graphs/build_run/file_choice/search.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+    must_catch:
+      - drop the exclusion filter
+  - name: test_the_same_commit_gives_the_same_list
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Two runs in separate subprocesses with different PYTHONHASHSEED give equal JSON.
+    proves_clause: the same requirement at the same commit gives the same list
+    code_file: kernel/graphs/build_run/file_choice/search.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+    must_catch:
+      - order equal scores by set iteration
+  - name: test_the_measuring_command_reads_the_state_before_each_merge
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: New file tests/kernel/integration/build_run/file_choice/test_dk_900b_6_i_measure.py. A repository with two
+      merge commits (git merge --no-ff), each flipping one record to work_status done and changing existing files;
+      one file is only findable through text added by the merge itself. 'python -m ...file_choice.measure --repo
+      r --end <sha> --since 2000-01-01' prints JSON {cases 2, files n, found m, share}; that file counts as not
+      found, and an added file is not counted.
+    proves_clause: a measuring command replays the merged pull requests in the repository's own history through
+      the search, each from the state before its merge, and reports the share of the changed files that were among
+      the proposals
+    code_file: kernel/graphs/build_run/file_choice/measure.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+    must_catch:
+      - search the state after the merge
+      - count added files
+      - count test files
+  - name: test_the_search_is_reachable_from_its_command
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Run ''python -m kernel.graphs.build_run.file_choice.search --workspace r --ac-id AB-100b'' as
+      a subprocess: exit 0 and the JSON list of propose().'
+    proves_clause: it proposes at most 40 files that exist at that commit, best first, each with why it was proposed,
+      and it calls no model and uses no network
+    code_file: kernel/graphs/build_run/file_choice/search.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py
+file_findings:
+  - file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+file_findings_opened_files:
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py

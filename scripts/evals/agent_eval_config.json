@@ -314,6 +314,32 @@
       ],
       "notes": "BO-2500a-8-ii prompt proof, the WITHOUT condition: a stored byte copy of it-po.md from before the reason rule (never regenerated). It is expected to score BELOW threshold (test_required false alone); the proof holds only when it-po meets its threshold and this entry does not."
     },
+    "test-designer-placement": {
+      "template": "templates/agents/test-designer.md",
+      "eval_set": "scripts/evals/sets/test-designer-placement.jsonl",
+      "scoring_mode": "label",
+      "local_only": true,
+      "input_field": "input",
+      "expected_field": "expected",
+      "response_label_field": "declares",
+      "model": "sonnet",
+      "label_axes": [
+        "t1_has_name",
+        "t2_has_name",
+        "t3_has_name"
+      ],
+      "threshold": 1.0,
+      "triggers": [
+        "templates/agents/test-designer.md",
+        "scripts/evals/sets/test-designer-placement.jsonl",
+        "scripts/evals/run_agent_eval.py",
+        "scripts/evals/agent_launch/**",
+        "scripts/evals/agent_eval_config.json",
+        "scripts/evals/label_scoring.py",
+        "scripts/evals/cli_envelope.py"
+      ],
+      "notes": "TQ-500f-2-iv prompt proof: one row per wrong-version placement fault seen in a build run. LOCAL ONLY, like the other test-designer entries. Run with python scripts/evals/run_agent_eval.py --agent test-designer-placement. Local runs of 2026-12-30 (not CI): both rows passed in two runs, one before and one after the review fixes to the role text; the second cost 0.31 USD."
+    },
     "test-designer-test-defect": {
       "template": "templates/agents/test-designer.md",
       "eval_set": "scripts/evals/sets/test-designer-test-defect.jsonl",

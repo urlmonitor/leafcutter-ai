@@ -21,6 +21,9 @@ skills:
 - skill_id: ac-tree-split
   mode: conditional
   condition: When a split L1 is overcrowded, load ac-tree-split to redistribute its L2s (Pattern C).
+- skill_id: graph-query
+  mode: conditional
+  condition: When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them.
 portable: true
 requires_verification: true
 signoff: false

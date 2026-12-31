@@ -21,6 +21,7 @@ criteria: |
     run.
 depends_on:
 - DK-900e-2
+- DK-900f-1
 doc_links:
   - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
     relationship: related
@@ -72,6 +73,9 @@ amended_by:
   - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): added that the continuation after the answer runs worktree ensure before any node, recreating the removed workspace (§9.4), after the route-fingerprint check (§9.5); roadmap_phase set to phase_langgraph_migration.'
     date: '2026-12-22'
     by: adr-alignment
+  - reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; keep every existing record as written and correct only the dependencies): depends_on DK-900f-1 added, because the criteria need an accepted answer from a person channel and the it_requirements name DK-900f-1 as the operation that takes it. Without it this record would look buildable right after DK-900e-2. Title and criteria unchanged.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []

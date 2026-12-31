@@ -1,0 +1,102 @@
+id: BO-4700d-3-iii
+title: "Stage 3: A run that starts later queues at the end of its group, behind lowered and raised runs alike"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the runs of BO-4700d-3 at their first places and pf-20261222-7e20 (medium) at place 5,
+  And case A: pf-tq-700-run-tests-20261221 is lowered to medium at 09:10 and stands at place 3, ahead of
+    isolated-ba-evaluation-20261220 and pf-20261222-7e20,
+  And case B: isolated-ba-evaluation-20261220 is raised to high at 09:40 and stands at place 4, as the
+    last of the high runs,
+  And in both cases planning run pf-20261222-9a07 starts at 10:00 without criteria,
+  When pf-20261222-9a07 has written two criteria, medium in case A and high in case B, and any caller
+    asks for the run list,
+  Then in case A pf-tq-700-run-tests-20261221 still stands at place 3 and pf-20261222-9a07 at place 6,
+    behind the other medium runs,
+  And in case B isolated-ba-evaluation-20261220 still stands at place 4, pf-20261222-9a07 behind it at
+    place 5 and pf-20261222-7e20 at place 6,
+  And getting a priority for the first time counts neither as lowered nor as raised.
+depends_on:
+  - BO-4700d-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node request-priority-change."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_priority.py
+    state: to_be_created
+  - path: kernel/graphs/priority_changes.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - The last change of the priority of a run is remembered once for the project, at <operational_log_root>/kernel/priority_changes/<run
+    id>.json, outside the run folder and outside every workspace; writing is atomic and safe when several callers
+    ask at once.
+  - The first priority of a run is a starting point and counts neither as lowered nor as raised.
+test_intent:
+  - clause: in case A pf-tq-700-run-tests-20261221 still stands at place 3 and pf-20261222-9a07 at place 6, behind
+      the other medium runs
+    needs_test: true
+    reason: A new run must not push in front of runs that were lowered.
+  - clause: in case B isolated-ba-evaluation-20261220 still stands at place 4, pf-20261222-9a07 behind it at place
+      5 and pf-20261222-7e20 at place 6
+    needs_test: true
+    reason: A new run must not push in front of a run that was raised before it started.
+  - clause: getting a priority for the first time counts neither as lowered nor as raised
+    needs_test: true
+    reason: Counting the first priority as a raise would give every new run a change it never had.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - Own test: a comparison that treats none as higher than medium puts every new run at the top of its
+    group as soon as it writes its first criteria.
+  - Run id pf-20261222-9a07 is illustrative.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: request-priority-change
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

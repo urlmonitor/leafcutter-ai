@@ -208,6 +208,9 @@ async def evidence(
     """
     level = request.disclosure_level
     properties = {k: v for k, v in node.properties.items() if k in SAFE_PROPERTIES}
+    authored = node.properties.get("_native_projection") or {}
+    if node.kind == "ADR" and "status" in authored:  # the projection keeps it only among the native fields
+        properties.setdefault("status", authored["status"])
     visible = node.model_copy(
         update={"summary": node.summary if level >= 2 else "", "properties": properties}
     )
@@ -300,6 +303,7 @@ def _field_derivations(fields: list[str]) -> dict[str, str]:
 # DECISION HISTORY
 # ================================================================================
 # - 2026-10-16 09:00 [python-coder]: Read the continuation lifetime from cursors instead of a literal 3600 (behaviour unchanged). (#KM-400f-2/02)
+# - 2026-12-23 [main-session]: Disclose an ADR's authored status, so a draft ADR is not taken for a decision in force. (#KM-400g-2)
 # - 2026-10-01 18:55 [python-coder]: Keep requested facts separate from execution success and preserve canonical field meaning. (#KM-500/KM-500e-2)
 
 # - 2026-10-09 17:00 [python-coder]: Hydrate only requested additional fields at source disclosure without changing the summary allowlist. (#KM-500/KM-500e-1-i)

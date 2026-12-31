@@ -1,0 +1,136 @@
+id: DK-1200b-1
+title: "A person can send a finished step's work back with feedback; the running step finishes first"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0329 is running its review, and its coder step has finished,
+  When the person chooses in the terminal to send the work back to the coder,
+  Then before sending, the person sees that the test check and the review will run again and that no
+    approval will be asked again,
+  And when the person sends it with the feedback "The e-mail shows the price without the
+    delivery fee. Please show both.", the send-back is accepted,
+  And the run's record holds the feedback word for word, that the person sent it, the channel terminal
+    and the time,
+  And the running review finishes undisturbed, and the coder is the next step to start.
+depends_on:
+  - DK-1200b
+  - DK-1200a-1
+  - DK-900f-1
+  - DK-900b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes send-back, record-send-back."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.1 to 10.3."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 8.1, 8.2 and 8.6."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+it_requirements:
+  - Built through its children. DK-1200b-1-vi holds the basic behaviour with its files, technical requirements,
+    contracts and tests and is built first.
+change_target: code
+risk_surface: contract_boundary
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+  - reason: 'Basic behaviour, declared files, technical requirements, contracts and test design moved to the new child DK-1200b-1-vi, because only records without children are built. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by:
+  - DK-1200b-1-i
+  - DK-1200b-1-ii
+  - DK-1200b-1-iii
+  - DK-1200b-1-iv
+  - DK-1200b-1-v
+  - DK-1200b-1-vi
+implemented_by: []
+notes: |
+  Works the same from Atlas (BO-4700f-2). A person may send the same work back as often as they like; the limit of DK-1200b-4 is for agents only.
+  Lasting effect: the send-back is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+  IT-PO (2026-12-25): the one test entry left here is the end-to-end test of DK-1200b-1-vi. It is written once, there, and names both records; an approved record of this level must carry a test.
+test_spec:
+- name: test_a_persons_send_back_is_accepted_while_the_review_runs
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Installed copy: inside the reviewer call, run the real command `send-back <run> --to implement
+    --id wh-test-1 --channel terminal --proof <HMAC>` as a subprocess (environment without CLAUDECODE/CODEX_THREAD_ID).
+    It exits 0 with {run_id, accepted: {id: ''wh-test-1'', state: ''waiting''}, later_steps, approvals_asked_again}
+    although the drive holds drive.lock. Helpers in run_feedback/_feedback.py, forms as this record defines them:
+    preview = `send-back <run> --to <step>` with empty stdin; send = `send-back <run> --to <step> --id <id> [--channel
+    atlas|terminal --proof HEX]` with JSON {to_step_id, feedback, spot?, write_new_tests?, continues?} on stdin,
+    to_step_id equal to --to; proof = channel_proof.compute_proof(key, run, ''send-back:<id>'', 0, channel, that
+    stdin object).'
+  proves_clause: when the person sends it with the feedback "The e-mail shows the price without the delivery fee.
+    Please show both.", the send-back is accepted
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - record the send-back under the drive lock
+  - leave the new module out of GRAPH_RUN_FILES
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/cli.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/build_run/drive.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: record-send-back
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'
+  - flow: leafcutter/give-feedback-in-a-run
+    node: send-back
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+    source: real
+    asof: '2026-12-25'

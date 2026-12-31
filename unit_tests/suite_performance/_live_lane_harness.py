@@ -39,15 +39,14 @@ from __future__ import annotations
 
 import json
 import os
-import socket
 import subprocess
 import sys
 import tempfile
-import threading
 from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
 
+from ._database_stand_in import Listener, closed_address  # noqa: F401  (the tests import them from here)
 from ._ending_harness import CHECK, EndingTestCase, make_project
 from ._workflow_jobs import REPO_ROOT, FakeGitHub, JobResult, WorkflowRun
 
@@ -75,55 +74,6 @@ LIVE_RETRY = ("live-retry-report", "live-retry-report.json")
 def nid(name: str, folder: str = LIVE_DIR) -> str:
     """The full node id of ``test_<name>`` in the live folder's ``test_<name>.py``."""
     return f"{folder}/test_{name}.py::test_{name}"
-
-
-# --------------------------------------------------------------------------- a stand-in database
-class Listener:
-    """A local TCP stand-in for the lane's database. ``mode``: ``accept`` (every connection is held open) or
-    ``probe_only`` (the first connection is accepted, then the listener closes with a reset: every later one is
-    refused or reset)."""
-
-    def __init__(self, mode: str = "accept") -> None:
-        self.mode, self.connections = mode, 0
-        self._held: list[socket.socket] = []
-        self._sock = socket.socket()
-        self._sock.bind(("127.0.0.1", 0))
-        self._sock.listen(8)
-        self.port = self._sock.getsockname()[1]
-        self.address = f"127.0.0.1:{self.port}"
-        self._thread = threading.Thread(target=self._serve, daemon=True)
-
-    def _serve(self) -> None:
-        while True:
-            try:
-                conn, _addr = self._sock.accept()
-            except OSError:
-                return
-            self.connections += 1
-            if self.mode == "probe_only":
-                self._held.append(conn)
-                self._sock.close()  # queued and later connections are refused or reset
-                return
-            self._held.append(conn)
-
-    def __enter__(self) -> Listener:
-        self._thread.start()
-        return self
-
-    def __exit__(self, *_exc) -> None:
-        for conn in self._held:
-            conn.close()
-        try:
-            self._sock.close()
-        except OSError:
-            return
-
-
-def closed_address() -> str:
-    """``host:port`` of a local port nothing listens on."""
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return f"127.0.0.1:{sock.getsockname()[1]}"
 
 
 # --------------------------------------------------------------------------- synthetic live tests

@@ -49,12 +49,11 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Generator
+from typing import Generator
 
 import pytest
 
-if TYPE_CHECKING:
-    pass
+from scripts.ac_store import _work_status_lookup as lookup
 
 # ---------------------------------------------------------------------------
 # Session-level state (module globals — one per pytest process)
@@ -279,7 +278,7 @@ def _refuse_self_downgrade(item: pytest.Item, call: pytest.CallInfo, report: pyt
         print(f"WARNING: pytest_ac_enforcement: cannot import test_enforcement: {exc}", file=sys.stderr)
         return
     ac_id = enforcement.extract_covers_tag(item)
-    if ac_id is None or _get_ac_cache().get(ac_id) != "done":
+    if ac_id is None or lookup.cache_for(ac_id, _resolve_ac_store_root(), _get_ac_cache).get(ac_id) != "done":
         return
     message = (
         f"AC-ENFORCEMENT: {item.nodeid} covers done AC {ac_id}; its {source} cannot make it "
@@ -301,7 +300,7 @@ def pytest_runtest_makereport(
 
     For each test that fails during the ``call`` phase:
       1. Extracts the ``# covers: <AC-ID>`` tag from the test function source.
-      2. Looks up the AC's work_status in the session cache.
+      2. Looks up the AC's work_status (its own record; the whole store as fallback).
       3. If classified as ``"informational"`` (work_status != ``"done"``),
          rewrites the report to pytest's xfail shape (``outcome = "skipped"``
          plus ``wasxfail``) so pytest does not count the test as a run failure.
@@ -343,7 +342,7 @@ def pytest_runtest_makereport(
     if ac_id is None:
         return
 
-    cache = _get_ac_cache()
+    cache = lookup.cache_for(ac_id, _resolve_ac_store_root(), _get_ac_cache)
     if ac_id not in cache:
         # Dangling tag: enforced (fail-safe) AND surfaced to the integrity check.
         _unresolved_records.append({"test_id": item.nodeid, "covers_tag": ac_id})

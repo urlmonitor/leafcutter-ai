@@ -42,7 +42,7 @@ below by hand.
 | Doc | What it's for |
 |---|---|
 | [ac-schema.md](ac-schema.md) | Field-by-field schema for AC YAML records: required/optional fields, the status lifecycle, the composition depth rules, and the pre-commit hooks that enforce them. |
-| [ac-record-writer.md](ac-record-writer.md) | The AC-record writer: request inputs, the closed outcome table with exit statuses, the fifteen answer keys, addressing and write rules, the wait limit, protected fields and evidence, done refusals, and the parent and stage placeholders. |
+| [ac-record-writer.md](ac-record-writer.md) | The AC-record writer: request inputs, the closed outcome table with exit statuses, the fifteen answer keys, addressing and write rules, the wait limit, protected fields and evidence, done refusals, and the parent and stage answer parts. |
 | [ac-id-hierarchy.md](ac-id-hierarchy.md) | AC identifier format and full regex, the id-derived `derive_parent_id()` parent algorithm with its L0â€“L3 level table, and the direct-children scope rule governing every `covered_by` list. |
 | [requirement-rule-check.md](requirement-rule-check.md) | CLI flags, JSON report, dispositions, the seven rule families, fail-closed paths and `/plan-feature` use of the requirement rule check. |
 | [artifact-knowledge-graph-data-map.md](artifact-knowledge-graph-data-map.md) | Node and edge type map for the cross-artifact knowledge graph (ACs, tickets, tests, flows, mockups, changelog entries, components), with a per-edge enforcement and shape trust rating. |
@@ -97,7 +97,8 @@ below by hand.
 | [documentation-coverage-guarantee.md](documentation-coverage-guarantee.md) | How the `documentation_gates` trigger policy, the `documentation-verifier` phase, and the `## Agent Contracts` brief combine to guarantee demanded documentation is real, not a placeholder. |
 | [wrong-version-runs.md](wrong-version-runs.md) | The wrong-version runs before every commit: tests in scope, the wrong versions run, every result word and stop reason, the put-back, the build routes and the /build-epic backstop. |
 | [wrong-version-pins.md](wrong-version-pins.md) | The wrong-version pin store: the checks every pin passes before it is used, what happens to a pin that fails one, and how an operator clears a pin. |
-| [produced-tests-eval-assertion-kinds.md](produced-tests-eval-assertion-kinds.md) | What an assertion kind of the produced-tests eval is, and the four family pages that hold one entry per kind. |
+| [wrong-version-progress-lines.md](wrong-version-progress-lines.md) | The progress lines of the wrong-version gate: fields, steps, events, the file they can be appended to, and how to tell a slow run from a hung one. |
+| [produced-tests-eval-assertion-kinds.md](produced-tests-eval-assertion-kinds.md) | What an assertion kind of the produced-tests eval is, and the five family pages that hold one entry per kind. |
 | [consumer-test-sweep.md](consumer-test-sweep.md) | The sweep of edits to existing tests: the recorded list, the check, its reasons, and the weakened, loosened, removed and inconclusive items. |
 | [test-enforcement-modes.md](test-enforcement-modes.md) | The three test-gate enforcement modes (report-only, exclude-unbuilt, blocking), the environment variable and `commit_guardian.json` key that select one, the default, and what each mode does to a pytest run. |
 

@@ -61,6 +61,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+import build_install_guard
 import config_paths
 from build_helpers import _canonicalize_output_path
 
@@ -100,13 +101,14 @@ def set_local_change_baseline(target_root: Path, output_root: Path) -> None:
     # BP-1500h-1-ii: this is the once-per-build entry point, so it also starts the
     # build's file-location-setting announcements and registers the project root.
     config_paths.begin_build(target_root)
+    build_install_guard.begin(target_root, {})
 
     manifest_path = target_root / ".build_manifest.json"
     if not manifest_path.exists():
         return  # First install: no prior baseline, nothing can have diverged.
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         _log.warning(
             "could not read the previous build manifest at %s to establish "
             "the local-change baseline; local-change announcements are "
@@ -116,9 +118,11 @@ def set_local_change_baseline(target_root: Path, output_root: Path) -> None:
         )
         return
 
-    previous_mappings = manifest.get("output_mappings")
+    previous_mappings = manifest.get("output_mappings") if isinstance(manifest, dict) else None
     if isinstance(previous_mappings, dict):
         _previous_output_mappings = previous_mappings
+    install_record = manifest.get("install_record") if isinstance(manifest, dict) else None
+    build_install_guard.begin(target_root, _previous_output_mappings, install_record)
 
 
 def get_previous_output_mappings() -> dict[str, Any]:
@@ -232,7 +236,10 @@ def target_locally_changed(target: Path) -> bool:
         return False
 
     entry = _previous_output_mappings.get(output_key)
-    previous_hash = entry.get("expected_output_hash") if isinstance(entry, dict) else None
+    previous_hash = None
+    if isinstance(entry, dict):
+        # BP-1500g-2-iii: in the copy layout the output root may lag the record.
+        previous_hash = entry.get("output_root_hash") or entry.get("expected_output_hash")
     if not previous_hash:
         return False  # Not recorded by the previous install — no baseline to diverge from.
 
@@ -312,4 +319,9 @@ def announce_if_local_change_replaced(target: Path) -> None:
 # - 2026-10-14 12:00 [python-coder]: set_local_change_baseline also calls
 #   config_paths.begin_build (once-per-build reset and project root).
 #   (#BP-1500h/1)
+# - 2026-12-24 12:00 [python-coder/BP-1500g-2-iii]: The baseline is handed to
+#   build_install_guard, an undecodable or non-object manifest counts as no
+#   record, and output_root_hash (copy layout only) wins over
+#   expected_output_hash so a --no-overwrite run does not make unedited
+#   output files look locally changed. (#TICKETLESS reason=fast-lane-bp-1500g-2-iii)
 # ===========================================================================

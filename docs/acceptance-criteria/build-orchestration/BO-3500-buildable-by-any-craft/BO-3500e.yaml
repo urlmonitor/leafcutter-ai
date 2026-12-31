@@ -1,0 +1,48 @@
+id: BO-3500e
+title: A build run gives each requirement to the producer it names
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  The build run hands each requirement to the producer the requirement names: code to the code
+  authors, front-end work to the front-end author and a documentation page to its author. An agent
+  the run cannot use is refused by name.
+depends_on:
+  - BO-3500
+doc_links:
+  - path: docs/architecture/adrs/ADR-035-fast-lane-closed-producer-roster.md
+    relationship: related
+    status: exists
+    relevance: Closed producer list, refusal, proof per producer.
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: Stages C and D of the build graph.
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+- reason: 'Child BO-3500e-4 (ids without a letter part) added; reopened until it is built. Criteria unchanged.'
+  date: '2026-12-30'
+  by: orchestrator
+superseded_by: null
+covered_by:
+  - BO-3500e-1
+  - BO-3500e-2
+  - BO-3500e-3
+  - BO-3500e-4
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Parent of the three producer steps.

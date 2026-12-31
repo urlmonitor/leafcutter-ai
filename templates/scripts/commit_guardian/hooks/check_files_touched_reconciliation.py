@@ -130,7 +130,7 @@ def _get_branch_diff_files() -> frozenset[str]:
             result = subprocess.run(
                 ["git", "diff", "--name-only", f"{base}...HEAD"],
                 capture_output=True,
-                text=True,
+                text=True, errors="surrogateescape",
                 check=False,
             )
         except (OSError, subprocess.SubprocessError) as exc:

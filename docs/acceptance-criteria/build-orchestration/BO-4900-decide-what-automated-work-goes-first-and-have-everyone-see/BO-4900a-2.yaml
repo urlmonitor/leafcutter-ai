@@ -1,0 +1,252 @@
+id: BO-4900a-2
+title: The Atlas run board shows the stored order with place numbers, planned work as not started, and what has to come first
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+criteria: |
+  Given the stored order holds wf_9e362833-4f2 at place 1, the planning request "Add export to run board" at place 2 as not started, and pf-20261222-4d1a at place 3,
+  When the person opens the Atlas run screen,
+  Then the unfinished section lists the entries in that order with the place numbers 1, 2 and 3 beside them,
+  And the planned entry carries the marker not started and no state, step count or workspace of a run,
+  And an entry that needs other work first names it with its title and place, or with the requirement id when it is not in the list,
+  And a problem with the order that the run list reports stands above the list,
+  And the finished runs follow in their own section without place numbers,
+  And the existing columns for state, progress, what it waits for, workspace, branch and priority still read as the run list gives them.
+depends_on:
+  - BO-4900a-1
+  - BO-4900b-1
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4600-answer-any-run/BO-4600f-4.yaml
+    relationship: related
+    status: exists
+    relevance: The run screen this extends; its tests stay as they are.
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900a-1.yaml
+    relationship: related
+    status: exists
+    relevance: Gives the order this screen shows.
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900b-1.yaml
+    relationship: related
+    status: exists
+    relevance: Says what each entry needs first.
+assigned_agent: frontend-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: leafcutter-web/components/runs/planned-row.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/needs-first.tsx
+    state: to_be_created
+  - path: leafcutter-web/__tests__/bo-4900a-2/bo-4900a-2.test.tsx
+    state: to_be_created
+  - path: leafcutter-web/app/runs/page.tsx
+    state: existing
+  - path: leafcutter-web/components/runs/run-list.tsx
+    state: existing
+  - path: leafcutter-web/components/runs/run-row.tsx
+    state: existing
+  - path: leafcutter-web/lib/data/runs.ts
+    state: existing
+it_requirements:
+  - 'New product code, about 115 lines: planned-row.tsx (40), needs-first.tsx (20), run-list.tsx and lib/data/runs.ts (25
+    each), run-row.tsx and page.tsx (a few).'
+  - 'lib/data/runs.ts: getRuns also returns planned, a list of {id, title, requirement, queuePosition}, and orderProblem (text
+    or null), read with the helpers of lib/runs/fields.ts. A missing planned is an empty list. An entry without id or title
+    is left out. runs stays exactly as it is, in the order given. The file has 325 of 400 lines.'
+  - 'run-list.tsx: RunList also takes planned. In the section of the queued runs each planned entry stands at its queuePosition;
+    the runs keep the order the answer gives. This is the only merge, nothing is sorted by another field. The section exists
+    also when there is planned work but no queued run, and is then still named "Unfinished runs". "No runs yet" is shown only
+    when both lists are empty.'
+  - 'needs_first of the answer becomes needsFirst, a list of {id, requirement, setBy}, on a run and on planned work, only
+    when there are any; an item with neither id nor requirement is left out. run-list.tsx looks up title and place of the
+    needed entry in the same answer. needs-first.tsx writes one line under the title of the row, for runs and planned work
+    alike: "Needs first: <title> (place 2)", or "Needs first: UXP-1-9 (not in the list)"; several are separated by commas.
+    setBy is only kept for BO-4900b-3.'
+  - 'planned-row.tsx: one li with the same grid (ROW_COLUMNS of run-row.tsx) and, as its first child, the place with the sr-only
+    text "Place in the list" as in RunRow; the title as text, the Badge "not started", and the requirement id if there is
+    one. No link, state, progress, priority or workspace.'
+  - 'page.tsx passes planned on and shows orderProblem as one line above the list when there is one (role status): a lost
+    order, or entries that need each other.'
+  - 'No new screen or route, no button and no input; the controls for the order come with BO-4900a-6.'
+  - 'Every test title is fixed text in a plain it(...) call, and each test has the line "// covers: BO-4900a-2".'
+test_intent:
+  - clause: the unfinished section lists the entries in that order with the place numbers 1, 2 and 3 beside them
+    needs_test: true
+    reason: A second sort on the screen would show another order than the terminal.
+  - clause: the planned entry carries the marker not started and no state, step count or workspace of a run
+    needs_test: true
+    reason: Planned work with borrowed run fields would show invented values.
+  - clause: an entry that needs other work first names it with its title and place, or with the requirement id when it is
+      not in the list
+    needs_test: true
+    reason: Without it the person cannot see why an entry stands where it stands.
+  - clause: a problem with the order that the run list reports stands above the list
+    needs_test: true
+    reason: A lost order or a circle must not look like a normal list.
+  - clause: the finished runs follow in their own section without place numbers
+    needs_test: true
+    reason: A finished run with a place, or among the open ones, would hide what comes next.
+  - clause: the existing columns for state, progress, what it waits for, workspace, branch and priority still read as the
+      run list gives them
+    needs_test: true
+    reason: The rows are rebuilt around the planned entry, which could change what a run shows.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4900a-1
+    contract: leafcutter list with queue_position over runs and planned work, and the keys planned and order_problem.
+origin_agent: business-analyst
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Overlap: BO-4600f-4 (the list on the board).
+  The workspace of the build run needs npm ci in leafcutter-web before the start, otherwise the run is refused.
+test_spec:
+  - name: test_runs_and_planned_work_stand_in_one_order_with_their_places
+    target_dir: leafcutter-web/__tests__/bo-4900a-2/
+    framework: vitest
+    type: component
+    angle: reachability
+    description: 'New file leafcutter-web/__tests__/bo-4900a-2/bo-4900a-2.test.tsx, used by all entries; mocks of server-only
+      and next/navigation, newInstall, endInstall, openRunScreen and textOf as in the convention file. A helper gives the
+      list answer: runs = the entry HUB of ../bo-4600f-4/real-runs as wf_9e362833-4f2 at queue_position 1, the entry BUILDING
+      as pf-20261222-4d1a at 3, and the entry FINALIZE unchanged; planned = [{id: "planned-1", title: "Add export to run board",
+      requirement: null, added_at: "2026-12-22T09:00:00+00:00", queue_position: 2, not_started: true}]. It is served with
+      stub.reply(["list"], {stdout: {runs, planned}}). Assert: in screen.getByRole("region", {name: "Unfinished runs"}) the
+      li elements are three; textOf of them contains, in this order, the name of the first run, "Add export to run board"
+      and the name of the third; textOf of the first child of each contains 1, 2 and 3.'
+    proves_clause: the unfinished section lists the entries in that order with the place numbers 1, 2 and 3 beside them
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - list the planned work after all runs
+  - name: test_planned_work_reads_not_started_and_shows_no_run_fields
+    target_dir: leafcutter-web/__tests__/bo-4900a-2/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Same file and answer. The li that contains "Add export to run board": its text contains "not started"; it
+      has no link and no progressbar; none of STATES of ../bo-4600a-1/run-screen stands in it (hasToken); no text matches
+      /steps|priority|workspace|undefined|null/i.'
+    proves_clause: the planned entry carries the marker not started and no state, step count or workspace of a run
+    code_file: leafcutter-web/components/runs/planned-row.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - show a state for planned work
+  - name: test_an_entry_names_what_it_needs_first
+    target_dir: leafcutter-web/__tests__/bo-4900a-2/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Same file and answer, but the third run has needs_first [{id: "planned-1", requirement: null, set_by: "person"},
+      {id: null, requirement: "UXP-1-9", set_by: "requirement"}] and planned-1 has needs_first with the id of the first run.
+      Assert: the text of the third li contains "Needs first", "Add export to run board", "place 2", "UXP-1-9" and "not in
+      the list"; that of the planned one contains the name of the first run and "place 1"; the first li has no "Needs first".'
+    proves_clause: an entry that needs other work first names it with its title and place, or with the requirement id when
+      it is not in the list
+    code_file: leafcutter-web/components/runs/needs-first.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - show the id of the needed entry in place of its title
+  - name: test_a_problem_with_the_order_is_shown
+    target_dir: leafcutter-web/__tests__/bo-4900a-2/
+    framework: vitest
+    type: component
+    angle: failure
+    description: 'Same file and answer with order_problem "These entries need each other: Alpha (gr-a), Beta (gr-b)." Assert:
+      an element with role status contains this text and stands before the region "Unfinished runs"; all three entries are
+      still listed.'
+    proves_clause: a problem with the order that the run list reports stands above the list
+    code_file: leafcutter-web/app/runs/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+  - name: test_finished_runs_follow_without_a_place
+    target_dir: leafcutter-web/__tests__/bo-4900a-2/
+    framework: vitest
+    type: component
+    angle: discrimination
+    description: Same file and answer. The page shows "Add export to run board" inside the region "Unfinished runs"; the region
+      whose name starts with Finished comes after it in the document (compareDocumentPosition), holds only the FINALIZE run,
+      and the first child of that row has no digit in its text.
+    proves_clause: the finished runs follow in their own section without place numbers
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - put planned work into the section of the finished runs
+  - name: test_the_run_rows_read_as_before_beside_planned_work
+    target_dir: leafcutter-web/__tests__/bo-4900a-2/
+    framework: vitest
+    type: component
+    angle: seam
+    description: 'Same file. Open the screen once with the same runs but without planned and keep textOf of the rows (rowOf
+      of ../bo-4600a-1/run-screen) of all three runs; call cleanup, serve the full answer and open it again. Assert: the title
+      of the planned work is now on the page, and the three texts are the same as before.'
+    proves_clause: the existing columns for state, progress, what it waits for, workspace, branch and priority still read
+      as the run list gives them
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - renumber the places of the runs on the screen
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - leafcutter-web/__tests__/bo-4600a-1/run-screen.tsx
+  - leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4-page.test.tsx
+  - leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+  - leafcutter-web/__tests__/bo-4600f-4/real-runs.ts
+  - leafcutter-web/__tests__/bo-4600g-3/support.tsx
+  - leafcutter-web/app/runs/page.tsx
+  - leafcutter-web/components/runs/run-list.tsx
+  - leafcutter-web/components/runs/run-row.tsx
+  - leafcutter-web/lib/data/runs.ts
+  - leafcutter-web/lib/run-control/run-command.ts
+  - leafcutter-web/lib/runs/fields.ts
+file_findings:
+  - file: leafcutter-web/app/runs/page.tsx
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Reads getRuns on every request and hands the runs to RunList.
+    decision: null
+  - file: leafcutter-web/components/runs/run-list.tsx
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Groups the runs by the section the answer names and sorts nothing.
+    decision: null
+  - file: leafcutter-web/lib/data/runs.ts
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Turns the answer of list into rows and ignores unknown keys, planned among them; 325 of 400 lines.
+    decision: null
+  - file: leafcutter-web/components/runs/run-row.tsx
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Has the title block that the new line goes under; 205 of 400 lines.
+    decision: null
+file_findings_opened_files:
+  - leafcutter-web/app/runs/page.tsx
+  - leafcutter-web/components/runs/run-list.tsx
+  - leafcutter-web/lib/data/runs.ts
+  - leafcutter-web/components/runs/run-row.tsx

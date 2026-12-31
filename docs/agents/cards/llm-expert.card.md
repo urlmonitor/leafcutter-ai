@@ -116,6 +116,7 @@ flowchart TD
 | `signoff` | always | — |
 | `add-agent-to-package` | conditional | When a new agent template is complete and must be promoted to the portable package, load add-agent-to-package. |
 | `add-skill-to-package` | conditional | When a new skill body is complete and must be promoted to the portable package, load add-skill-to-package. |
+| `graph-query` | conditional | When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them. |
 ---
 
 ## Configuration

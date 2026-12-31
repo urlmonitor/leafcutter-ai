@@ -181,13 +181,36 @@ def _fetch(fetch_args: list[str], workspace: Path, allow_stale_base: bool) -> tu
     return FETCH_FAILED, None
 
 
+def _drop_stale_ref_locks(workspace: Path) -> None:
+    """Remove the ref lock files a killed git step left in *workspace*'s own repository.
+
+    Only ``.git/refs/**/*.lock`` and ``.git/packed-refs.lock``. Safe only for a workspace
+    nothing else runs git in (a new or half-made one). A failure is logged and left to the
+    fetch, which then refuses on the lock that remains.
+    """
+    git_dir = workspace / ".git"
+    removed = 0
+    try:
+        for lock in [*(git_dir / "refs").rglob("*.lock"), git_dir / "packed-refs.lock"]:
+            if lock.is_file():
+                lock.unlink()
+                removed += 1
+    except OSError as exc:
+        _log.warning("_drop_stale_ref_locks: could not clear the ref locks in %s: %s", git_dir, exc)
+    if removed:
+        _log.warning("_drop_stale_ref_locks: removed %d leftover ref lock file(s) from %s", removed, git_dir)
+
+
 def sync_with_hub(hub: str, workspace: Path, allow_stale_base: bool) -> tuple[str, dict[str, Any] | None]:
     """Point origin at the hub and fetch from it with pruning, so origin/* names only the hub's branches.
 
     Returns ``(fetch_status, refusal)``. Under *allow_stale_base* a failed
     fetch is tolerated, but the main checkout's branches are still dropped;
-    origin/main is then the main checkout's own main (a stale base).
+    origin/main is then the main checkout's own main (a stale base). Leftover ref
+    lock files are removed first (BO-4300d-2-iv): call this only for a new or
+    half-made workspace, never a ready one or the main checkout.
     """
+    _drop_stale_ref_locks(workspace)
     has_origin = wg.run_git(["remote", "get-url", "origin"], workspace).returncode == 0
     if wg.run_git(["remote", "set-url" if has_origin else "add", "origin", hub], workspace).returncode != 0:
         return FETCH_FAILED, _failed("set-origin", "point the workspace's origin at the hub")
@@ -316,4 +339,7 @@ def bootstrap_fields(bootstrap: dict[str, Any], config_path: Path | str, env_cop
 #   its own config. A global autocrlf=true checked files out CRLF; the build's LF rewrite changed their size, so git
 #   status (size-trusting) listed them while git diff (content) did not, and ensure refused tree_clean. Pinned at the
 #   clone, not refreshed in the clean check, so verify stays read-only. (#EPIC-PlanFeatureRunBlockers/03) (ADR-018)
+# - 2026-12-23 [python-coder/quick-fix, BO-4300d-2-iv]: sync_with_hub first removes the ref lock files a killed git
+#   step left in a half-made workspace (.git/refs/**/*.lock, .git/packed-refs.lock), which otherwise answered
+#   FETCH_FAILED on every later ensure. (#BO-4300d-2-iv) (ADR-018)
 # ===========================================================================

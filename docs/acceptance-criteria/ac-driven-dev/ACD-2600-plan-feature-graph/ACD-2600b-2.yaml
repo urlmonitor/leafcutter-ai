@@ -1,0 +1,97 @@
+id: ACD-2600b-2
+title: "A resumed planning run whose workspace was deleted gets it made again before any other step and carries on"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261025-b402 waits at its business-analyst gate on branch ac/plan-feature-handback-rounds
+  And its workspace folder has been deleted
+  When the person resumes the run with its run id
+  Then the workspace maker is asked for the workspace of branch ac/plan-feature-handback-rounds before any other step of the run runs
+  And the run continues at the business-analyst gate in the workspace the maker answered with
+  And the run's status names the workspace path the maker answered with
+  And no stage approved before the gate runs again
+depends_on:
+  - ACD-2600b
+  - BO-4600e
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch workspaceMissingOnResume and its acceptance scenario."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 9.4: resume runs worktree ensure again before any node."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature_resume.py
+    state: to_be_created
+it_requirements:
+  - "Every resume must run the workspace maker (templates/scripts/worktree.py ensure, as an argv step) for the run's recorded branch before any other node, and every later path must come from the maker's answer, never from the recorded path (ADR-084 section 9.4)."
+  - "The route-fingerprint refusal runs before this ensure and is BO-4600e-1-i's; this AC must not duplicate or reorder it."
+  - "The run record must be updated with the workspace path the maker answered with, so status reports it."
+  - "An error or unparseable answer from the maker is an M3 restartable stop (ADR-084 section 9.3), recorded through BO-4600e-1's mechanics."
+  - "Open and not to be invented here: whether drafts that were uncommitted in the deleted workspace are re-applied from the run's output folder or need a redraft (see notes)."
+test_intent:
+  - clause: the workspace maker is asked for the workspace of branch ac/plan-feature-handback-rounds before any other step of the run runs
+    needs_test: true
+    reason: The ordering of ensure before every other node is the rule a resume path can break, and a step log of the resumed run shows the order.
+  - clause: the run continues at the business-analyst gate in the workspace the maker answered with
+    needs_test: true
+    reason: Using the stale recorded path instead of the maker's answer would write into a folder that no longer exists.
+  - clause: the run's status names the workspace path the maker answered with
+    needs_test: true
+    reason: The run record must be updated after the ensure, which a missing write would leave pointing at the deleted folder.
+  - clause: no stage approved before the gate runs again
+    needs_test: true
+    reason: A re-made workspace must not trigger a replay of earlier stages, which the resumed run's step log reveals.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch workspaceMissingOnResume ("the workspace maker is asked again for the
+  run's branch before any other node, and the run continues from its checkpoint in the
+  workspace it answered with"). ACD-2600b notes, decision 12.
+
+  TECHNICAL READING. `worktree.py ensure` for the recorded branch is the first node of
+  every resume (ADR-084 9.4); every path comes from its answer. The route-fingerprint
+  refusal runs BEFORE this ensure (9.5) and is BO-4600e's.
+
+  OPEN (reported, not resolved): the drafts waiting at the gate were uncommitted files
+  in the deleted workspace. Neither the flow nor the L1 says whether they are applied
+  again from the run's output folder (where the agent's proposals live, ACS-1900) or are
+  lost and need a redraft. The criteria do not assert either.
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node
+  workspaceMissingOnResume.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: workspaceMissingOnResume
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

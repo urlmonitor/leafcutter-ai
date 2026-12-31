@@ -45,6 +45,9 @@ _log = logging.getLogger(__name__)
 # of anything the run reports about itself.
 EXECUTION_LOG_ENV_VAR = "LEAFCUTTER_SHARED_LAYOUT_EXECUTION_LOG"
 
+# Set by pytest-xdist in every worker, and inherited by whatever a worker starts.
+RUN_KEY_ENV_VAR = "PYTEST_XDIST_TESTRUNUID"
+
 MANIFEST_FILENAME = ".build_manifest.json"
 PUBLISHED_DIRNAME = "published"
 PRIVATE_DIRNAME = "private"
@@ -91,7 +94,7 @@ def run_key() -> str:
         A filesystem-safe run identifier string.
     """
     global _fallback_run_key  # noqa: PLW0603
-    xdist_uid = os.environ.get("PYTEST_XDIST_TESTRUNUID")
+    xdist_uid = os.environ.get(RUN_KEY_ENV_VAR)
     if xdist_uid:
         return xdist_uid
     if _fallback_run_key is None:
@@ -104,9 +107,18 @@ def worker_name() -> str:
     return os.environ.get("PYTEST_XDIST_WORKER", "master")
 
 
+def layout_dir_for(key: str) -> Path:
+    """Return the shared directory of the run identified by *key*."""
+    return Path(tempfile.gettempdir()) / f"leafcutter-shared-reference-layout-{key}"
+
+
 def run_base_dir() -> Path:
-    """Return the run-scoped shared directory under the OS temp root."""
-    return Path(tempfile.gettempdir()) / f"leafcutter-shared-reference-layout-{run_key()}"
+    """Return the run-scoped shared directory under the OS temp root.
+
+    Removed when the run is over by the process that chose the run key (see
+    ``_scratch_run_cleanup.py``).
+    """
+    return layout_dir_for(run_key())
 
 
 def emit_execution_signal(target_dir: Path) -> None:
@@ -277,6 +289,9 @@ def read_failure_record(run_base: Path) -> str | None:
 
 # DECISION HISTORY
 # ================================================================================
+# - 2026-12-25 [python-coder]: Split layout_dir_for(key) out of run_base_dir()
+#   and named the env var, so that the process that starts a run can remove the
+#   layout of the key it gave its workers. (#BO-4400f-2)
 # - 2026-11-01 [python-coder]: Added `# type: ignore[attr-defined]` to the
 #   msvcrt.locking / msvcrt.LK_NBLCK call in _acquire_windows. typeshed declares
 #   msvcrt members for win32 only, so mypy on Linux flagged them; same idiom as

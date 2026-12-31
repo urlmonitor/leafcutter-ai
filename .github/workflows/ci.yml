@@ -77,17 +77,17 @@
 #                contributor whose local pre-commit hooks are not installed.
 #
 #   test-shard — the full pytest suite over tests/ and unit_tests/, split
-#                across 8 parallel shards via pytest-split's --splits/--group.
-#                Re-enables what was DISABLED on 2026-10-02 for runtime: the
-#                single job took ~52 min, which is why no behavioural gate has
-#                guarded main since that date. The shards PARTITION the
-#                collected set — every test still runs exactly once, nothing is
-#                skipped, deselected, or sampled. Balance comes from the
-#                committed durations file; without it pytest-split splits by
-#                test COUNT, which is pathological for this suite (60 of 7604
-#                tests hold 63% of the clock). fail-fast is off so one shard's
-#                failure cannot cancel the others. NOT YET BLOCKING — see
-#                `test` below.
+#                across 8 parallel shards. It was DISABLED on 2026-10-02 for
+#                runtime (one job, ~52 min then) and re-enabled by sharding.
+#                The shards PARTITION the collected set: every test still runs
+#                exactly once, nothing is skipped or sampled. The cut is made by
+#                scripts/ci/whole_module_split.py with pytest-split's options:
+#                each test module stays whole, and modules go heaviest first to
+#                the shard with the least recorded time in the committed
+#                .github/test_durations.json. A test missing from that file
+#                counts as the average one, so a stale file only unbalances the
+#                shards. fail-fast is off so one shard's failure cannot cancel
+#                the others. Blocking through `test` below.
 #
 #                EVERY SHARD INSTALLS THE WEB TOOLCHAIN (Node 20 +
 #                `npm ci --prefix leafcutter-web`), copied step-for-step from
@@ -97,18 +97,10 @@
 #                (BO-2500e-2). They FAIL, not skip, when the runtime is missing,
 #                because a skip is not proof (docs/how-to/prove-ac-done.md).
 #                Without these steps they are red on every run. The install
-#                runs on every leg because pytest-split decides which shard
-#                holds those tests, and the durations file can move them. The
+#                runs on every leg because the split decides which shard holds
+#                those tests, and the durations file can move them. The
 #                cost is about 30 s per leg with a warm npm cache.
 #                Ticket: TICKET-20261006-CiShardsInstallWebToolchain.
-#
-#                THE DURATIONS FILE IS NOT YET PRESENT. Until
-#                .github/workflows/test-durations.yml has run once and its PR
-#                is merged, these shards split by count and will be UNEVEN —
-#                degraded balance, never lost coverage. It cannot be generated
-#                locally: pydantic, langgraph, langchain, neo4j and langfuse
-#                are pinned here but absent from a typical dev environment, so
-#                163 modules fail to import locally and run only on CI.
 #
 #   test       — aggregator over test-shard, carrying the stable check name
 #                `Test suite (pytest)` that the required-check list used before
@@ -117,8 +109,8 @@
 #                data-guards is green. Exists so
 #                that re-promoting the suite to a required check is a ruleset
 #                checkbox rather than a workflow edit, and so a matrix resize
-#                never invalidates the required-check name. Still
-#                INFORMATIONAL until the owner promotes it.
+#                never invalidates the required-check name. It is a required
+#                check.
 #
 #                Shard count is bounded by CONCURRENCY, not by arithmetic. A PR
 #                starts 22 slots from this file (14 non-shard jobs, since
@@ -131,8 +123,9 @@
 #                finish. Accepted here because 12 of the 13 non-shard jobs are
 #                static checks that clear in seconds and hand their slots over,
 #                so the overflow drains in the first minutes rather than
-#                persisting. Expect ~7 min plus a short start-up stagger, not a
-#                clean 1/8 of 53 min. Confirm the plan before raising 8.
+#                persisting. A shard takes as long as an eighth of the suite
+#                (about 27 min in run 52176844594 if evenly cut). Confirm the
+#                plan before raising 8.
 #                Full rationale and measurements:
 #                docs/analysis/2026-10-05-pytest-ten-minute-target-4-ci-sharding.md
 #
@@ -556,7 +549,7 @@ jobs:
       # major and npm cache key. Keep them in step. The vitest-backed proof
       # tests (test_done_proof_composite_js.py, test_done_proof_js_integration.py)
       # FAIL when this runtime is missing, by design, since a skip is not proof.
-      # This must be on every leg because pytest-split, not this file, decides
+      # This must be on every leg because the split, not this file, decides
       # which shard runs them.
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -597,23 +590,43 @@ jobs:
           # prerequisite for making this job blocking (BP-1200b).
           # (EPIC-RedTestClusterRepair ticket 09.)
           AC_ENFORCE_STRICT: "1"
-        # --splits/--group come from pytest-split. Balance comes from the
-        # committed durations file: WITHOUT it pytest-split falls back to
-        # splitting by test COUNT, which is close to the worst choice for this
-        # suite, where 60 of 7604 tests hold 63% of the clock. An unlucky
-        # count-split lands most of those 60 on one shard and the matrix waits
-        # for it. A stale durations file degrades balance, never correctness.
+        # --splits/--group/--durations-path are pytest-split's options, but the
+        # cut is made by scripts/ci/whole_module_split.py: it keeps each test
+        # module whole and gives the heaviest ones out first, each to the shard
+        # with the least time. pytest-split's default cuts consecutive blocks,
+        # which put new, unmeasured tests together on one shard (run
+        # 52176844594: 12 to 55 minutes per shard).
+        #
+        # A test missing from the durations file counts as the average one, so a
+        # stale file degrades balance, never correctness. test-durations.yml is
+        # meant to refresh it, but cannot at present: its unsharded run has a
+        # 120-minute limit and Actions may not open pull requests here. The
+        # file was last measured on 2026-10-07.
         #
         # --durations-path keeps the file out of the repo root: pytest-split
         # defaults to a root-level `.test_durations`, and this repo's
         # check-root-files commit guardian governs additions there. It lives
-        # beside the only workflow that reads it instead.
+        # beside the workflows that use it instead.
         run: >
           python -m pytest tests/ unit_tests/ -q
           --continue-on-collection-errors
+          -p scripts.ci.whole_module_split
+          "--shard-fingerprint=$RUNNER_TEMP/shard-fingerprint/shard-${{ matrix.group }}.json"
           --splits ${{ strategy.job-total }}
           --group ${{ matrix.group }}
           --durations-path .github/test_durations.json
+
+      - name: Upload the fingerprint of the collected list
+        # One artifact per shard: outputs of matrix legs overwrite each other.
+        # A re-run of failed shards keeps the other shards' artifacts from the
+        # first attempt and, with overwrite, replaces its own.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-fingerprint-${{ matrix.group }}
+          path: ${{ runner.temp }}/shard-fingerprint/shard-${{ matrix.group }}.json
+          if-no-files-found: warn
+          overwrite: true
 
   test:
     name: Test suite (pytest)
@@ -648,6 +661,23 @@ jobs:
               test "${{ needs.data-guards.result }}" = "success"
             fi
           fi
+
+      # Green shards are only the whole suite if all of them split the same
+      # list. Skipped on a DATA-ONLY PR, where no shard ran.
+      - uses: actions/checkout@v4
+        if: always() && needs.changes.outputs.code == 'true'
+
+      - name: Collect the shards' fingerprints
+        if: always() && needs.changes.outputs.code == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shard-fingerprint-*
+          path: ${{ runner.temp }}/shard-fingerprints
+          merge-multiple: true
+
+      - name: Fail unless every shard collected the same test list
+        if: always() && needs.changes.outputs.code == 'true'
+        run: python3 scripts/ci/compare_shard_fingerprints.py "$RUNNER_TEMP/shard-fingerprints"
 
   data-guards:
     name: Data guards (data-only PRs)
@@ -977,14 +1007,20 @@ jobs:
     # — with a clean index they validate NOTHING and exit 0. In a CI checkout
     # the PR's files are committed, not staged, so `git add` is a no-op and
     # invoking the hooks with file arguments silently checks nothing. Moving
-    # HEAD back to the base ref makes exactly the PR's added/modified files
+    # HEAD back to the base makes exactly the PR's added/modified files
     # appear staged; the working tree is untouched. Verified both ways: with
     # the reset a deliberately malformed record fails the job, without it the
     # same record passes.
+    #
+    # THE BASE IS HEAD^1, NOT origin/<base> (ACS-100a-6). The checkout is the
+    # pull request's merge commit, made when the event fired. Its first parent
+    # is the base it was merged into. origin/<base> is the base at run time:
+    # on a queued or re-run job it may already hold a repair the merge commit
+    # lacks, and the gap would be charged to this pull request.
     steps:
       - uses: actions/checkout@v4
         with:
-          # Full history required so the base ref is reachable for the reset.
+          # Full history, so the merge commit's parents are present for the reset.
           fetch-depth: 0
 
       - name: Set up Python
@@ -1003,8 +1039,8 @@ jobs:
 
       - name: Stage the PR's changes so the guardians can see them
         run: |
-          git fetch --no-tags origin "${{ github.base_ref }}"
-          git reset --soft "origin/${{ github.base_ref }}"
+          git rev-parse -q --verify HEAD^2 >/dev/null || { echo "FATAL: HEAD is not the pull request's merge commit" >&2; exit 1; }
+          git reset --soft HEAD^1
 
       - name: Check AC store (PR — changed records only)
         # Run through pre-commit rather than calling the scripts directly, so
@@ -1018,6 +1054,7 @@ jobs:
           pre-commit run check-ac-parent-covered-by
           pre-commit run check-ac-circular-deps
           pre-commit run check-ac-pattern-refs
+          pre-commit run check-ac-dangling-refs
 
   ac-store-valid-whole-store:
     name: AC store valid (whole store, push to main)
@@ -1121,6 +1158,7 @@ jobs:
           pre-commit run check-ac-parent-covered-by >> /tmp/ac-whole-store.txt 2>&1 || true
           pre-commit run check-ac-circular-deps    >> /tmp/ac-whole-store.txt 2>&1 || true
           pre-commit run check-ac-pattern-refs     >> /tmp/ac-whole-store.txt 2>&1 || true
+          pre-commit run check-ac-dangling-refs    >> /tmp/ac-whole-store.txt 2>&1 || true
 
       # Groups findings by the component that owns them and states one
       # finishable ask, because a 512-line dump is scrolled past rather than

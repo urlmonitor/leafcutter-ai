@@ -31,13 +31,18 @@ it_requirements:
   - "The how-to must document the single decision rule mapping (scope size, attended/unattended, defect-cost) to a lane, the ambiguous-scope heavy default, and how to supply an explicit lane override."
   - "It must match the shipped decision rule (authored after the router is built)."
 test_required: false
+test_rationale: "Documentation only: the deliverable is the how-to docs/how-to/choose-build-path.md. It adds no behaviour a test could exercise; the decision rule it explains is tested under BO-2400b-1 to BO-2400b-3."
 delivers_to: null
 expects_from:
   ac_id: BO-2400b-3
   contract: "The implemented documented decision rule whose inputs, defaults, and override behavior this how-to explains."
 origin_agent: BrainCandy
 created: 2026-07-21
-amended_by: []
+amended_by:
+  - action: amended
+    agent: BrainCandy
+    date: '2026-12-23'
+    reason: "Added the missing test_rationale; the deliverable exists and meets the criteria."
 superseded_by: null
 covered_by: []
 implemented_by:

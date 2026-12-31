@@ -10,7 +10,7 @@ BUSINESS CONTEXT: BO-4500c. Six copies of this recipe hard-coded a personal acco
     own report for the repository's host, clears token variables from every child it
     starts and asserts "opened"/"reused" against observable state.
 ARCHITECTURE: Stdlib only, framework neutral: a plain command (--workspace, --title or
-    --title-file, --body-file, optional --base) whose answer and exit status (0 iff
+    --title-file, --body-file, optional --base and --expect-head) whose answer and exit status (0 iff
     opened or reused) are the whole interface. The vocabulary (answer keys, reason-code
     families, cleared variables, limits) lives in config/open_pr_step.json and is read by
     open_pr_config.py, which also resolves the install configuration. The per-call state
@@ -28,6 +28,10 @@ DECISION HISTORY:
     body file is judged by its bytes; the repository named by the install configuration is
     the REST target. An origin on a drive path (C:/...) is a local path, step_repo_unresolved,
     not an ssh host named "C".
+  - 2026-12-25 [python-coder/DK-900b-1]: --expect-head, so a commit somebody else makes
+    before the push is not sent with the caller's work.
+  - 2026-12-28 [python-coder/BO-4600i-1-vii]: The account settling moved to open_pr_session.py,
+    where the merge step uses it too.
 """
 
 from __future__ import annotations
@@ -42,13 +46,11 @@ from pathlib import Path
 
 from open_pr_config import StepError, bootstrap_answer, compose, load_contract, read_delivery
 from open_pr_review import choose, confirm, open_one, open_reviews, remote_at_head
-from open_pr_session import Session, fail, detail, json_out
+from open_pr_session import Session, fail, json_out, settle_account
 
 logger = logging.getLogger("open_pr")
 _REMOTE = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^/:]+)(?::\d*)?[:/](?P<path>.+?)(?:\.git)?/?$", re.I)
 _DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")  # C:/repos/x.git is a local path, not host "C"
-_LOGGED_IN = re.compile(r"Logged in to (\S+) (?:account|as) (\S+)")
-_ACTIVE = re.compile(r"Active account:\s*true", re.I)
 _SYMREF = re.compile(r"^ref:\s*refs/heads/(\S+)\s+HEAD\s*$", re.M)
 _REJECTED = re.compile(r"!\s*\[rejected\]")
 _ONE_TRAILING_NEWLINE = re.compile(r"\r?\n\Z")
@@ -69,6 +71,7 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--title")
     parser.add_argument("--title-file")
     parser.add_argument("--body-file")
+    parser.add_argument("--expect-head")
     parser.add_argument("--base")
     return parser.parse_args(argv)
 
@@ -136,40 +139,6 @@ def _locate(session: Session, configured: str | None) -> None:
     session.slug = configured or match["path"]
 
 
-def _active_accounts(output: str) -> dict[str, str]:
-    """Active account per host from gh's report (one block per host; never first-marker-wins)."""
-    active: dict[str, str] = {}
-    host = account = None
-    for line in output.splitlines():
-        logged = _LOGGED_IN.search(line)
-        if logged:
-            host, account = logged.group(1).lower(), logged.group(2)
-        elif _ACTIVE.search(line) and host:
-            active[host] = account
-    return active
-
-
-def _settle_account(session: Session, named: str | None) -> None:
-    """Switch to the named account (if any), then read the active one for the repository host."""
-    if named:
-        args = ["auth", "switch", "--hostname", session.host, "--user", named]
-        proc = session.gh(args)
-        if proc.returncode != 0:
-            raise StepError("refused", "policy_account_not_logged_in",
-                            f"gh holds no login for {named}; a person must log that account in to gh "
-                            f"(gh auth login --hostname {session.host})", detail("gh", args, proc))
-    args = ["auth", "status", "--hostname", session.host]
-    proc = session.gh(args)
-    active = _active_accounts(proc.stdout + proc.stderr).get(session.host.lower())
-    if proc.returncode != 0 or not active:
-        raise fail("step_auth_status_unreadable",
-                   f"cannot read the active gh account for {session.host}", "gh", args, proc)
-    session.account = active
-    if named and active != named:
-        raise StepError("refused", "policy_account_mismatch",
-                        f"gh's active account for {session.host} is {active}, not the configured {named}")
-
-
 def _default_branch(session: Session) -> str:
     """The default branch the remote reports now (its symbolic HEAD), never a local record or an assumed main."""
     args = ["ls-remote", "--symref", "origin", "HEAD"]
@@ -212,8 +181,18 @@ def _has_nothing_to_deliver(session: Session) -> bool:
 
 
 def _push(session: Session) -> None:
-    """Send the branch to origin and confirm it is there, at the workspace's head commit."""
-    args = ["push", "--set-upstream", "origin", session.head]
+    """Send the branch to origin and confirm it is there, at the workspace's head commit.
+
+    With --expect-head only that commit is sent, and only while it is still the head.
+    """
+    what = session.head
+    if session.expect_head:
+        now = session.run("git", ["rev-parse", "HEAD"]).stdout.strip()
+        if now != session.expect_head:
+            raise StepError("refused", "policy_head_moved",
+                            f"HEAD is {now or 'unreadable'}, not the expected {session.expect_head}")
+        what = f"{session.expect_head}:refs/heads/{session.head}"
+    args = ["push", "--set-upstream", "origin", what]
     proc = session.run("git", args)
     if proc.returncode != 0:
         code = "step_push_rejected" if _REJECTED.search(proc.stderr) else "step_push_failed"
@@ -226,6 +205,7 @@ def _deliver(session: Session, args: argparse.Namespace) -> dict:
     if not args.workspace or not Path(args.workspace).is_dir():
         raise StepError("refused", "policy_workspace_invalid", f"--workspace is not a directory: {args.workspace}")
     session.workspace = Path(args.workspace).resolve()
+    session.expect_head = args.expect_head
     title = _title(args)
     body_file = _body_file(args.body_file)
     inside = session.run("git", ["rev-parse", "--is-inside-work-tree"])
@@ -236,7 +216,7 @@ def _deliver(session: Session, args: argparse.Namespace) -> dict:
     if not session.head:
         raise StepError("refused", "policy_detached_head", "the workspace is on no branch")
     _locate(session, delivery["repository"])
-    _settle_account(session, delivery["account"])
+    settle_account(session, delivery["account"])
     default = _default_branch(session)
     session.base = args.base or default
     if session.head in (*session.contract["always_protected_branches"], default, _hosting_default_branch(session)):

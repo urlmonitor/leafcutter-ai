@@ -17,6 +17,9 @@ DECISION HISTORY:
     are killed with it at the step's one deadline (step_timed_out); gh prompting is disabled and a
     failed child whose output holds an awaited_input_marker is step_awaited_input; json_out can
     check the shape it asked for (step_gh_output_unreadable).
+  - 2026-12-25 [python-coder/DK-900b-1]: Session keeps the commit --expect-head named.
+  - 2026-12-28 [python-coder/BO-4600i-1-vii]: The account settling moved here from open_pr.py,
+    unchanged, so the merge step follows the same rule.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import signal
 import subprocess
 import time
@@ -33,6 +37,8 @@ from pathlib import Path
 from open_pr_config import StepError
 
 logger = logging.getLogger("open_pr")
+_LOGGED_IN = re.compile(r"Logged in to (\S+) (?:account|as) (\S+)")
+_ACTIVE = re.compile(r"Active account:\s*true", re.I)
 
 
 class Session:
@@ -46,7 +52,8 @@ class Session:
         self.env["GH_PROMPT_DISABLED"] = "1"
         self.deadline = time.monotonic() + float(contract["step_time_limit_seconds"])
         self.workspace = Path.cwd()
-        self.head = self.base = self.account = None
+        self.head = self.base = self.expect_head = None
+        self.account: str | None = None
         self.host = self.slug = None
 
     def run(self, tool: str, args: list[str]) -> subprocess.CompletedProcess:
@@ -151,3 +158,38 @@ def json_out(session: Session, args: list[str], code: str, reason: str,
     if shape is not None and not shape(data):
         raise fail("step_gh_output_unreadable", "gh printed JSON that is not the shape asked for", "gh", args, proc)
     return data
+
+
+def _active_accounts(output: str) -> dict[str, str]:
+    """Active account per host from gh's report (one block per host; never first-marker-wins)."""
+    active: dict[str, str] = {}
+    host = account = None
+    for line in output.splitlines():
+        logged = _LOGGED_IN.search(line)
+        if logged:
+            host, account = logged.group(1).lower(), logged.group(2)
+        elif _ACTIVE.search(line) and host and account:
+            active[host] = account
+    return active
+
+
+def settle_account(session: Session, named: str | None) -> None:
+    """Switch to the named account (if any), then read the active one for the repository host."""
+    host = str(session.host)  # set by the caller from the repository's address
+    if named:
+        args = ["auth", "switch", "--hostname", host, "--user", named]
+        proc = session.gh(args)
+        if proc.returncode != 0:
+            raise StepError("refused", "policy_account_not_logged_in",
+                            f"gh holds no login for {named}; a person must log that account in to gh "
+                            f"(gh auth login --hostname {host})", detail("gh", args, proc))
+    args = ["auth", "status", "--hostname", host]
+    proc = session.gh(args)
+    active = _active_accounts(proc.stdout + proc.stderr).get(host.lower())
+    if proc.returncode != 0 or not active:
+        raise fail("step_auth_status_unreadable",
+                   f"cannot read the active gh account for {host}", "gh", args, proc)
+    session.account = active
+    if named and active != named:
+        raise StepError("refused", "policy_account_mismatch",
+                        f"gh's active account for {host} is {active}, not the configured {named}")

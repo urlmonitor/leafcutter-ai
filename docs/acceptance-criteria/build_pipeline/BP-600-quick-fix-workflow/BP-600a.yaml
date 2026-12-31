@@ -7,7 +7,7 @@ title: "Stay where you are while fixing"
 component: build-pipeline
 level: L1
 status: active
-work_status: todo
+work_status: done
 criteria: |
   No context-switching — the fix happens in your current branch.
 

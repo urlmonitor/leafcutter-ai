@@ -1,0 +1,110 @@
+id: ACD-2600f-4
+title: "The old planning is removed in a change of its own, and every plan left paused in it is named as no longer resumable, never silently dropped"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Retirement waits for the proof
+    Given no real run has been accepted as proof, or the known-problem checks have not all passed against the new planning
+    When the old planning's removal is attempted
+    Then the removal is refused, naming which of the two is missing
+
+  Scenario: The removal changes nothing else
+    Given a real run was accepted as proof and every known-problem check passed against the new planning
+    When the change that removes the old planning is made
+    Then it removes only the old planning's program, the checks that exercise only the old planning, shared pieces no other route uses, and the old planning's entry in the installed /plan-feature instructions
+    And every other route behaves exactly as before the change
+
+  Scenario: Plans left paused in the old planning are named, not dropped
+    Given two plans with run ids wf_6a1f0c22-118 and wf_8d3b47e1-204 are paused in the old planning
+    When the install update that removes the old planning is applied
+    Then the update names wf_6a1f0c22-118 and wf_8d3b47e1-204 and states for each that it can no longer be resumed
+    And neither plan's pause record is deleted
+    And neither plan is turned into a run of the new planning
+depends_on:
+  - ACD-2600f
+  - ACD-2600f-1
+  - ACD-2600f-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 6 (retirement in its own change) and section 8 (paused runs named, never migrated, never deleted silently)."
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/plan_feature_cutover.py
+    state: to_be_created
+  - path: templates/workflows-js/plan-feature.js
+    state: existing
+it_requirements:
+  - "Retirement must be refused unless both readiness results pass: proof_ok from ACD-2600f-1 and parity_ok from ACD-2600f-3, each read as typed results; the refusal names which one is missing."
+  - "The removal change contains only templates/workflows-js/plan-feature.js (removed), tests that exercise only the JS body, _shared/ blocks left with no consumer (workspace-answer.js goes last, with the last route) and the entry-point switch; no behaviour change rides along (ADR-086 section 6). The installed /plan-feature skill's switch to the graph entry is DK-1000b-1's text change and lands in the same change; this record does not edit templates/skills/plan-feature/SKILL.md itself."
+  - "Paused JS runs are never migrated into the checkpointer and no pause record is deleted: the install update that delivers the removal lists every remaining plan-feature pause record by run id with a statement that it can no longer be resumed (ADR-086 section 8). pause_store.py stays until the last JS route that pauses retires."
+  - "Where the install update hooks this listing in (a build phase or the update command) is not fixed by any architecture doc; it is a file finding for the code-aware step, not a guess in this record."
+  - "Open (ADR-086 OQ4): whether plan-feature pause records name their route; if they do not, the listing must name every pause record it cannot attribute rather than drop it."
+  - "Every other route's behaviour must be shown unchanged by running their existing suites after the removal, not by diffing file lists only."
+test_intent:
+  - clause: the removal is refused, naming which of the two is missing
+    needs_test: true
+    reason: The gate combines two typed results, and an implementation that checks only one would let retirement through.
+  - clause: it removes only the old planning's program, the checks that exercise only the old planning, shared pieces no other route uses, and the old planning's entry in the installed /plan-feature instructions
+    needs_test: true
+    reason: Removing a shared block another route still uses is the risk, and a consumer scan of the remaining routes catches it.
+  - clause: every other route behaves exactly as before the change
+    needs_test: true
+    reason: Only running the other routes' existing checks after the removal proves nothing else changed.
+  - clause: the update names wf_6a1f0c22-118 and wf_8d3b47e1-204 and states for each that it can no longer be resumed
+    needs_test: true
+    reason: The listing is computed from the pause store, and a wrong filter would drop a paused plan silently.
+  - clause: neither plan's pause record is deleted
+    needs_test: true
+    reason: A cleanup during the update would destroy the person's record, which only the files after the update show.
+  - clause: neither plan is turned into a run of the new planning
+    needs_test: true
+    reason: ADR-086 section 8 forbids migration, and a new run record in the run store would reveal one.
+delivers_to: null
+expects_from:
+  - ac_id: ACD-2600f-1
+    contract: "Switch-over readiness result (proof part): {proof_runs: [run_id], refused_runs: [{run_id, stood_in_roles, non_atlas_gates}], proof_ok: bool}."
+  - ac_id: ACD-2600f-3
+    contract: "Switch-over readiness result (parity part): {parity: [{ki_id, check, kind, outcome, replaced_by}], parity_ok: bool}."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  SOURCE: ACD-2600f notes, RETIREMENT (ADR-086 section 6) and PAUSED JS RUNS (section 8).
+  ADR-086 section 9 requires every route L1 to carry section 8 as its retirement
+  criterion: this is that criterion.
+
+  TECHNICAL READING. The removal change contains only plan-feature.js, tests that
+  exercise only the JS body, _shared/ blocks left with no consumer (workspace-answer.js
+  goes last, with the last route) and the entry-point switch including the /plan-feature
+  skill's JS path. Pause records are never migrated into the checkpointer. pause_store.py
+  goes with the last JS route that pauses (finalize or plan-feature, whichever retires
+  later). Run ids in scenario 3 are illustrative of the JS wf_ format.
+
+  OPEN (from the L1, ADR-086 OQ4): whether plan-feature pause records name their route,
+  i.e. whether the update can tell plan-feature pause records from finalize ones.
+
+  "Retirement waits for the proof" is an inference from the L1 criteria ("Only then is
+  the old planning removed"); logged as an assumption.
+
+  NO FLOW NODE: cutover is not part of the planning journey; no product_truth (reported).

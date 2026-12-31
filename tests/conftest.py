@@ -23,6 +23,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+# Run tests reach no real `gh` and leave no watching process behind (DK-900e-1-iii).
+from tests.kernel.integration.run_feedback._no_watchers import no_real_gh_and_no_watchers
+
+__all__ = ["load_fixture", "no_real_gh_and_no_watchers"]
+
 
 def load_fixture(name: str) -> Any:
     """Load a JSON fixture by slash-separated path relative to tests/fixtures/.

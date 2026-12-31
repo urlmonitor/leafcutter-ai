@@ -45,7 +45,10 @@ doc_links:
     relevance: "Precedent: an empty test_spec list is not permitted (absence and 'nothing' are different statements) — the same reasoning applies to an empty must_catch."
 assigned_agent: python-coder
 estimated_complexity: S
-delivers_to: null
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1
+    contract: "must_catch on a requirement's test entry: a validated, non-empty list of named wrong versions, carried verbatim onto the generated work."
 expects_from:
   ac_id: TQ-500f-2
   contract: "must_catch accepted on test_spec items and carried verbatim to generated test requirements."

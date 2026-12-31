@@ -7,7 +7,7 @@ title: "Commit guardian hooks ship identically across all template directories â
 component: build-pipeline
 level: L1
 status: active
-work_status: todo
+work_status: done
 criteria: |
   Every commit guardian hook exists in all four locations that matter â€” no partial deployments.
 

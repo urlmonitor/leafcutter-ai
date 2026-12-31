@@ -1,0 +1,452 @@
+id: DK-900f-1-v
+title: "An agent session passes the person's answer on to a waiting run, recorded as passed on with the person's own words"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-plan-0203 is waiting for a person on question-td-0203,
+  And the person, away from any terminal, has told an agent session in the chat "Ja, offline
+    stub test, so machen",
+  When the session passes this on with one command that names the run, the question, its state
+    revision, the answer, the person's words and when they were said,
+  Then, without a terminal and without a prompt, the answer is recorded once with the channel
+    "relayed", the person as the one who decided, the kind of session that passed it on, the
+    person's words exactly as given and when they were said,
+  And the same run goes on exactly as after the same answer at the terminal, a merge question
+    included,
+  And the status, the run list entry and the result of the run show that answer with its channel,
+    the person's words and the kind of session, also after the run has gone on,
+  And no record calls it a terminal or Atlas answer, and an answer given at the terminal or in
+    Atlas is never shown as passed on,
+  And a run with several passed-on answers shows every one of them, the oldest first.
+
+  Given gr-plan-0203 is waiting on question-td-0203,
+  When an answer is passed on without the person's words, with blank words, without the time they
+    were said or with a time in the future, or from outside an agent session,
+  Then it is refused with a reason that says what is missing, and nothing is recorded,
+  And text that is not UTF-8 or holds a replaced character is refused with a reason that says how to
+    send it, while characters sent as JSON escapes are recorded as the characters they stand for.
+
+  Given a build run that waits at its merge question,
+  When merge is passed on with words said before that question was asked,
+  Then it is refused, the reason says when the question was asked, and nothing is recorded or merged,
+  And a merge question asked again needs words said after it was asked again,
+  And merge with words said since then merges, and every other choice and every other question still
+    takes words said before it was asked.
+
+  Given a run that waits for a person,
+  When an answer is passed on for another question than the one the run waits on, for an old state
+    revision, with a choice or note the question does not take, although the files the question
+    showed have changed, or for a run signed off by hand,
+  Then it is refused with the same reason as the same answer from the terminal or Atlas, and
+    nothing is recorded,
+  And the first recorded answer wins, whichever way the first and the second one came,
+  And a request that holds more than one answer is refused.
+
+  Given a run that waits for a person,
+  When a session passes on the gate's own choice cancel, or an answer to a decision run,
+  Then it is refused and the run is unchanged,
+  And there is no way to pass on the cancelling of a whole run,
+  And answer and submit refuse an agent session as before.
+
+  Given the guide on answering a waiting run and ADR-085,
+  When a person reads them,
+  Then both say that a passed-on answer is a record and not a proof: a dishonest agent could invent
+    the words.
+depends_on:
+  - DK-900f-1
+  - DK-900f-1-i
+  - DK-900f-1-iii
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-3-passed-on-answers.md
+    relationship: describes
+    status: exists
+    relevance: "The decision: a third channel, what it may do and what it does not prove."
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/answering/relaying.py
+    state: to_be_created
+  - path: kernel/persistence/relay.py
+    state: to_be_created
+  - path: kernel/graphs/run_list/relayed.py
+    state: to_be_created
+  - path: kernel/graphs/answering/commands.py
+    state: existing
+  - path: kernel/graphs/answering/operations.py
+    state: existing
+  - path: kernel/interaction/core.py
+    state: existing
+  - path: kernel/persistence/base.py
+    state: existing
+  - path: kernel/graphs/run_facts.py
+    state: existing
+  - path: kernel/graphs/run_control.py
+    state: existing
+  - path: kernel/graphs/following/result.py
+    state: existing
+  - path: kernel/graphs/build_run/merge_question/merge.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+  - path: config/package_boundary.json
+    state: existing
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    state: existing
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    state: existing
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-3-passed-on-answers.md
+    state: to_be_created
+it_requirements:
+  - "The command is `leafcutter relay <run-id> <interaction-id> <state-revision>`. One JSON object on stdin holds exactly answer (the answer object as submit takes it), words and said_at (ISO 8601 with an offset). It takes no option."
+  - "The recorded actor stays the person: human_answer.v1 accepts only a human actor, and the decision is the person's. The ledger entry's answerer stays empty, because it names a person whose own channel was verified. The entry's relay block holds passed_on_by (claude_code or codex, from the host-CLI markers), words and said_at."
+  - "The ledger entry itself refuses the channel relayed without a relay block, and a relay block under any other channel, so no caller can write a mixed-up entry."
+  - "The words are kept character for character, up to 4000 characters; they are never written to a log or an event."
+  - "relay goes through the same check, ledger write and continuation as submit (kernel.interaction.core.admit and the route's own check). No check is copied. atlas and terminal stay the only channels a proof can make."
+  - "The run's last status change names the session, not the person: by session, channel relayed, with the words in its why. When either way in repeats an answer that is already recorded, the change names the channel the ledger holds."
+  - "The choice merge of a question that offers it is refused when said_at is earlier than that question's created_at; the same instant is accepted. The refusal carries asked_at."
+  - "Bytes on stdin that are not UTF-8, and U+FFFD in any key or text of the request, literal or escaped, are refused before anything else of the request is judged. Other damage a shell does cannot be recognised; the guide tells a session to send JSON escapes."
+  - "relayed_answers in list, status and result is left out for a run without one. A ledger entry without a relay block is written without the field, so installs of the version before still read it."
+  - "Refusal codes: not_an_agent_session, relay_invalid, relay_text_damaged, person_words_missing, said_at_invalid, words_before_question, cancel_not_relayed, and every code of submit."
+test_intent:
+  - clause: "without a terminal and without a prompt, the answer is recorded once with the channel \"relayed\", the person as the one who decided, the kind of session that passed it on, the person's words exactly as given and when they were said"
+    needs_test: true
+    reason: "The record is all a later reader has; changed words or a missing sender make it worthless."
+  - clause: "the same run goes on exactly as after the same answer at the terminal, a merge question included"
+    needs_test: true
+    reason: "An answer that is recorded but not carried out leaves the person waiting while away."
+  - clause: "the status, the run list entry and the result of the run show that answer with its channel, the person's words and the kind of session, also after the run has gone on"
+    needs_test: true
+    reason: "The last status change is overwritten by the next step, so it cannot carry this alone."
+  - clause: "no record calls it a terminal or Atlas answer, and an answer given at the terminal or in Atlas is never shown as passed on"
+    needs_test: true
+    reason: "Mixing up the channels takes away what the recorded channel is for."
+  - clause: "an answer passed on without the person's words, with blank words, without the time they were said or with a time in the future, or from outside an agent session is refused with a reason that says what is missing, and nothing is recorded"
+    needs_test: true
+    reason: "Without the words an agent's own choice would pass as the person's decision."
+  - clause: "a run with several passed-on answers shows every one of them, the oldest first"
+    needs_test: true
+    reason: "A run asks more than once; a reader must see each decision and their order."
+  - clause: "text that is not UTF-8 or holds a replaced character is refused with a reason that says how to send it, while characters sent as JSON escapes are recorded as the characters they stand for"
+    needs_test: true
+    reason: "Damaged words would be recorded for good as what the person said."
+  - clause: "merge passed on with words said before that question was asked is refused, the reason says when the question was asked, and nothing is recorded or merged"
+    needs_test: true
+    reason: "A merge cannot be undone; old words were not said about this pull request as it stands."
+  - clause: "a merge question asked again needs words said after it was asked again"
+    needs_test: true
+    reason: "It is asked again because something changed since the first answer."
+  - clause: "merge with words said since then merges, and every other choice and every other question still takes words said before it was asked"
+    needs_test: true
+    reason: "The rule must stop only the one thing that cannot be undone."
+  - clause: "it is refused with the same reason as the same answer from the terminal or Atlas, and nothing is recorded"
+    needs_test: true
+    reason: "A second way in with weaker checks would get around the first."
+  - clause: "the first recorded answer wins, whichever way the first and the second one came"
+    needs_test: true
+    reason: "Two answers would continue the run twice."
+  - clause: "a request that holds more than one answer is refused"
+    needs_test: true
+    reason: "One sentence of the person must not settle questions they were not asked."
+  - clause: "a passed-on cancel choice or an answer to a decision run is refused and the run is unchanged"
+    needs_test: true
+    reason: "A gate's cancel removes files, and decision runs are not answered here yet."
+  - clause: "there is no way to pass on the cancelling of a whole run, and answer and submit refuse an agent session as before"
+    needs_test: true
+    reason: "The new way in must not open the old ones."
+  - clause: "both say that a passed-on answer is a record and not a proof: a dishonest agent could invent the words"
+    needs_test: false
+    reason: "Text in two documents; reviewed by reading."
+test_spec:
+  - name: test_relayed_answer_is_recorded_with_the_persons_words_and_the_session
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    proves_clause: "without a terminal and without a prompt, the answer is recorded once with the channel \"relayed\", the person as the one who decided, the kind of session that passed it on, the person's words exactly as given and when they were said"
+    description: "The command as its own process with a pipe as input, and in process for a Claude Code and a Codex session; words with quotes, umlauts, a line break and spaces at both ends are read back from the ledger file."
+    must_catch:
+      - "strips or changes the person's words"
+      - "names every session claude_code"
+      - "records the person as a verified answerer"
+  - name: test_the_run_goes_on_with_the_relayed_answer_once
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: criterion
+    proves_clause: "the same run goes on exactly as after the same answer at the terminal, a merge question included"
+    description: "The continuation reports the same answer as for a terminal twin; a repeated call continues nothing more."
+    must_catch:
+      - "records the answer but does not continue the run"
+  - name: test_relayed_approval_of_the_last_planning_gate_completes_the_run
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: reachability
+    proves_clause: "the same run goes on exactly as after the same answer at the terminal, a merge question included"
+    description: "A real planning run with the scripted provider, through the installed launcher bin/leafcutter: approve with a priority saves and approves the records."
+    must_catch:
+      - "the install lacks a module relay needs"
+  - name: test_relayed_merge_merges_the_pull_request_once
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: criterion
+    proves_clause: "the same run goes on exactly as after the same answer at the terminal, a merge question included"
+    description: "A real build run at its merge question with a stand-in GitHub (Linux only, as its neighbours); old words are refused first, then new ones merge."
+    must_catch:
+      - "the merge step does not count a relayed answer"
+  - name: test_list_status_and_result_show_who_passed_the_answer_on
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: criterion
+    proves_clause: "the status, the run list entry and the result of the run show that answer with its channel, the person's words and the kind of session, also after the run has gone on"
+    description: "All three commands after the run completed and its last status change was overwritten."
+    must_catch:
+      - "shows the relayed answer only in the last status change"
+      - "the result leaves the relayed answer out"
+  - name: test_the_last_change_names_the_session_and_not_the_person
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    proves_clause: "no record calls it a terminal or Atlas answer, and an answer given at the terminal or in Atlas is never shown as passed on"
+    description: "The continuation is held, so the change the relay wrote can be read."
+    must_catch:
+      - "the last change says the person answered"
+      - "the last change falls back to the channel terminal"
+  - name: test_a_terminal_answer_is_never_shown_as_passed_on
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    proves_clause: "no record calls it a terminal or Atlas answer, and an answer given at the terminal or in Atlas is never shown as passed on"
+    description: "Terminal answers: no relay field in the ledger file, no relayed_answers; also when a relay repeats the answer."
+    must_catch:
+      - "writes an empty relay field into every ledger entry"
+      - "shows every answer as relayed"
+  - name: test_repeating_a_recorded_answer_keeps_the_channel_it_was_recorded_with
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "no record calls it a terminal or Atlas answer, and an answer given at the terminal or in Atlas is never shown as passed on"
+    description: "The answering command died before the run went on; the other way in repeats the answer and starts the run."
+    must_catch:
+      - "the change names the channel of the repeating command"
+  - name: test_the_ledger_refuses_a_mixed_up_entry
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: unit
+    angle: failure
+    proves_clause: "no record calls it a terminal or Atlas answer, and an answer given at the terminal or in Atlas is never shown as passed on"
+    description: "relayed without words, words under terminal, atlas or no channel, a verified answerer on a relayed entry."
+    must_catch:
+      - "the ledger takes the channel relayed without words"
+      - "the ledger takes words under a person channel"
+  - name: test_a_relay_that_lacks_what_makes_it_honest_is_refused
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: failure
+    proves_clause: "an answer passed on without the person's words, with blank words, without the time they were said or with a time in the future, or from outside an agent session is refused with a reason that says what is missing, and nothing is recorded"
+    description: "Words missing, blank, no text or too long; time missing, no date, without an offset or in the future."
+    must_catch:
+      - "accepts missing words"
+      - "accepts blank words"
+      - "accepts a time in the future"
+      - "accepts a time without an offset"
+  - name: test_every_passed_on_answer_of_a_run_is_shown_oldest_first
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "a run with several passed-on answers shows every one of them, the oldest first"
+    description: "Two answered questions; the later one has the smaller id."
+    must_catch:
+      - "keeps only the last passed-on answer"
+      - "shows the newest answer first"
+      - "orders the answers by question id"
+  - name: test_escaped_umlauts_are_recorded_as_the_real_characters
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    proves_clause: "text that is not UTF-8 or holds a replaced character is refused with a reason that says how to send it, while characters sent as JSON escapes are recorded as the characters they stand for"
+    description: "The command as its own process with pure ASCII input holding escaped umlauts and an emoji."
+    must_catch:
+      - "records the escapes instead of the characters"
+  - name: test_damaged_text_is_refused_and_says_how_to_send_it
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: failure
+    proves_clause: "text that is not UTF-8 or holds a replaced character is refused with a reason that says how to send it, while characters sent as JSON escapes are recorded as the characters they stand for"
+    description: "Windows code page bytes, UTF-16, U+FFFD literal and escaped, in the words, the answer and the time."
+    must_catch:
+      - "drops unreadable bytes instead of refusing them"
+      - "takes a replaced character"
+  - name: test_undamaged_utf8_is_taken
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "text that is not UTF-8 or holds a replaced character is refused with a reason that says how to send it, while characters sent as JSON escapes are recorded as the characters they stand for"
+    description: "Umlauts as real UTF-8, with a byte order mark."
+    must_catch:
+      - "refuses every character outside ASCII"
+  - name: test_words_said_before_the_merge_question_do_not_merge
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "merge passed on with words said before that question was asked is refused, the reason says when the question was asked, and nothing is recorded or merged"
+    description: "One microsecond too early. The real merge gate refuses old words too (test_relayed_merge_merges_the_pull_request_once)."
+    must_catch:
+      - "merges on words older than the question"
+  - name: test_a_merge_asked_again_needs_new_words
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "a merge question asked again needs words said after it was asked again"
+    description: "Words said between the first and the second merge question."
+    must_catch:
+      - "compares the words with the first merge question"
+  - name: test_words_said_when_the_merge_question_stood_merge
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "merge with words said since then merges, and every other choice and every other question still takes words said before it was asked"
+    description: "Words said at the very moment the question was asked."
+    must_catch:
+      - "refuses words said at the moment of the question"
+  - name: test_earlier_words_still_carry_the_answers_that_do_not_merge
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    proves_clause: "merge with words said since then merges, and every other choice and every other question still takes words said before it was asked"
+    description: "request_changes and leave_open; the planning gates and plain questions of the other tests all rest on earlier words."
+    must_catch:
+      - "asks for new words for every answer"
+  - name: test_only_an_agent_session_passes_an_answer_on
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: failure
+    proves_clause: "an answer passed on without the person's words, with blank words, without the time they were said or with a time in the future, or from outside an agent session is refused with a reason that says what is missing, and nothing is recorded"
+    description: "No host-CLI marker in the environment."
+    must_catch:
+      - "relays from outside an agent session"
+  - name: test_relay_refuses_what_submit_refuses_for_the_same_reason
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: criterion
+    proves_clause: "it is refused with the same reason as the same answer from the terminal or Atlas, and nothing is recorded"
+    description: "Each bad answer is given both ways on one run: unknown question, old revision, choice not offered, note not taken, the route's own refusal, a signed-off run, an unknown run."
+    must_catch:
+      - "relay skips the route's own check"
+      - "relay answers whatever question is open"
+      - "relay answers a signed-off run"
+  - name: test_relayed_approval_is_refused_when_the_shown_files_changed
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: criterion
+    proves_clause: "it is refused with the same reason as the same answer from the terminal or Atlas, and nothing is recorded"
+    description: "A real planning gate whose draft was edited after it was shown."
+    must_catch:
+      - "relay skips the route's own check"
+  - name: test_the_first_answer_wins_whichever_way_it_came
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: criterion
+    proves_clause: "the first recorded answer wins, whichever way the first and the second one came"
+    description: "Relay then terminal and terminal then relay, with different answers; the refusal names the first channel."
+    must_catch:
+      - "a relayed answer replaces the recorded one"
+  - name: test_one_call_passes_on_one_answer
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "a request that holds more than one answer is refused"
+    description: "A list of answers, a list as the answer, further keys, further arguments, options, no JSON."
+    must_catch:
+      - "ignores further keys of the request"
+  - name: test_the_gates_cancel_choice_is_not_passed_on
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "a passed-on cancel choice or an answer to a decision run is refused and the run is unchanged"
+    description: "A gate that offers cancel; the same choice at the terminal is still taken."
+    must_catch:
+      - "relays the gate's cancel choice"
+  - name: test_a_decision_run_takes_no_relayed_answer
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: boundary
+    proves_clause: "a passed-on cancel choice or an answer to a decision run is refused and the run is unchanged"
+    description: "The run folder is byte-identical afterwards."
+    must_catch:
+      - "relays an answer to a decision run"
+  - name: test_the_old_ways_in_stay_closed_to_a_session
+    target_dir: tests/kernel/integration/run_relay/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    proves_clause: "there is no way to pass on the cancelling of a whole run, and answer and submit refuse an agent session as before"
+    description: "answer, submit and cancel in a session, also with --channel relayed and a proof made for it."
+    must_catch:
+      - "submit takes the channel relayed"
+      - "cancel takes the channel relayed"
+delivers_to: null
+expects_from:
+  ac_id: DK-900f-1
+  contract: One answer operation that checks, records and continues, whichever way the answer came in.
+origin_agent: BrainCandy
+created: 2026-12-30
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Asked for by the user on 2026-12-30, who is often away without a terminal and talks to an agent
+  session from the phone.
+
+  This is the one exception to DK-900f ("an agent ... can never answer or cancel one in your name"):
+  the agent still decides nothing, it passes on a decision with the words that carry it. DK-900f-1-i
+  stands: a session's answer through submit is refused.
+
+  NOT IN THIS VERSION. Decision runs; a gate's own cancel; cancelling a run; a block of its own on
+  the Atlas run page for relayed_answers (the page already shows the last status change with its
+  channel).

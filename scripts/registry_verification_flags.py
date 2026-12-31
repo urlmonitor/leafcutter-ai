@@ -10,7 +10,9 @@ BUSINESS CONTEXT: An agent whose tools: list includes Edit or Write can
     can write but has not declared requires_verification: true (or the
     reverse — declares it without the tools to justify it, or without Bash,
     which the verification block's `git diff` step requires) at build time,
-    before a silently-unverified coder agent ships.
+    before a silently-unverified coder agent ships. One stated exception:
+    a template whose only output is one of its own file_path inputs
+    (writes_only_input) may hold Write without the flag.
 ARCHITECTURE: validate_verification_flags(template_dir) was originally
     defined inline in registry_validator.py and is called from
     validate_agent_registry(package_root) exactly as before — this is a
@@ -28,6 +30,34 @@ ARCHITECTURE: validate_verification_flags(template_dir) was originally
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
+
+_ONLY_OUTPUT_KEY = "writes_only_input"
+
+
+def _broken_only_output_conditions(fm: dict[str, Any], tools: list[str]) -> list[str]:
+    """List the conditions of the writes_only_input exception a template misses.
+
+    Args:
+        fm: Parsed frontmatter of a template that carries writes_only_input.
+        tools: The template's declared tool names.
+
+    Returns:
+        One phrase per missed condition; empty when the exception applies.
+    """
+    broken: list[str] = []
+    if not any(
+        isinstance(entry, dict) and entry.get("name") == fm[_ONLY_OUTPUT_KEY] and entry.get("type") == "file_path"
+        for entry in fm.get("inputs") or []
+    ):
+        broken.append("it must name an entry of the template's own inputs with type file_path")
+    if "Write" not in tools or not set(tools) <= {"Read", "Write"}:
+        broken.append(f"tools must be Write, or Read and Write, and nothing else (found: {', '.join(tools)})")
+    if fm.get("signoff", False) is not False:
+        broken.append("signoff must be false")
+    if fm.get("requires_verification") is True:
+        broken.append("requires_verification must not be true")
+    return broken
 
 
 def validate_verification_flags(template_dir: Path) -> list[str]:
@@ -36,6 +66,8 @@ def validate_verification_flags(template_dir: Path) -> list[str]:
     - Bidirectional rule A: if tools: has Edit or Write and requires_verification is not True -> error.
     - Bidirectional rule B: if requires_verification: true but tools: has neither Edit nor Write -> error.
     - Rule C: if requires_verification: true but Bash is not in tools: -> error.
+    - Exception: a template with writes_only_input that meets every condition is accepted
+      without the flag; one that misses a condition gets an error naming it, and rules A-C still apply.
 
     Args:
         template_dir: Path to the templates/agents/ directory.
@@ -62,6 +94,12 @@ def validate_verification_flags(template_dir: Path) -> list[str]:
 
         has_edit_or_write = "Edit" in tools or "Write" in tools
         requires_verification = fm.get("requires_verification") is True
+
+        if _ONLY_OUTPUT_KEY in fm:
+            broken = _broken_only_output_conditions(fm, tools)
+            if not broken:
+                continue
+            errors.append(f"Template '{tmpl_file.name}' may not use {_ONLY_OUTPUT_KEY}: {'; '.join(broken)}.")
 
         if has_edit_or_write and not requires_verification:
             errors.append(
@@ -93,4 +131,8 @@ def validate_verification_flags(template_dir: Path) -> list[str]:
 #   out cost the least context. registry_validator.py now imports
 #   validate_verification_flags from this module and calls it exactly as
 #   before from validate_agent_registry().
+# - 2026-12-23 20:18 [python-coder]: Added the writes_only_input exception: the
+#   verification block needs Bash for git diff, and an ignored reply file would
+#   not show in the diff, so the exception gives up no check that could work.
+#   It is decided by declared frontmatter only, never by agent name. (#TICKETLESS reason=tq-500g-1-xxxvi)
 # ====================================================================

@@ -1,0 +1,395 @@
+id: DK-1200b-2-iii
+title: "If the pull request is already merged or closed when a send-back is to take effect, no step runs again and the run ends saying what it found"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0323 waits for its checks or on "Merge pull request 1704?",
+  And case A: pull request 1704 was merged on GitHub in the meantime,
+  And case B: it was closed there without a merge,
+  When the person sends the work back to the coder with feedback in each case,
+  Then no step runs again and no model is called,
+  And nothing is added to the branch and no pull request is opened or opened again,
+  And the requirement keeps its done mark,
+  And the send-back is marked as lapsed and keeps its feedback,
+  And the run reads completed and names, in case A, that the pull request was already merged, in case B that it was closed without a merge, and in both that the feedback was not worked in,
+  And if the run cannot read on GitHub at that moment whether the pull request is still open, no step runs again, the run stops so that it can be resumed, and the send-back keeps waiting with its feedback.
+depends_on:
+  - DK-1200b-2
+  - DK-1200b-2-iv
+  - DK-1200b-2-i
+  - BO-4600i-1-vii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.3 to 10.5."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/apply.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+  - path: kernel/graphs/build_run/api.py
+    state: existing
+  - path: kernel/graphs/build_run/delivery_steps.py
+    state: existing
+  - path: kernel/graphs/answering/operations.py
+    state: existing
+it_requirements:
+  - The pull request is read after the send-back is recorded and before it takes effect, so before the done mark is
+    withdrawn, a step is marked to be redone or a model is called. A run that has not opened a pull request yet is
+    not checked.
+  - 'Merged or closed comes from the one reading of the pull request that the merge question uses (kernel/graphs/pr_watch/pull_request.py
+    of DK-900e-1-iii); this record adds no second one. It only reads from GitHub.'
+  - 'Errors follow the project error handling policy: an answer of GitHub that failed or is unclear counts neither
+    as merged or closed nor as open. The send-back then keeps waiting and the run stops so that it can be resumed;
+    no token or credential reaches the output or the logs.'
+  - The send-back lapses with the existing reason run_ended_first (DK-1200a-1); no new reason code is added.
+  - 'Lapsing the send-back and ending the run belong together: after a crash in between, a resumed run comes to the
+    same end, and nothing is redone.'
+  - An open merge question does not stay open when the run ends, and no answer is recorded for it. The closing event
+    is the one of DK-1200b-2-i, not a second one.
+  - A send-back of an agent step or a chat session that is to take effect on such a run is treated the same way.
+  - A pull request that was closed without a merge ends the run as completed only when a send-back is waiting. Without
+    one the run still fails as pull_request_closed.
+  - '"No step runs again" is about steps that would be redone. If the notification of the checks arrives before the
+    send-back is taken up, the existing step watch_merge still writes its own record; no other step record is added.'
+  - 'The answer merge is refused with an existing reason code as long as a send-back of the run is waiting, also when
+    the run has stopped because GitHub could not be read. Nothing is recorded for the answer and nothing is merged.
+    The place is the check of an answer in kernel/graphs/answering/operations.py: it cannot know a waiting send-back
+    today, because send-backs do not exist yet.'
+  - 'The text at the end of the run holds the words "not worked in" for the feedback, and "already merged" in case
+    A or "closed without a merge" in case B.'
+  - 'The tests share one GitHub stand-in with DK-1200b-3: tests/kernel/integration/run_feedback/_gh_stand_in.py. There
+    is no second stand-in, and no test needs network or credentials.'
+test_intent:
+  - clause: no step runs again and no model is called
+    needs_test: true
+    reason: Redoing work on a finished pull request would spend tokens on work nobody can merge.
+  - clause: nothing is added to the branch and no pull request is opened or opened again
+    needs_test: true
+    reason: A new commit or pull request would bring finished work back without a decision.
+  - clause: the requirement keeps its done mark
+    needs_test: true
+    reason: A send-back normally withdraws the mark, and here nothing would ever set it again.
+  - clause: the send-back is marked as lapsed and keeps its feedback
+    needs_test: true
+    reason: A send-back left waiting would look as if work were still to come, and the feedback must not be lost.
+  - clause: the run reads completed and names, in case A, that the pull request was already merged, in case B that
+      it was closed without a merge, and in both that the feedback was not worked in
+    needs_test: true
+    reason: The person has to learn that the feedback was not worked in, or it is lost silently.
+  - clause: if the run cannot read on GitHub at that moment whether the pull request is still open, no step runs again, the run stops so that it can be resumed, and the send-back keeps waiting with its feedback
+    needs_test: true
+    reason: Guessing would either redo work on a finished pull request or throw the feedback away.
+delivers_to: null
+expects_from:
+  - ac_id: DK-1200b-2-iv
+    contract: The one way a recorded send-back takes effect between two steps, the same for a person and for an agent.
+origin_agent: it-po
+created: 2026-12-25
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-26'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: safety
+notes: |
+  Criteria approved word for word by the user on 2026-12-25. The last clause (GitHub cannot be read) follows the user decision of 2026-12-26.
+  BO-4600i-1-vi holds the same two cases for the answer request changes, BO-4600i-1-ii for the answer merge. Here the person sends work back without answering.
+  A send-back to a run that has already ended is refused (DK-1200b-1-i). Here the run still waits, because it has not learned yet what happened on GitHub.
+test_spec:
+- name: test_a_send_back_on_a_finished_pull_request_adds_no_step_and_calls_no_model
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'HARNESS (module send_back/test_dk_1200b_2_iii_finished_pr.py, shared helpers at the top of run_feedback/
+    as DK-1200a-1 names them; a helper that another record has not created yet is created here, later records extend
+    it): the build_run Project on a private install copy whose open_pr stand-in pushes to a bare origin and registers
+    one pull request in run_feedback/_gh_stand_in.py (the one shared stand-in, fake `gh` first on PATH, one JSON state
+    file and one call log); the stand-in can merge or close the pull request ''elsewhere'' and answer unreadably. The
+    send-back to write_failing_tests is sent with the proven command; its worker is started through the worker_command
+    seam (run_feedback/_feedback_worker.py, marker file on return). Skip on os.name == ''nt'' only (the fake gh is a
+    shebang script). Parametrised over stage {checks: the run is waiting_host after the push; question: the run waits
+    on the merge question of BO-4600i-1-vii} and state {merged, closed}. The pull request is merged or closed before
+    the send-back is sent. From outside: store.read_step_runs after the worker returned equals the list before the command
+    (no step record added); the specialist call list and model_steps of read_build_state are unchanged; no step shows
+    to_be_redone in status. Two further cases, the state noticed late: (a) the worker_command seam records the start
+    but starts nothing, the pull request is finished afterwards and continue_build_run takes the recorded send-back up;
+    (b) the send-back is recorded by another sender (a stored WorkHandback in the shared format with an agent sent_by,
+    written with feedback/store.py) - same counts.'
+  proves_clause: no step runs again and no model is called
+  code_file: kernel/graphs/feedback/apply.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - drop the merged condition
+  - drop the closed condition
+  - read the pull request only after a step is marked to be redone or a model is called
+  - read the pull request only when the send-back comes from a person at the terminal
+  - trust the pull request state seen when the send-back was recorded
+  - the gate always allows
+- name: test_an_open_pull_request_lets_the_send_back_take_effect
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Control, same harness. Pull request open, at both stages: the gh log holds a reading of the pull request
+    after the send-back was recorded and the test writer is called a second time. A run that has not opened a pull request
+    yet (send-back to write_failing_tests from inside the review call) redoes the test writer and the gh log holds no
+    reading of a pull request.'
+  proves_clause: no step runs again and no model is called
+  code_file: kernel/graphs/feedback/apply.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - treat an open pull request as finished
+  - lapse every send-back
+  - drop the pull-request-was-opened condition and refuse or lapse a send-back before the push
+- name: test_branch_and_pull_request_stay_exactly_as_they_were_found
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Same harness. Parametrised over stage {checks: the run is waiting_host after the push; question: the
+    run waits on the merge question of BO-4600i-1-vii} and state {merged, closed}. Taken after the stand-in merged or
+    closed the pull request and before the send-back: `git ls-remote` of the bare origin (all heads), local HEAD and
+    `git status --porcelain` of the workspace, the open_pr entries of the step-call log and the stand-in registry. After
+    the worker returned all of them are equal; the registry holds one pull request, in the state MERGED or CLOSED it
+    was left in; the gh log holds no call that writes (no pr create, reopen, merge, edit or close).'
+  proves_clause: nothing is added to the branch and no pull request is opened or opened again
+  code_file: kernel/graphs/feedback/apply.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - push or commit after the pull request is finished
+  - call the pull request step again
+  - reopen the closed pull request or open a second one
+  - delete or create a branch
+- name: test_the_requirement_stays_done_the_whole_time
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same harness. Parametrised over stage {checks: the run is waiting_host after the push; question: the
+    run waits on the merge question of BO-4600i-1-vii} and state {merged, closed}. The fake gh copies the requirement
+    YAML of the workspace at every reading of the pull request. That copy and the file at the end say work_status done;
+    bytes and st_mtime_ns of the file are equal before the send-back and after the worker returned, so it was not withdrawn
+    and set again, and no script that changes the done mark was called.'
+  proves_clause: the requirement keeps its done mark
+  code_file: kernel/graphs/feedback/apply.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - drop the pull-request-open condition before the done mark is withdrawn
+  - withdraw the done mark and set it again when the pull request turns out finished
+  - read the pull request after the done mark is withdrawn
+- name: test_the_send_back_is_lapsed_with_run_ended_first_and_keeps_its_feedback
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same harness, feedback with two lines, quotes and an umlaut, and a spot. Parametrised over stage {checks:
+    the run is waiting_host after the push; question: the run waits on the merge question of BO-4600i-1-vii} and state
+    {merged, closed}. `status` in a fresh process: feedback.handbacks holds one entry, state lapsed, reason {code: ''run_ended_first'',
+    text non-empty}, feedback and spot equal to what was sent; no entry of the list is waiting. The stored feedback/handbacks/<id>.json
+    is byte-identical to before the worker ran.'
+  proves_clause: the send-back is marked as lapsed and keeps its feedback
+  code_file: kernel/graphs/feedback/apply.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - leave the send-back waiting after the run has ended
+  - record it as settled or refused instead of lapsed
+  - add a new reason code instead of run_ended_first
+  - drop or shorten the feedback when it lapses
+  - delete the send-back record
+- name: test_an_open_merge_question_closes_without_a_recorded_answer
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same harness, stage question, merged and closed (needs BO-4600i-1-vii and DK-1200b-2-i). After the worker
+    returned: store.get_submission of the question''s interaction id is None and the ledger holds no new entry; `answer`
+    with a Person that reads nothing lists no question of the run; exactly one interaction.superseded_by_send_back names
+    the question and the send-back; a `submit` merge with a valid terminal proof for the old id is refused and the stand-in
+    log holds no pr merge.'
+  proves_clause: the send-back is marked as lapsed and keeps its feedback
+  code_file: kernel/graphs/feedback/apply.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - record an answer for the closed question
+  - leave the question open after the run has ended
+  - close it with a second closing event of its own
+- name: test_the_run_reads_completed_and_says_merged_or_closed_and_feedback_not_worked_in
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same harness. Parametrised over stage {checks: the run is waiting_host after the push; question: the
+    run waits on the merge question of BO-4600i-1-vii} and state {merged, closed}. `status` in a fresh process says completed,
+    with no failure block; last_status_change.why holds ''not worked in'' and, case merged, ''already merged'' and not
+    ''closed without a merge''; case closed, ''closed without a merge'' and not ''already merged''.'
+  proves_clause: the run reads completed and names, in case A, that the pull request was already merged, in case B that
+    it was closed without a merge, and in both that the feedback was not worked in
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - drop the closed condition and say merged for a closed pull request
+  - end a closed pull request as failed or cancelled
+  - leave out that the feedback was not worked in
+  - leave the run waiting or running
+- name: test_a_merge_or_close_reported_by_the_watcher_before_the_send_back_is_taken_up
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'Same harness, stage checks, merged and closed. The send-back is recorded with a worker_command seam that
+    starts nothing (the run reads running and still stands at watch_merge); then the notification of DK-900e-1-iii is
+    given to resume_build_run {event: checks, merged, closed, pr_number}. The run reads completed with the two texts
+    of the test above; the send-back is lapsed with run_ended_first and its feedback; the only step record added is the
+    watch_merge record of the notification; no model call, origin unchanged. Control in the same test: a closed notification
+    without a waiting send-back still reads failed pull_request_closed.'
+  proves_clause: the run reads completed and names, in case A, that the pull request was already merged, in case B that
+    it was closed without a merge, and in both that the feedback was not worked in
+  code_file: kernel/graphs/build_run/delivery_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - drop the waiting-send-back condition on a closed notification and fail the run as pull_request_closed
+  - complete every closed pull request, also without a send-back
+  - end the run on the notification and leave the send-back waiting
+  - say only that the pull request is merged and nothing about the feedback
+- name: test_unreadable_github_redoes_nothing_and_the_resumed_run_handles_the_same_send_back
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same harness. Parametrised over stage {checks, question} and the way GitHub is unreadable {gh exits 1
+    with a network error that carries a token-like string, gh answers no JSON, answer without a pull request state}.
+    After the worker returned: status failed with failure.restartable true and a remedy naming that GitHub could not
+    be read; the token string is in no output, log or run file the run wrote; step records of agent and code steps to
+    redo, model calls, origin, HEAD and requirement file unchanged; the send-back is waiting with its feedback and is
+    not lapsed. Stage question, while the send-back is waiting, once with a worker_command seam that starts nothing
+    and once after the stop: a `submit` merge with a valid terminal proof for the question is refused, the ledger holds
+    no new entry and the stand-in log holds no pr merge. Then the stand-in becomes readable and continue_build_run is called, without sending anything again.
+    Parametrised over merged, closed and open: finished -> completed, the same id lapsed with run_ended_first and the
+    matching text; open -> the same id takes effect and the test writer is called once more. feedback.handbacks holds
+    exactly one entry throughout.'
+  proves_clause: if the run cannot read on GitHub at that moment whether the pull request is still open, no step runs
+    again, the run stops so that it can be resumed, and the send-back keeps waiting with its feedback
+  code_file: kernel/graphs/feedback/apply.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - drop the readable condition and treat an unreadable answer as open
+  - treat an unreadable answer as merged or closed and lapse the send-back
+  - fail the run as not restartable
+  - leave the run running or waiting_host instead of stopping it
+  - consume or lapse the send-back on the failed reading
+  - continue_build_run waits again and never takes the recorded send-back
+  - write gh's error text with the token
+  - accept the answer merge while the send-back is waiting
+  - refuse the answer merge only while the run process works and not after the run has stopped
+- name: test_a_crash_between_lapsing_and_ending_ends_the_same_way_after_resume
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same harness, in process, stage {checks, question} x {merged, closed}. Two kill points, each a BaseException
+    that no handler of the drive catches: (a) a wrapper around runtime.set_run_status that dies before the status completed
+    is written; (b) a wrapper around the progress write of feedback/store.py that dies before the lapsed state is written
+    (if the build writes the end first, the same two wrappers cover the other order). Then continue_build_run: status
+    completed with the matching text, the send-back listed once, lapsed with run_ended_first and its feedback, no step
+    record of a redone step, no model call, origin unchanged.'
+  proves_clause: the send-back is marked as lapsed and keeps its feedback
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - end the graph before the send-back is lapsed, so the stopped run cannot be continued
+  - write completed first and never lapse the send-back afterwards
+  - redo the steps because the lapsed send-back is read as not yet taken up
+  - lapse the send-back a second time
+- name: test_the_installed_copy_in_a_fresh_process_ends_the_run_without_redoing_anything
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'No Python seam of the kernel in the test process: the installed copy (python -I -B) sends the send-back
+    through run_feedback/_cli.py with a terminal proof, which starts run_feedback/_feedback_worker.py of the install
+    as the run''s process (scripted provider only, every assignment logged to a file), with the fake gh first on PATH
+    and the pull request merged, then closed. A further fresh process asks `status`: completed with the matching text,
+    one lapsed send-back with its feedback; the assignment log holds no new line. Proves apply.py and the reading kernel/graphs/pr_watch/pull_request.py
+    are carried by the install. api.py is the public entry the second mode of the process runs through. Skip on os.name
+    == ''nt'' only.'
+  proves_clause: the run reads completed and names, in case A, that the pull request was already merged, in case B that
+    it was closed without a merge, and in both that the feedback was not worked in
+  code_file: kernel/graphs/build_run/api.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-26'
+test_design_opened_files:
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/delivery_steps.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/cli.py
+- kernel/graphs/run_control.py
+- kernel/graphs/worker.py
+- kernel/graphs/routes.py
+- kernel/graphs/answering/continuation.py
+file_findings:
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: _settle writes how a build run stands and why, and knows no send-back, so the completed end and its text belong
+    here.
+  decision: null
+- file: kernel/graphs/build_run/api.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: resume_build_run and continue_build_run are the ways a waiting or stopped build run goes on, which the late
+    notification and the resume after an unreadable GitHub use.
+  decision: null
+- file: kernel/graphs/build_run/delivery_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: watch_merge stops a run as failed pull_request_closed on a closed notification, which these criteria change
+    for a run with a waiting send-back.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/delivery_steps.py

@@ -32,7 +32,7 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: 'NodeTokenUsage nu-0301-4 and nu-0301-2; invariant: exactly one usage record per model node run, total = input + output + cache write + cache read.'
+    relevance: 'NodeTokenUsage nu-0301-4 (implement) and nu-0301-2 (write failing tests); in the sixteen-step order of DK-900b-1 the run also has nu-0301-6 (review) and nu-0301-9 (prepare wrong versions), and nr-0301-4 is still the implement step; invariant: exactly one usage record per model node run, total = input + output + cache write + cache read.'
   - path: docs/acceptance-criteria/build-orchestration/BO-2400-fast-lane-build/BO-2400d-1.yaml
     relationship: related
     status: exists
@@ -118,6 +118,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'User decision (BrainCandy, 2026-12-23: keep DK-900b-1''s sixteen-step stage A list and fix the ripple in the same change): checked against the new order; the implement step keeps id nr-0301-4 and the clause figures are this scenario''s provider response, so the criteria stand unchanged. Mock doc_link relevance updated to name the four model-step usage records of the new shape.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by:
   - DK-900c-1-i

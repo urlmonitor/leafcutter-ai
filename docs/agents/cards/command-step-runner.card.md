@@ -89,6 +89,7 @@ flowchart TD
 | `step` | string | The step name being run |
 | `command` | string | The one command to run, exactly as given, with no interpretation or rewriting |
 | `target` | object | The workspace (absolute path), branch and AC id or run id the run opened (at least one of the two ids), per BO-2400f-3-ii and BO-4500a-5-viii |
+| `bash_timeout_ms` | integer | The timeout to give the Bash call, in milliseconds, for a command that takes longer than the Bash default |
 
 ### Outputs
 
