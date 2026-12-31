@@ -11,13 +11,15 @@ status: active
 priority: medium
 work_status: todo
 req_status: draft
-readiness: draft
+readiness: reviewed
 created: '2026-12-31'
 implemented_by: []
 amended_by: []
 superseded_by: null
 risk_surface: internal
-change_target: code
+change_target:
+- code
+- docs
 criteria: 'Given a build run in which the preparer prepared a wrong version by itself,
   for example one that looks for the text "FOLDER TOO DENSE" where the checked program
   prints "PRE-EXISTING DENSITY", and the tests were drafted again after that wrong
@@ -59,9 +61,21 @@ criteria: 'Given a build run in which the preparer prepared a wrong version by i
 depends_on:
 - DK-900b-1
 covered_by: []
-doc_links: []
+doc_links:
+- path: docs/architecture/adrs/ADR-081-wrong-version-pins-replay-replacements-per-work.md
+  relationship: describes
+  status: exists
+- path: docs/architecture/adrs/ADR-082-declared-replacement-wins-over-pin-and-preparer.md
+  relationship: describes
+  status: exists
+- path: docs/reference/wrong-version-pins.md
+  relationship: modifies
+  status: exists
+- path: docs/reference/wrong-version-runs.md
+  relationship: describes
+  status: exists
 assigned_agent: python-coder
-estimated_complexity: S
+estimated_complexity: L
 test_intent:
 - clause: the run clears the stored form of this one wrong version with the existing
     reset command for that work and name, before any further request for new tests.
@@ -107,3 +121,58 @@ test_intent:
   needs_test: true
   reason: The requested requirement has an observable outcome.
 notes: 'Repairs or overlaps: DK-900b-1, DK-900b-1-vii, TQ-500g-1-xvi.'
+declared_files:
+- path: kernel/graphs/build_run/gate_steps.py
+  state: existing
+- path: kernel/graphs/build_run/state.py
+  state: existing
+- path: kernel/graphs/build_run/author_steps.py
+  state: existing
+- path: kernel/graphs/build_run/finish_steps.py
+  state: existing
+- path: kernel/standalone_agent/families/review/breaker.py
+  state: existing
+- path: scripts/build_orchestration/wrong_version_writer.py
+  state: existing
+- path: scripts/build_orchestration/_wvp_store.py
+  state: existing
+- path: scripts/build_orchestration/_wvp_plan.py
+  state: existing
+- path: docs/reference/wrong-version-pins.md
+  state: existing
+- path: kernel/graphs/build_run/re_preparation/__init__.py
+  state: to_be_created
+- path: scripts/build_phases_graph_runs.py
+  state: existing
+- path: config/package_boundary.json
+  state: existing
+it_requirements:
+- Must reuse the existing wrong-version reset command (TQ-500g-1-xvi) and the stored form defined by ADR-081
+  and ADR-082; no second clearing or storage mechanism may be added.
+- 'Exception to TQ-500g-1-xvi, stated here: TQ-500g-1-xvi states that no step other than the operator''s
+  command clears a stored wrong version. This requirement allows exactly one exception: the build run
+  may discard a wrong version that it prepared itself, through the existing reset command, once per wrong
+  version in a run, and only after that wrong version went unnoticed twice. TQ-500g-1-xvi receives an
+  amended_by entry pointing to DK-900b-1-xvi in the same pull request.'
+- 'The exception must not widen: the build run must not clear any wrong version that the operator or the
+  requirement supplied, any wrong version the tests noticed, or any wrong version that has already been
+  discarded once in this run. Every other rule of TQ-500g-1-xvi stays in force unchanged.'
+- When the build run triggers the reset under this exception, the protocol record of the clearing must
+  name the build run as the trigger and must not name the operator. A clearing by the operator's own command
+  must keep naming the operator.
+- The re-preparation decision must be driven by per-wrong-version state recorded for the run, so that
+  the at-most-once limit holds per wrong version across repeated checks and resumed runs.
+- Eligibility must be derived from data on the wrong version (prepared by the run versus replacement written
+  in the requirement), never from a hard-coded name or id.
+- 'The clear-and-prepare-again step must be idempotent: a repeat evaluation after it has happened must
+  not clear or prepare the same wrong version a third time.'
+- A failure of the reset or of the second preparation must be surfaced per the project error handling
+  policy and must never cause the wrong version to be recorded as noticed.
+- Must log each re-preparation, and each decision not to re-prepare with its reason, at appropriate severity
+  levels.
+- The question to the person must carry both the first and the new alteration in full, as text a reader
+  can compare.
+- Must not change existing time limits or the old workflow scripts, and must not break existing public
+  signatures of the build run.
+- The new logic lives in the new re_preparation module and is registered in the install script and the
+  package boundary config, because gate_steps.py is over the size limit and the build_run folder is full.
