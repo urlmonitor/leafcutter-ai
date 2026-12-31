@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -219,3 +219,14 @@ notes: |
 
   The repository key (BO-4500c-4-v) is covered by the same rule: the shipped default names none,
   and an install sets its own when it wants the REST fallback to skip the origin-remote parse.
+
+  BUILT 2026-12-31 (fast lane, finished by hand): no production code was needed. The step already
+  reads github_delivery.account and the shipped default names none. The run halted because the
+  coder may not delete tests; the two old account tests were removed by hand, as it_requirements
+  asks. WRONG-VERSION RUN NOT DONE: by the user's standing decision for this work (the safety layer
+  flags account-weakening alterations), an independent review of the tests replaced it. Its four
+  gaps were closed: the built-layout test now asks the deployed step's own reader, the
+  old-assertions test checks what the context-file tests assert, the key-dropping copy must
+  still open a review, and the no-key install keeps an empty github_delivery block.
+  .agents/agents/pull-request/PROJECT_CONTEXT.md still names this repository's account; the
+  pointer that replaces it is BO-4500c-5-viii.
