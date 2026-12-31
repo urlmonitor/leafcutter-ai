@@ -33,16 +33,16 @@ def _refused(tmp_path, install_root, monkeypatch, answer):
     return store, caught.value, failed
 
 
-@pytest.mark.parametrize("answer", [_NO_KEYS, _WRONG_FILE])
+@pytest.mark.parametrize(("answer", "calls"), [(_NO_KEYS, 2), (_WRONG_FILE, 1)])
 def test_a_refused_answer_and_its_reason_are_kept_in_the_step_record(
-        tmp_path, deployed, monkeypatch, answer):  # noqa: F811
+        tmp_path, deployed, monkeypatch, answer, calls):  # noqa: F811
     # covers: DK-900b-2-iv
     # angle: criterion
     store, error, failed = _refused(tmp_path, deployed, monkeypatch, answer)
-    assert len(failed) == 1
-    output = failed[0].output
-    assert output["refused_answer"] == answer
-    assert output["refused_because"] == str(error)
+    assert len(failed) == calls, "an incomplete answer is asked for once more (DK-900b-2-ix)"
+    for step in failed:
+        assert step.output["refused_answer"] == answer
+        assert step.output["refused_because"] == str(error)
     published = tmp_path / f"consumer for {build.CODER}" / "results"
     assert not published.exists() or not build.published(published)
     assert runtime.completed_step(store, support.BUILD, "implement") is None

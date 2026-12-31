@@ -152,10 +152,10 @@ def test_a_second_damaged_answer_stops_without_a_third_call(
 
 @pytest.mark.parametrize(("answer", "raised"), [
     ("no object here", OutputRejectedError),
-    (json.dumps({"nope": 1}), OutputRejectedError),
+    (build.reply(build.CODER, {"src/other.py": build.code_text()}), OutputRejectedError),
     ({"is_error": True, "result": "boom"}, ProviderUnavailableError),
     ("I cannot do {this} without the file.", OutputRejectedError),
-], ids=["no-object", "wrong-object", "provider-error", "prose-with-a-stray-brace"])
+], ids=["no-object", "undeclared-file", "provider-error", "prose-with-a-stray-brace"])
 def test_other_refusals_are_not_asked_for_again(
         tmp_path, deployed, monkeypatch, answer, raised):  # noqa: F811
     # covers: DK-900b-2-v

@@ -245,9 +245,10 @@ def run_model_step_once(
 ) -> StepRun:
     """Run one model step and record it; an attempt already completed is not repeated.
 
-    An answer refused as damaged JSON is asked for once more: the same step and settings, the
-    same wanted attempt, a new call record and the one further key refused_answer. A second
-    refusal, any other refusal, a cancelled run or a context over the allowance ends it.
+    An answer refused as damaged, incomplete or for what its files hold (repeated_step decides) is
+    asked for once more: same step, settings and wanted attempt, a new call record and the one
+    further key refused_answer. A second refusal, any other refusal, a cancelled run or a context
+    over the allowance ends it.
 
     Returns:
         StepRun: Its `output` holds the specialist's payload and the folder of its proposals.

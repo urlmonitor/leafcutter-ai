@@ -37,8 +37,9 @@ class OutputRejectedError(StandaloneAgentError):
     what the call cost when a provider had already answered. ``damaged_json`` says what was
     wrong (the parser's message, the position and the text around it) when the answer held a
     JSON object but could not be read; it is None for every other refusal. ``content_findings``
-    holds the reasons when a role's own check refused the proposed files for what they hold;
-    it is None for every other refusal, and "" where such a check could not be completed.
+    holds the reasons when a role's own check refused the proposed files for what they hold, or
+    a build step's answer because it is incomplete; it is None for every other refusal, and ""
+    where such a check could not be completed.
     """
 
     usage: Sequence[Any] = ()
@@ -108,9 +109,25 @@ def fail_output_rejected(message: str, damaged_json: str | None = None) -> NoRet
     raise error
 
 
+def fail_answer_incomplete(message: str, findings: str | None = None) -> NoReturn:
+    """Refuse an answer that lacks something or whose parts do not fit together.
+
+    A model step whose answer is refused this way is asked once more and told the findings.
+
+    Args:
+        message: Human-readable reason the answer was refused.
+        findings: What the model is told; None tells it the message.
+    """
+    error = OutputRejectedError(message)
+    error.content_findings = findings or message
+    raise error
+
+
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-31 [python-coder]: fail_answer_incomplete(), the refusal of an incomplete answer of
+#   a build step, which is asked for once more. (#DK-900b-2-ix)
 # - 2026-12-29 [python-coder]: OutputRejectedError keeps content_findings, the reasons a
 #   role's check refused proposed files for what they hold. (#DK-900b-2-vii)
 # - 2026-12-28 [python-coder]: OutputRejectedError keeps damaged_json, what was wrong with an

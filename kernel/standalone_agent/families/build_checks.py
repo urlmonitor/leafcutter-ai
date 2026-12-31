@@ -12,6 +12,8 @@ ARCHITECTURE: Called by kernel.standalone_agent.runner.validate_candidate throug
     the criterion's covers tag, because the wrong-version runs find a test by it, and has the
     plain form, because vitest counts a file as passed whose tests are skipped.
     BO-3500e-3: a page is prose: it is not parsed and need not name the criterion.
+    DK-900b-2-ix: a file that lacks something is refused as incomplete, so its step is asked
+    once more; a forbidden path, a claimed run and a disallowed test call are not.
 """
 
 # criterion: BO-3500e-1
@@ -23,7 +25,7 @@ import ast
 import re
 from typing import Any
 
-from kernel.standalone_agent.errors import fail_output_rejected
+from kernel.standalone_agent.errors import fail_answer_incomplete, fail_output_rejected
 from kernel.standalone_agent.families import profiles
 from kernel.standalone_agent.families.admitted import AdmittedRun, Candidate
 from kernel.standalone_agent.families.build_case import BuildCase, designed_folders
@@ -198,60 +200,69 @@ def _check_path(admitted: AdmittedRun, name: str) -> None:
     _in_scope(admitted, name)
 
 
-def _check_web_test(name: str, text: str, ac: str) -> None:
-    """Require plain, tagged vitest tests, so that each one runs and is found by the gates."""
+def _web_test_lacks(name: str, text: str, ac: str) -> str | None:
+    """Require plain, tagged vitest tests, so that each one runs and is found by the gates.
+
+    Returns what is missing; a call of a form that is not allowed is refused at once.
+    """
     fault = _not_plain(text)
     if fault is not None:
         fail_output_rejected(f"Proposal {name}, {fault}")
     if not web_test_calls(text):
-        fail_output_rejected(f"Proposal {name} defines no vitest test")
+        return f"Proposal {name} defines no vitest test"
     if _untagged_web_test(text, ac):
-        fail_output_rejected(f"Proposal {name} has a test without the tag '// covers: {ac}'")
+        return f"Proposal {name} has a test without the tag '// covers: {ac}'"
+    return None
 
 
-def _check_content(admitted: AdmittedRun, name: str, text: object) -> None:
-    """Require content linked to the criterion and, by the producer, valid Python or vitest."""
+def _lacks(admitted: AdmittedRun, name: str, text: object) -> str | None:
+    """Say what a file lacks: text, the criterion's id or, by the producer, valid code and a test."""
     ac = admitted.detail.ac
     if writes_page(admitted.detail.producer):
         if not isinstance(text, str) or not text.strip():
-            fail_output_rejected(f"Proposal {name} is empty")
-        return
+            return f"Proposal {name} is empty"
+        return None
     if not isinstance(text, str) or not _names_criterion(text, ac):
-        fail_output_rejected(f"Proposal {name} is not linked to {ac}")
+        return f"Proposal {name} is not linked to {ac}"
     new_test = admitted.profile.writes == "new-tests"
     if not writes_python(admitted.detail.producer):
-        if new_test:
-            _check_web_test(name, text, ac)
-        return
+        return _web_test_lacks(name, text, ac) if new_test else None
     try:
         tree = parse_python(text)
     except PARSE_ERRORS as exc:
-        fail_output_rejected(f"Proposal {name} is not valid Python: {type(exc).__name__}")
-    if new_test and not defines_test(tree):
-        fail_output_rejected(f"Proposal {name} defines no test")
+        return f"Proposal {name} is not valid Python: {type(exc).__name__}"
+    return f"Proposal {name} defines no test" if new_test and not defines_test(tree) else None
 
 
 def check(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) -> None:
     """Check the whole proposed batch against the role's boundaries before any write.
 
+    Every path is checked before any content, so that an answer that names a forbidden place is
+    never asked for again; all incomplete files are named at once.
+
     Raises:
         OutputRejectedError: On an unobserved run claim, a manifest that disagrees with the
             files, a path or destination outside the role's scope, or content unlinked to the
-            criterion.
+            criterion. An answer that only lacks something carries content_findings.
     """
     profile, case = admitted.profile, admitted.detail
     payload: dict[str, Any] = dict(candidate.result.output_payload or {})
     evidence = payload.get(profile.evidence_key) or {}
     if evidence.get("available") is not False or evidence.get("report") or evidence.get("summary"):
         fail_output_rejected("No run was observed, so no execution evidence may be claimed")
-    if profile.needs_supplied_tests and sorted(payload.get("consumed_tests", [])) != sorted(
-            case.supplied_tests):
-        fail_output_rejected("consumed_tests must name exactly the supplied tests")
     if sorted(result_files) != sorted(item.filename for item in candidate.proposals):
         fail_output_rejected("The result and the proposed files disagree")
     for item in candidate.proposals:
         _check_path(admitted, item.filename)
-        _check_content(admitted, item.filename, item.data)
+    if profile.needs_supplied_tests and sorted(payload.get("consumed_tests", [])) != sorted(
+            case.supplied_tests):
+        fail_answer_incomplete(
+            "consumed_tests must name exactly the supplied tests",
+            f"consumed_tests must name exactly the supplied tests: {sorted(case.supplied_tests)}")
+    faults = [fault for item in candidate.proposals
+              if (fault := _lacks(admitted, item.filename, item.data))]
+    if faults:
+        fail_answer_incomplete(faults[0], "\n".join(faults))
 
 
 # ====================================================================
@@ -270,4 +281,6 @@ def check(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) 
 # - 2026-12-30 [python-coder]: A type import of vitest is allowed; a variable named like a test
 #   call is refused by its name. (#BO-3500e-2)
 # - 2026-12-30 [python-coder]: The rules of a page proposal. (#BO-3500e-3)
+# - 2026-12-31 [python-coder]: What an answer lacks is refused as incomplete, after every path
+#   was checked, so the step is asked once more. (#DK-900b-2-ix)
 # ====================================================================

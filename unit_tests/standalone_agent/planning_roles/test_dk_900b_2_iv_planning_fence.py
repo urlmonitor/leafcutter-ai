@@ -19,9 +19,9 @@ _WRAPS = (
 
 _PLANNING = json.dumps({"output": {"files": ["a.yaml"]}, "contents": {"a.yaml": "x: 1\n"}})
 _BA = json.dumps({"criteria": [
-    {"node": "N1", "title": "T", "given": "g.", "when": "w", "then": "t"}]})
+    {"node": "N1", "title": "T", "given": "g.", "when": "w", "then": ["t"]}]})
 _FLOWLESS = json.dumps({"criteria": [
-    {"key": "a", "under": "", "title": "T", "given": "g", "when": "w", "then": "t",
+    {"key": "a", "under": "", "title": "T", "given": "g", "when": "w", "then": ["t"],
      "relates_to": []}]})
 
 

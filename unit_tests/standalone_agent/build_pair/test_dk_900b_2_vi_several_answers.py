@@ -94,7 +94,8 @@ def test_a_text_of_the_wrong_shape_before_a_remark_is_kept(
     wrong = json.dumps({"files": [build.TARGET]})
     _process(monkeypatch, _text(wrong), _text(REMARK, 2), _as_text_only(result=REMARK))
 
-    step, _ = _refused(tmp_path, deployed, OutputRejectedError)
+    # text without the outer parts is asked for once more (DK-900b-2-ix)
+    step, _ = _refused(tmp_path, deployed, OutputRejectedError, calls=2)
 
     assert step.output["refused_answer"] == wrong
     assert step.output["other_answers"] == [{"answer": REMARK}]

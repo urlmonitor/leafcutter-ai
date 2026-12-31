@@ -7,71 +7,21 @@ replaced, so no model is called.
 """
 from __future__ import annotations
 
-import json
-import subprocess
-from pathlib import Path
-from types import SimpleNamespace
-
 import jsonschema
 import pytest
 
-from kernel.standalone_agent import runner
-from kernel.standalone_agent.ba import claude_host
-from kernel.standalone_agent.errors import OutputRejectedError
 from unit_tests.standalone_agent.dk_900d_1_ii._flowless_support import (
-    PARENT, SEVEN_KEYS, answer, assignment_of, entry, load, put, run_once, yamls,
+    PARENT, SEVEN_KEYS, answer, entry, form_entry, load, put, run_claude, run_once, shape_of, yamls,
 )
 
 pytestmark = pytest.mark.shared_layout_mutator
 
-SONNET = "claude-sonnet-5-5"
 FORMS = ("without-a-flow", "with-a-flow")
 CHILD = f"{PARENT}-1"
 
 
-def _entry(form, name, **over):
-    if form == "without-a-flow":
-        return entry(name, **over)
-    return {"node": name, "title": f"Title {name}", "given": f"given {name}",
-            "when": f"when {name}", "then": f"then {name}", **over}
-
-
 def _good(form):
-    return {"criteria": [_entry(form, "detail"), _entry(form, "notify")]}
-
-
-def _run(deployed, workspace, tmp_path, monkeypatch, form, given, **result):
-    """Run the assignment with one tool answer of the process; return refusal, folder and calls."""
-    counts = {"input_tokens": 5, "output_tokens": 40}
-    ending = {"type": "result", "subtype": "success", "is_error": False, "num_turns": 2,
-              "permission_denials": [], "result": "Done.", "structured_output": given,
-              "usage": counts, "modelUsage": {SONNET: {}}, **result}
-    lines = [{"type": "assistant", "message": {"id": "m1", "model": SONNET, "usage": counts, "content": [
-        {"type": "tool_use", "id": "t1", "name": "StructuredOutput", "input": given}]}}, ending]
-    calls = []
-
-    def run(argv, **_kwargs):
-        system = Path(argv[argv.index("--system-prompt-file") + 1]).read_text("utf-8")
-        calls.append(SimpleNamespace(argv=argv, system=system))
-        return subprocess.CompletedProcess(argv, 0, "\n".join(map(json.dumps, lines)), "")
-
-    monkeypatch.setattr(claude_host, "find_claude", lambda: "claude")
-    monkeypatch.setattr(claude_host, "subprocess", SimpleNamespace(
-        run=run, TimeoutExpired=subprocess.TimeoutExpired))
-    out, refusal = workspace / "results" / tmp_path.name, None
-    try:
-        runner.run_assignment(
-            assignment_of(workspace, flowless=form == "without-a-flow"), workspace=workspace,
-            install_root=deployed, output_dir=out, provider="claude")
-    except OutputRejectedError as exc:
-        refusal = exc
-    return SimpleNamespace(refusal=refusal, out=out, calls=calls)
-
-
-def _shape(run):
-    argv = run.calls[0].argv
-    assert "--json-schema" in argv, "Claude was not given the shape of the answer"
-    return json.loads(argv[argv.index("--json-schema") + 1])
+    return {"criteria": [form_entry(form, "detail"), form_entry(form, "notify")]}
 
 
 @pytest.mark.parametrize("form", FORMS)
@@ -79,12 +29,12 @@ def test_the_analyst_answers_in_the_shape_it_was_given(
         form, deployed, workspace, tmp_path, monkeypatch):
     # covers: DK-900b-2-viii
     # angle: reachability
-    run = _run(deployed, workspace, tmp_path, monkeypatch, form, _good(form))
+    run = run_claude(deployed, workspace, tmp_path, monkeypatch, form, _good(form))
 
     keys = set(SEVEN_KEYS) if form == "without-a-flow" else {"node", "title", "given", "when", "then"}
-    assert set(_shape(run)["properties"]["criteria"]["items"]["required"]) == keys
+    assert set(shape_of(run)["properties"]["criteria"]["items"]["required"]) == keys
     if form == "without-a-flow":  # named last, the real model left it out every time
-        required = _shape(run)["properties"]["criteria"]["items"]["required"]
+        required = shape_of(run)["properties"]["criteria"]["items"]["required"]
         assert required.index("relates_to") < required.index("title")
     assert "StructuredOutput" in run.calls[0].system
     assert "Return only a JSON object" not in run.calls[0].system
@@ -95,16 +45,16 @@ def test_the_analyst_answers_in_the_shape_it_was_given(
 
 def _faulty(form):
     """Answers our own checks refuse for their form, each with one fault."""
-    good = _entry(form, "detail")
+    good = form_entry(form, "detail")
     entries = [{key: value for key, value in good.items() if key != gone} for gone in good]
-    entries += [{**good, "extra": "x"}, {**good, "then": "  "}, {**good, "when": "a\nb"},
+    entries += [{**good, "extra": "x"}, {**good, "then": ["  "]}, {**good, "when": "a\nb"},
                 {**good, "title": "t" * 2001}, {**good, "given": 7}]
     if form == "without-a-flow":
         entries += [{**good, "relates_to": "UXP-1"}, {**good, "relates_to": ["UXP-999z"]}]
         return [*({"criteria": [item]} for item in entries), {"criteria": []}, {"other": []}]
-    other = _entry(form, "notify")
+    other = form_entry(form, "notify")
     return [*({"criteria": [item, other]} for item in entries),
-            {"criteria": [_entry(form, "unknown"), other]}, {"criteria": [good]}, {"other": []}]
+            {"criteria": [form_entry(form, "unknown"), other]}, {"criteria": [good]}, {"other": []}]
 
 
 @pytest.mark.parametrize("form", FORMS)
@@ -113,12 +63,12 @@ def test_the_shape_refuses_what_our_own_checks_refuse(
     # covers: DK-900b-2-viii
     # angle: discrimination
     put(workspace, CHILD, "L2", "Stored child")
-    shape = _shape(_run(deployed, workspace, tmp_path, monkeypatch, form, _good(form)))
+    shape = shape_of(run_claude(deployed, workspace, tmp_path, monkeypatch, form, _good(form)))
     judge = jsonschema.Draft7Validator(shape)
 
     assert judge.is_valid(_good(form))
     if form == "without-a-flow":
-        assert judge.is_valid({"criteria": [_entry(form, "a", under=CHILD, relates=[PARENT, CHILD])]})
+        assert judge.is_valid({"criteria": [form_entry(form, "a", under=CHILD, relates=[PARENT, CHILD])]})
     assert [bad for bad in _faulty(form) if judge.is_valid(bad)] == []
 
 
@@ -130,7 +80,7 @@ def test_an_answer_that_still_lacks_a_key_is_refused_and_not_filled_in(
     given = _good(form)
     del given["criteria"][0]["relates_to" if form == "without-a-flow" else "title"]
 
-    run = _run(deployed, workspace, tmp_path, monkeypatch, form, given)
+    run = run_claude(deployed, workspace, tmp_path, monkeypatch, form, given)
 
     assert "Unexpected Claude BA fields" in str(run.refusal)
     assert (len(run.calls), yamls(run.out)) == (1, [])
@@ -170,4 +120,6 @@ def test_an_entry_whose_key_is_the_parents_id_still_takes_its_own_children(
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-31 [test-writer]: New module, red first. (#DK-900b-2-viii)
+# - 2026-12-31 [test-writer]: The outcomes are a list; the replaced process moved to
+#   _flowless_support. (#DK-900b-2-x)
 # ====================================================================

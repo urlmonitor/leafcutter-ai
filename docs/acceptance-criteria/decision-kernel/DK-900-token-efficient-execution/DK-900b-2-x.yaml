@@ -1,0 +1,211 @@
+id: DK-900b-2-x
+title: The business analyst gives each outcome of a requirement as an item of its own, so that each one gets its own line and its own test
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a business analyst that runs on Claude, for a request with a flow or without one,
+  When it answers with the requirements it drafts,
+  Then the shape given to Claude asks for the outcomes as a list of at least one text,
+  And the analyst is told what one outcome is and that several must not be joined in one text,
+  And the drafted requirement shows the first outcome as its Then line and each further one as an And line of its own,
+  And an outcome that holds a comma or an "and" of its own stays one line,
+  And the test intent has one entry for each outcome line, with the clause that the requirement rule check matches to that line,
+  And an answer that gives its outcomes in any other form is refused and no file is written,
+  And a draft of the old form that a person hands back can be drafted again with one line per outcome.
+depends_on:
+  - DK-900b-2-viii
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-viii.yaml
+    relationship: related
+    status: exists
+    relevance: Gave the analyst the shape of its answer, with all outcomes in one text.
+  - path: docs/reference/test-intent.md
+    relationship: describes
+    status: exists
+    relevance: One test intent per outcome clause, and how a clause is matched to its line.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/ba/clauses.py
+    state: to_be_created
+  - path: kernel/standalone_agent/ba/claude.py
+    state: existing
+  - path: kernel/standalone_agent/ba/records.py
+    state: existing
+  - path: kernel/standalone_agent/ba/scripted.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: unit_tests/standalone_agent/dk_900d_1_ii/test_dk_900b_2_x_ba_outcome_lines.py
+    state: to_be_created
+  - path: unit_tests/standalone_agent/dk_900d_1_ii/_flowless_support.py
+    state: existing
+  - path: unit_tests/standalone_agent/dk_900d_1_ii/test_dk_900b_2_viii_ba_answer_shape.py
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/test_dk_900b_2_iv_planning_fence.py
+    state: existing
+  - path: unit_tests/standalone_agent/test_standalone_agent_live_providers.py
+    state: existing
+  - path: unit_tests/standalone_agent/test_dk_700d_3_ii_recorded_claude_boundary.py
+    state: existing
+  - path: tests/fixtures/dk_700d_3_ii_recorded_claude_boundary/recorded_response.json
+    state: existing
+it_requirements:
+  - 'clauses.py (new): Behavior (title, given, when, outcomes), the shape TEXTS, the prompt text OUTCOMES_RULE, the check read_behavior and
+    the rendering criteria_text and intent_entries. Both forms of the call use them. "then" is a list of at least one single-line text of
+    at most 2000 characters; two outcomes that differ only in spaces or closing marks are refused. No upper count: no stored rule has one.'
+  - 'With one outcome a record is the same as before. "given" and "when" stay one text: no test intent is made for them.'
+  - 'scripted.py: the then text of a flow''s acceptance scenario, or of the flow-less stand-in, is the one outcome.'
+  - 'The new module is in both lists of installed kernel files (scripts/build_phases_*.py).'
+test_intent:
+  - clause: 'the shape given to Claude asks for the outcomes as a list of at least one text'
+    needs_test: true
+    reason: A single text left the analyst no way to keep its outcomes apart.
+  - clause: 'the analyst is told what one outcome is and that several must not be joined in one text'
+    needs_test: true
+    reason: A list alone does not say when a result is one of its own.
+  - clause: 'the drafted requirement shows the first outcome as its Then line and each further one as an And line of its own'
+    needs_test: true
+    reason: Later steps read one outcome per line.
+  - clause: 'an outcome that holds a comma or an "and" of its own stays one line'
+    needs_test: true
+    reason: Code that guesses at commas would tear one result apart.
+  - clause: 'the test intent has one entry for each outcome line, with the clause that the requirement rule check matches to that line'
+    needs_test: true
+    reason: Nine outcomes with one entry got one test design.
+  - clause: 'an answer that gives its outcomes in any other form is refused and no file is written'
+    needs_test: true
+    reason: A repaired answer would hide what the analyst did not separate.
+  - clause: 'a draft of the old form that a person hands back can be drafted again with one line per outcome'
+    needs_test: true
+    reason: A paused run holds such a draft.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-31'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Seen in planning run gr-plan-98801153: a draft held about nine outcomes in one Then sentence and one test intent for all of them. The
+  rule check passes such a record, because it compares lines, not results; so only the analyst can separate them.
+  Real calls on 2026-12-31 with that run's request: a redraft of that draft gave 12 outcome lines, a fresh draft 9. In the fresh one
+  two lines still held more than one result: the shape cannot see that, a person at the gate can.
+test_spec:
+  - name: test_each_listed_outcome_is_a_line_of_its_own
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Through runner.run_assignment, with and without a flow; only the claude process is replaced. Three listed outcomes become one Then line and two And lines.'
+    proves_clause: 'the drafted requirement shows the first outcome as its Then line and each further one as an And line of its own'
+    code_file: kernel/standalone_agent/ba/clauses.py
+    convention_test_file: unit_tests/standalone_agent/dk_900d_1_ii/test_dk_900b_2_viii_ba_answer_shape.py
+    must_catch:
+      - join the outcomes in one line
+  - name: test_each_listed_outcome_is_a_line_of_its_own
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same test. The second outcome holds a comma and an and; it stays one line.'
+    proves_clause: 'an outcome that holds a comma or an "and" of its own stays one line'
+    code_file: kernel/standalone_agent/ba/clauses.py
+    convention_test_file: unit_tests/standalone_agent/dk_900d_1_ii/test_dk_900b_2_viii_ba_answer_shape.py
+    must_catch:
+      - split an outcome at its commas
+  - name: test_each_outcome_line_has_its_own_test_intent
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'Same file. The drafted record has three test intents and the rule check''s own evaluation finds nothing missing, stale or twice.'
+    proves_clause: 'the test intent has one entry for each outcome line, with the clause that the requirement rule check matches to that line'
+    code_file: kernel/standalone_agent/ba/clauses.py
+    convention_test_file: unit_tests/standalone_agent/dk_900d_1_ii/test_dk_900b_2_viii_ba_answer_shape.py
+    must_catch:
+      - one test_intent entry for all
+  - name: test_a_single_outcome_stays_one_then_line
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file. One listed outcome gives one Then line and one test intent, also when it is a long sentence.'
+    proves_clause: 'the drafted requirement shows the first outcome as its Then line and each further one as an And line of its own'
+    code_file: kernel/standalone_agent/ba/clauses.py
+    convention_test_file: unit_tests/standalone_agent/dk_900d_1_ii/test_dk_900b_2_viii_ba_answer_shape.py
+    must_catch:
+      - split an outcome at its commas
+  - name: test_the_analyst_is_told_what_one_outcome_is
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Same file. The system text of the started process says that then is a list, what one outcome is and that several must not be joined.'
+    proves_clause: 'the analyst is told what one outcome is and that several must not be joined in one text'
+    code_file: kernel/standalone_agent/ba/clauses.py
+    convention_test_file: unit_tests/standalone_agent/dk_900d_1_ii/test_dk_900b_2_viii_ba_answer_shape.py
+    must_catch:
+      - leave the rule about one outcome out of a prompt
+  - name: test_any_other_form_of_the_outcomes_is_refused_and_not_repaired
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. For ten faulty forms of the outcomes: the shape accepts the list and refuses one text, an empty list, a blank, two-line, too long or repeated item.'
+    proves_clause: 'the shape given to Claude asks for the outcomes as a list of at least one text'
+    code_file: kernel/standalone_agent/ba/clauses.py
+    convention_test_file: unit_tests/standalone_agent/dk_900d_1_ii/test_dk_900b_2_viii_ba_answer_shape.py
+    must_catch:
+      - allow one text as the outcomes in the shape
+  - name: test_any_other_form_of_the_outcomes_is_refused_and_not_repaired
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same test. Our own check refuses each faulty form after one call and no file is written, also the two the shape cannot see: only a closing mark, and two outcomes that differ only in spaces or marks.'
+    proves_clause: 'an answer that gives its outcomes in any other form is refused and no file is written'
+    code_file: kernel/standalone_agent/ba/clauses.py
+    convention_test_file: unit_tests/standalone_agent/dk_900d_1_ii/test_dk_900b_2_viii_ba_answer_shape.py
+    must_catch:
+      - take one text as the only outcome
+      - drop a repeated outcome without a word
+  - name: test_a_draft_of_the_old_form_is_redrafted_with_one_line_per_outcome
+    target_dir: unit_tests/standalone_agent/dk_900d_1_ii/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. The goal holds feedback and a draft with one Then sentence; the draft reaches the analyst unchanged and the listed answer becomes three lines.'
+    proves_clause: 'a draft of the old form that a person hands back can be drafted again with one line per outcome'
+    code_file: kernel/standalone_agent/ba/claude.py
+    convention_test_file: unit_tests/standalone_agent/dk_900d_1_ii/test_dk_900b_2_viii_ba_answer_shape.py
+    must_catch:
+      - join the outcomes in one line
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-31'
+test_design_opened_files:
+  - kernel/standalone_agent/ba/claude.py
+  - kernel/standalone_agent/ba/records.py
+  - kernel/standalone_agent/ba/scripted.py
+  - scripts/ac_store/_test_intent.py
+  - scripts/ac_store/_rc_test_intent.py
+  - unit_tests/standalone_agent/dk_900d_1_ii/_flowless_support.py
+  - unit_tests/standalone_agent/dk_900d_1_ii/test_dk_900b_2_viii_ba_answer_shape.py

@@ -57,6 +57,10 @@ remark follows it, as long as it is the only valid one and the tool was not used
 A4.3 A call that ends without an answer of that shape is a refused answer, not an unavailable
 provider, also when the tool refused the answer and only text without a valid answer followed. Every
 answer of the call, the tool's error and the usage are kept, and the step is not asked again by itself.
+*Since 2026-12-31 there is one exception,
+[DK-900b-2-ix](../../../../acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-ix.yaml):
+a build step that answered with text only, without `output` or `contents`, is asked once more, because
+the tool had told it nothing.*
 
 A4.4 The schemas MUST stay plain JSON Schema files that name no provider. Only the hand-over is
 Claude's and lives in the Claude adapter, so another provider can use the same shapes its own way.

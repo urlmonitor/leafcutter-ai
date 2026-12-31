@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+from kernel.standalone_agent.ba.clauses import Behavior, criteria_text, intent_entries
 from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
 from kernel.standalone_agent.flow_resolution import FlowContext, FlowNode
 from kernel.standalone_agent.parent_lookup import ParentMeta, RequestDetail
@@ -33,20 +34,6 @@ _MAX_SUFFIX = 20
 
 
 @dataclass(frozen=True)
-class Behavior:
-    """One resolved title and Given/When/Then clause set for one flow node.
-
-    The source is deliberately opaque to this module: kernel.standalone_agent.ba.scripted
-    builds one from the flow's own acceptance_scenarios; kernel.standalone_agent.ba.claude
-    builds one from a live provider's response. Neither is privileged by this renderer.
-    """
-
-    title: str
-    clauses: dict[str, str]
-    """given/when/then, each a nonempty single-line string."""
-
-
-@dataclass(frozen=True)
 class Proposal:
     """One proposed AC file: its target filename and its full record."""
 
@@ -57,18 +44,6 @@ class Proposal:
 def _today() -> str:
     """Return today's UTC date as YYYY-MM-DD."""
     return datetime.now(timezone.utc).date().isoformat()
-
-
-def _criteria_text(clauses: dict[str, str], fallback: str) -> str:
-    """Build a Given/When/Then criteria body from a resolved behavior's clauses."""
-    lines = []
-    if clauses.get("given"):
-        lines.append(f"Given {clauses['given'].strip()},")
-    if clauses.get("when"):
-        lines.append(f"When {clauses['when'].strip()},")
-    if clauses.get("then"):
-        lines.append(f"Then {clauses['then'].strip()}.")
-    return "\n".join(lines) if lines else fallback
 
 
 def _assigned_agent(parent: ParentMeta) -> str:
@@ -98,11 +73,10 @@ def _common_record(
     created: str, doc_links: list[dict[str, str]], reason: str,
 ) -> dict[str, object]:
     """Build the fields every proposed record shares, in the order a record has always had."""
-    title = behavior.title
     return {
         "id": ac_id,
         "origin_agent": "business-analyst",
-        "title": title,
+        "title": behavior.title,
         "level": level,
         "component": parent.component,
         "components": parent.components,
@@ -117,17 +91,13 @@ def _common_record(
         "superseded_by": None,
         "risk_surface": "internal",
         "change_target": "code",
-        "criteria": _criteria_text(behavior.clauses, title),
+        "criteria": criteria_text(behavior),
         "depends_on": depends_on,
         "covered_by": [],
         "doc_links": doc_links,
         "assigned_agent": _assigned_agent(parent),
         "estimated_complexity": "S",
-        "test_intent": [{
-            "clause": behavior.clauses.get("then", title).strip().rstrip(".") + ".",
-            "needs_test": True,
-            "reason": reason,
-        }],
+        "test_intent": intent_entries(behavior, reason),
     }
 
 
@@ -287,7 +257,7 @@ def render_request(entries: list[dict[str, Any]], detail: RequestDetail) -> list
     the parent's own id is meant directly below the parent, like one with an empty place.
 
     Args:
-        entries: The checked answer entries (key, under, title, given, when, then, relates_to).
+        entries: The checked answer entries (key, under, relates_to and the behavior).
         detail: The parent, its stored children and the stored records the request names.
 
     Returns:
@@ -328,9 +298,8 @@ def render_request(entries: list[dict[str, Any]], detail: RequestDetail) -> list
                 fail_output_rejected(f"Too many new requirements below {above}")
             highest[above] = number
             level, ac_id = "L3", f"{above}-{_roman(number)}"
-        behavior = Behavior(entry["title"], {k: entry[k] for k in ("given", "when", "then")})
         record = _request_record(
-            ac_id=ac_id, level=level, behavior=behavior, parent=parent, above=above,
+            ac_id=ac_id, level=level, behavior=entry["behavior"], parent=parent, above=above,
             relates=relates, created=created,
         )
         records[ac_id] = record
@@ -382,4 +351,6 @@ def check_request_links(records: dict[str, dict], detail: RequestDetail) -> None
 #   render_request / check_request_links for an assignment without a flow. (#DK-900d-1-ii)
 # - 2026-12-31 [python-coder]: The parent's own id as the place means directly below it.
 #   (#DK-900b-2-viii)
+# - 2026-12-31 [python-coder]: One criteria line and one test intent per outcome; Behavior and
+#   the texts are in clauses. (#DK-900b-2-x)
 # ====================================================================
