@@ -276,9 +276,10 @@ async function branchGuardRefusal(authoringWorktreePath, filesNoun, commitNoun, 
   let cause = "unknown error during branch check";
   try {
     if (!authoringWorktreePath) throw new Error("no authoring workspace path to anchor the branch check");
+    const branchCheckCmd = `git -C ${makerQuote(authoringWorktreePath)} branch --show-current`;
     const raw = await agent(
       `Run the following command and return its raw stdout output:\n` +
-      `git -C ${makerQuote(authoringWorktreePath)} branch --show-current\n` +
+      `${branchCheckCmd}\n` +
       `Return JSON: { "output": "<raw stdout line>", "exit_code": <number> }`,
       { agentType: "status-checker", label: "branch-check" }
     );
@@ -635,24 +636,15 @@ async function deliverAuthoringBranch(authoringBranch, authoringWorktreePath, al
   let pushResult;
   try {
     pushResult = await agent(
-      `You are delivering an AC authoring session. The user has already given final approval — ` +
-      `do NOT ask for another confirmation.\n\n` +
-      `TASK: Send the authoring branch for review by running the shared review step once.\n\n` +
+      `Dispatched by a route: the route's own gate has been passed.\n\n` +
       `Branch: ${authoringBranch}\n` +
       `Workspace: ${workspace}\n\n` +
-      `Step 1 — Write the two texts below, exactly as given (without the marker lines), each to its ` +
-      `own temporary file in a scratch location outside the tracked tree (for example under the system ` +
-      `temporary directory). Call them <title-file> and <body-file>.\n\n` +
+      `Write the title text and the description text below, exactly as given (without the marker lines), ` +
+      `each to its own file in a scratch location outside the tracked tree, then deliver the branch for ` +
+      `review through the shared review step with those two files. Relay the step's answer unchanged in ` +
+      `your {status, review_answer, earlier_answers} envelope. Do not retry the step.\n\n` +
       `BEGIN-PR-TITLE\n${prTitle}\nEND-PR-TITLE\n\n` +
       `BEGIN-PR-BODY\n${prBody}\nEND-PR-BODY\n\n` +
-      `Step 2 — Run the shared review step exactly once:\n` +
-      `python3 "{{config.output_root}}/scripts/open_pr.py" --workspace ${makerQuote(workspace)} ` +
-      `--title-file "<title-file>" --body-file "<body-file>"\n\n` +
-      `Step 3 — The step prints one JSON answer. Reply with exactly this JSON and nothing else:\n` +
-      `  { "status": "ok", "review_answer": <the step's answer, unchanged>, "earlier_answers": [] }\n` +
-      `Relay the answer verbatim: do not edit, summarise or reinterpret it, and do not retry or work ` +
-      `around a refused or failed answer. If the step cannot be run, reply with ` +
-      `{ "status": "blocker", "message": "<why>" }.\n\n` +
       `IMPORTANT: Do NOT add a sign-off to any ticket file — there is no ticket in this flow.`,
       { agentType: "pull-request", label: "deliver-authoring-branch" }
     );

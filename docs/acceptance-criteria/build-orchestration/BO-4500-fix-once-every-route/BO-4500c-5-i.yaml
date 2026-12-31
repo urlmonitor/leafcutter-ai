@@ -241,3 +241,11 @@ notes: |
   of the tests replaced it, and its gaps were closed with tests in
   unit_tests/workflows/test_bo4500c_5_i_plan_feature_delivery.py and
   test_bo4500c_5_i_route_delivery.py.
+  REVISED 2026-12-31: the first build handed the pull-request agent a literal open_pr.py command
+  line, which the BO-4300a-1-ia lint (ADR-070 2.4: a specialist is asked for its outcome, never
+  a command line) failed in CI. By the user's decision BO-4500c-5-v was built first, so the
+  pull-request agent itself runs the step; the dispatch now states the route line "Dispatched by
+  a route: the route's own gate has been passed.", gives the branch, the workspace and the
+  composed title and description, and asks for delivery through the shared review step with no
+  command line. The branch check's git command is held in a variable again, as on main (that
+  status-checker dispatch is the pre-existing KI-BO-20260927 site).

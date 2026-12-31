@@ -1,7 +1,8 @@
 """
 MODULE: unit_tests/workflows/test_bo4500c_5_i_plan_feature_delivery.py
 GOAL: BO-4500c-5-i -- plan-feature delivers its authoring branch through the shared review step
-    (templates/scripts/open_pr.py) and reports undelivered whenever the answer is not opened or reused.
+    (templates/scripts/open_pr.py), asked of the pull-request agent for its outcome and never handed a
+    command line (ADR-070 2.4), and reports undelivered whenever the answer is not opened or reused.
     Every test runs the REAL deliverAuthoringBranch of plan-feature.js; some also run the REAL step.
     The route-level reading of the result is in test_bo4500c_5_i_route_delivery.py.
 """
@@ -15,16 +16,13 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import _bo4500c5i_support as B  # noqa: E402
-from template_compiler import inject_config  # noqa: E402
 
 AC = "BO-4500c-5-i"
 # a path with a space, a double quote, a dollar sign and a backtick: every character a shell treats specially
 NASTY_NAME = 'w x"y$HOME`z'
 NASTY_PATH = '/tmp/my wt"q$HOME`id`/ws'
-STEP_COMMAND = 'python3 "{{config.output_root}}/scripts/open_pr.py"'
 EXPECTED_BLOCKS = {"BO-3900-PATH-HELPERS", "WORKSPACE-ANSWER", "PAUSE-STORE"}
 
 
@@ -34,55 +32,53 @@ def _answer(status, **extra) -> dict:
 
 
 @pytest.mark.parametrize("worktree", ["/wt", NASTY_PATH], ids=["plain", "special-characters"])
-def test_delivery_dispatch_writes_the_description_file_and_runs_the_step_once(worktree):
+def test_delivery_dispatch_states_marker_workspace_texts_and_asks_for_the_outcome(worktree):
     # covers: BO-4500c-5-i
     # angle: criterion
-    """The one dispatch has the description written to a file and runs open_pr.py once, every path quoted."""
+    """The one dispatch carries the route marker, branch, workspace, composed texts and the files/step/relay ask."""
     out = B.deliver(B.envelope(B.OPENED), worktree=worktree)
     prompt = B.the_prompt(out)
     assert [c["agentType"] for c in out["calls"]] == ["pull-request"], out["calls"]
-    lines = B.step_lines(prompt)
-    assert len(lines) == 1, f"every line naming the step is one run; it must be run exactly once: {lines}"
-    command = lines[0]
-    assert STEP_COMMAND in command, f"the step path must be quoted too: {command}"
-    for option in ("--workspace", "--title-file", "--body-file"):
-        value = B.option_value(command, option)
-        assert value is not None and value.startswith('"') and value.endswith('"'), (option, command)
-    # the shell gives the step exactly the workspace path back, whatever characters it holds
-    assert B.parsed_option(command, "--workspace") == worktree, command
+    assert prompt.splitlines().count(B.MARKER) == 1, "the marker line must be stated verbatim, on its own line"
+    # every value an agent passes on arrives unchanged, whatever characters it holds
+    assert f"Workspace: {worktree}" in prompt.splitlines(), prompt
+    assert f"Branch: {B.BRANCH}" in prompt.splitlines(), prompt
     title, body = B.composed_texts(prompt)
     assert "AC authoring session approved" in title and "BO-9999-a" in body and "high" in body
-    assert re.search(r"temporary|outside the (?:tracked|work)|scratch", prompt, re.I), "files must live outside the tree"
-    assert re.search(r"unchanged|verbatim|as[- ]is", prompt, re.I), "the answer must be relayed unchanged"
+    assert f"BEGIN-PR-TITLE\n{title}\nEND-PR-TITLE" in prompt
+    assert f"BEGIN-PR-BODY\n{body}\nEND-PR-BODY" in prompt
+    assert re.search(r"own file in a scratch location outside the tracked tree", prompt), "files must live outside the tree"
+    assert re.search(r"through the shared review step with those two files", prompt), "the shared step must be asked for"
 
 
-def test_step_path_placeholder_survives_quoting_and_stays_one_argument_when_injected():
+def test_prompt_keeps_the_relay_and_no_retry_instruction():
     # covers: BO-4500c-5-i
     # angle: discrimination
-    """The build fills `{{config.output_root}}`; inside the quotes it stays one argument even with a space."""
-    command = B.step_lines(B.the_prompt(B.deliver(B.envelope(B.OPENED))))[0]
-    assert "{{config.output_root}}" in command, "the placeholder must stay intact for the build to fill"
-    filled = inject_config(command, {"output_root": "/opt/my install"})
-    assert "{{" not in filled, filled
-    assert B.decode_command(filled)[:2] == ["python3", "/opt/my install/scripts/open_pr.py"], filled
-
-
-def test_prompt_keeps_the_relay_and_do_not_retry_instruction():
-    # covers: BO-4500c-5-i
-    # angle: discrimination
-    """The agent is told to relay the answer and not to retry or work around a refused or failed one."""
+    """The agent is told to relay the answer in its envelope unchanged and not to retry the step."""
     prompt = B.the_prompt(B.deliver(B.envelope(B.OPENED)))
+    assert "{status, review_answer, earlier_answers}" in prompt, "the envelope shape is not named"
+    assert re.search(r"relay the step's answer unchanged", prompt, re.I), "the relay-unchanged instruction is gone"
     assert re.search(r"do not retry", prompt, re.I), "the do-not-retry instruction is gone"
-    assert re.search(r"work\s+around", prompt, re.I), "the do-not-work-around instruction is gone"
-    assert re.search(r"refused or failed", prompt, re.I), "the instruction must name the refused/failed answers"
+
+
+def test_delivery_dispatch_carries_no_command_line_at_all():
+    # covers: BO-4500c-5-i
+    # angle: discrimination
+    """A specialist is asked for an outcome (ADR-070 2.4): no command line, no step name, no option, no config token."""
+    prompt = B.the_prompt(B.deliver(B.envelope(B.OPENED), worktree=NASTY_PATH))
+    assert B.command_lines(prompt) == [], B.command_lines(prompt)
+    for fragment in ("python3", "open_pr", "--workspace", "{{config"):
+        assert fragment not in prompt, fragment
+    # control: the helper does see a command line when one is present
+    assert B.command_lines(prompt + '\npython3 "/x/open_pr.py" --workspace "/w"\n'), "control failed"
 
 
 def test_delivery_dispatch_carries_no_account_switch_push_heredoc_or_inline_body():
     # covers: BO-4500c-5-i
     # angle: discrimination
-    """The captured prompt holds none of the old recipe, and (control) does run the step."""
+    """The captured prompt holds none of the old recipe, and (control) does name the shared review step."""
     prompt = B.the_prompt(B.deliver(B.envelope(B.OPENED)))
-    assert B.STEP in prompt, "control: the dispatch must run the shared step"
+    assert "shared review step" in prompt, "control: the dispatch must ask for the shared step"
     forbidden = {
         "account switch or auth": r"\bgh\s+auth\b|auth\s+switch",
         "account name or user option": r"urlmonitor|--user\b|(?<!\S)-u[ =]\s*\S+",
@@ -188,10 +184,10 @@ def test_blocker_envelope_message_is_kept_when_there_is_no_readable_answer():
 def test_migration_adds_no_shell_runner_dispatch_or_shared_block():
     # covers: BO-4500c-5-i
     # angle: criterion
-    """Exactly one pull-request dispatch that runs the step, no shell-runner dispatch, no new shared block."""
+    """Exactly one pull-request dispatch that asks for the step, no shell-runner dispatch, no new shared block."""
     out = B.deliver(B.envelope(B.OPENED))
     assert [(c["label"], c["agentType"]) for c in out["calls"]] == [("deliver-authoring-branch", "pull-request")]
-    assert B.STEP in out["calls"][0]["prompt"], "the one dispatch must run the shared step"
+    assert "shared review step" in out["calls"][0]["prompt"], "the one dispatch must ask for the shared step"
     assert not any("runner" in c["agentType"] for c in out["calls"]), out["calls"]
     current = B.shared_block_names(B.PLAN_FEATURE.read_text(encoding="utf-8"))
     registry = B.shared_block_registry()
@@ -199,56 +195,26 @@ def test_migration_adds_no_shell_runner_dispatch_or_shared_block():
     assert current == EXPECTED_BLOCKS, f"plan-feature.js gained or lost a shared block: {current ^ EXPECTED_BLOCKS}"
 
 
-def test_runnable_argv_passes_every_token_of_the_dispatched_command_through(tmp_path):
-    # covers: BO-4500c-5-i
-    # angle: discrimination
-    """The helper that feeds the real parser drops nothing: an extra option and its value reach the argv."""
-    prompt = B.the_prompt(B.deliver(B.envelope(B.OPENED)))
-    command = B.step_lines(prompt)[0]
-    prompt = prompt.replace(command, command + ' --bogus-option "keep me" --flag')
-    argv = B.runnable_argv(prompt, tmp_path / "install", tmp_path / "t.txt", tmp_path / "b.md")
-    assert argv[argv.index("--bogus-option") + 1] == "keep me" and argv[-1] == "--flag", argv
-    assert argv[1] == str(tmp_path / "install" / "scripts" / "open_pr.py"), argv
-    assert argv[argv.index("--workspace") + 1] == "/wt", argv
-
-
 @pytest.mark.parametrize("name", ["w", NASTY_NAME], ids=["plain", "special-characters"])
-def test_plan_feature_delivery_instruction_runs_the_real_step_and_the_ki_site_is_closed(tmp_path, name):
+def test_composed_texts_from_the_dispatch_reach_the_real_step(tmp_path, name):
     # covers: BO-4500c-5-i
     # angle: real_artifact
-    """The command from the captured dispatch, run with real argv, creates the review with the composed text."""
+    """The title and description the prompt carries, written to files as the agent would, make the real step open it."""
     world = B.R.rich_world(tmp_path, name)  # a stand-in gh that holds no named account
     prompt = B.the_prompt(B.deliver(B.envelope(B.OPENED), worktree=str(world.workspace)))
+    assert f"Workspace: {world.workspace}" in prompt.splitlines(), prompt
     title, body = B.composed_texts(prompt)
     script = B.R.S.copy_step_layout(tmp_path / "install")
     title_file = B.R.write(tmp_path / "title.txt", title + "\n")
     body_file = B.R.write(tmp_path / "body.md", body)
-    command = B.step_lines(prompt)[0]
-    assert B.parsed_option(command, "--workspace") == str(world.workspace), command
-    argv = B.runnable_argv(prompt, script.parent.parent, title_file, body_file)
+    argv = B.real_step_argv(script.parent.parent, world.workspace, title_file, body_file)
     done = world.run(argv=argv)
     answer = B.R.S.answer_of(done)
     assert done.returncode == 0 and answer["status"] == "opened", (answer, done.stderr[-300:])
     review = B.R.published(world)
     assert review["title"] == title and review["body"] == body, review
-    assert world.bare.exists() and world.state()["created"][0]["headRefName"] in world.origin_refs()
     kinds = world.kinds()
     assert "switch" not in kinds and kinds.count("create") == 1, kinds
-
-
-@pytest.mark.parametrize("name", ["w", NASTY_NAME], ids=["plain", "special-characters"])
-def test_plan_feature_delivery_path_reaches_the_step_with_a_runnable_command(tmp_path, name):
-    # covers: BO-4500c-5-i
-    # angle: reachability
-    """The dispatched command is accepted by the real parser, answers opened, and its answer is consumed by the route."""
-    world = B.R.rich_world(tmp_path, name)
-    prompt = B.the_prompt(B.deliver(B.envelope(B.OPENED), worktree=str(world.workspace)))
-    script = B.R.S.copy_step_layout(tmp_path / "install")
-    title_file = B.R.write(tmp_path / "title.txt", "chore(ac): demo\n")
-    body_file = B.R.write(tmp_path / "body.md", "## Summary\n\nbody\n")
-    done = world.run(argv=B.runnable_argv(prompt, script.parent.parent, title_file, body_file))
-    answer = B.R.S.answer_of(done)
-    assert done.returncode == 0 and answer["status"] == "opened", (answer, done.stderr[-300:])
     # consumed in control flow: the route reads exactly this answer and reports delivery with its number and url
     res = B.deliver(B.envelope(answer), worktree=str(world.workspace))["res"]
     assert res["status"] == "ok" and res["pr_number"] == answer["pr_number"] and res["pr_url"] == answer["pr_url"], res

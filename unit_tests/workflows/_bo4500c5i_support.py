@@ -6,8 +6,8 @@ ARCHITECTURE:
     - deliver() runs the REAL deliverAuthoringBranch of plan-feature.js in isolation (run_isolated_e2, the
       BO-4500a-5-ii precedent) with a scripted reply for the one `deliver-authoring-branch` dispatch and returns
       the route's result plus every dispatch (label, agent type, prompt) it made.
-    - runnable_argv() turns the open_pr.py command line the dispatch tells the agent to run into a real argv for
-      the REAL step (the agent's own job: it substitutes the scratch files it wrote).
+    - the prompt carries no command line (ADR-070 2.4); real_step_argv() builds what the agent would run, so the
+      composed title and description can still be fed to the REAL step.
     - the real-step world (workspace repo, bare origin, stand-in gh) comes from the BO-4500c-4 support.
 """
 
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 import sys
 import textwrap
 from pathlib import Path
@@ -36,7 +35,7 @@ ACS = ["BO-9999", "BO-9999-a"]
 COMPONENT = "build-orchestration"
 PRIORITY = "high"
 STEP = "open_pr.py"
-OUTPUT_ROOT = "{{config.output_root}}"
+MARKER = "Dispatched by a route: the route's own gate has been passed."
 BLOCK = re.compile(r"BEGIN-[A-Z-]+\n(.*?)\nEND-[A-Z-]+", re.DOTALL)
 OPENED = {"status": "opened", "reason_code": None, "reason": None, "pr_number": 61,
           "pr_url": "https://github.com/octo/demo/pull/61", "path_used": "cli"}
@@ -79,11 +78,6 @@ def the_prompt(out: dict) -> str:
     return delivery[0]["prompt"]
 
 
-def step_lines(prompt: str) -> list[str]:
-    """Every line of the prompt that names the step, whatever else it carries (a second mention is a second run)."""
-    return [ln for ln in prompt.splitlines() if STEP in ln]
-
-
 def blocks(prompt: str) -> list[str]:
     """The texts between BEGIN-<X> / END-<X> marker lines (the description and the title)."""
     return BLOCK.findall(prompt)
@@ -98,49 +92,17 @@ def composed_texts(prompt: str) -> tuple[str, str]:
     return title[0], body[0]
 
 
-def option_value(command: str, name: str) -> str | None:
-    """The quoted value after `name` in a command line, or None."""
-    match = re.search(re.escape(name) + r'\s+("(?:[^"\\]|\\.)*"|\'[^\']*\'|\S+)', command)
-    return match.group(1) if match else None
+def command_lines(prompt: str) -> list[str]:
+    """Every line of the prompt that reads as a command line (a program name first), the step name anywhere."""
+    program = re.compile(r"^\s*(?:\$\s*)?(?:python3?|git|gh|sh|bash|env|cd)\b")
+    return [ln for ln in prompt.splitlines() if program.match(ln) or STEP in ln or "--title-file" in ln]
 
 
-def decode_command(line: str) -> list[str]:
-    """The words a real POSIX shell hands to the program of `python3 <rest>`, the step path included.
-
-    shlex is not used: in double quotes it keeps `\\$` and `\\``` as written, while a shell gives `$` and a
-    backtick back, so it cannot tell a correctly escaped path from a wrong one. `sh` runs `printf` over the same
-    words, NUL-separated, so nothing is executed.
-    """
-    head, _, rest = line.partition(" ")
-    assert head == "python3", line
-    done = subprocess.run(["sh", "-c", "printf '%s\\0' " + rest], capture_output=True, check=False)
-    assert done.returncode == 0, (line, done.stderr)
-    return [head, *done.stdout.decode("utf-8").split("\0")[:-1]]
-
-
-def command_tokens(command: str, install_root: Path | str = "/install") -> list[str]:
-    """The whole dispatched command line decoded as a shell does (step path included), placeholder filled."""
-    return decode_command(command.replace(OUTPUT_ROOT, str(install_root)))
-
-
-def parsed_option(command: str, name: str) -> str | None:
-    """The shell-decoded value after option `name` (the exact string the step's parser receives), or None."""
-    tokens = command_tokens(command)
-    return tokens[tokens.index(name) + 1] if name in tokens[:-1] else None
-
-
-def runnable_argv(prompt: str, install_root: Path, title_file: Path, body_file: Path) -> list[str]:
-    """The real argv for the dispatched command: every token passed through unchanged, so the real parser sees
-    any option the route added; only the interpreter name and the two scratch-file placeholders are substituted."""
-    lines = step_lines(prompt)
-    assert len(lines) == 1, lines
-    tokens = command_tokens(lines[0], install_root)
-    assert tokens[0] == "python3", tokens
-    argv = [sys.executable, *tokens[1:]]
-    for option, scratch in (("--title-file", title_file), ("--body-file", body_file)):
-        assert option in argv[:-1], (option, argv)
-        argv[argv.index(option) + 1] = str(scratch)
-    return argv
+def real_step_argv(install_root: Path, workspace: Path, title_file: Path, body_file: Path) -> list[str]:
+    """The argv an agent builds for the real step from the workspace and the two files it wrote."""
+    step = Path(install_root) / "scripts" / STEP
+    return [sys.executable, str(step), "--workspace", str(workspace),
+            "--title-file", str(title_file), "--body-file", str(body_file)]
 
 
 def shared_block_registry() -> set[str]:
