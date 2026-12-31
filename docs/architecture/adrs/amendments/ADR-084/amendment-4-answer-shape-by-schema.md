@@ -4,7 +4,7 @@ description: "Full text of Amendment 4 (2026-12-28) to ADR-084. It is part of AD
 type: "adr"
 status: "active"
 created: "2026-12-28"
-last_updated: "2026-12-28"
+last_updated: "2026-12-31"
 deciders:
   - BrainCandy
 components:
@@ -14,7 +14,9 @@ related_docs:
   - docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
   - docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
   - docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-vi.yaml
+  - docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-viii.yaml
 related_code:
+  - kernel/standalone_agent/ba/claude.py
   - kernel/standalone_agent/ba/claude_host.py
   - kernel/standalone_agent/ba/claude_model.py
   - kernel/standalone_agent/families/build_case.py
@@ -59,7 +61,11 @@ answer of the call, the tool's error and the usage are kept, and the step is not
 A4.4 The schemas MUST stay plain JSON Schema files that name no provider. Only the hand-over is
 Claude's and lives in the Claude adapter, so another provider can use the same shapes its own way.
 
-A4.5 The business analyst's step stays one turn without tools. Its answer has another shape.
+A4.5 The business analyst's step hands over the shape of its own answer in the same way; A4.2 and
+A4.3 apply to it. *Changed on 2026-12-31 with
+[DK-900b-2-viii](../../../../acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-viii.yaml).
+Until then the step stayed one turn without tools, because its answer has another shape. Planning
+run gr-plan-98801153 stopped twice at a paid answer that lacked one key.*
 
 ## Consequences
 
