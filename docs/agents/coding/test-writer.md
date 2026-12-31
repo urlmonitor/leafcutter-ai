@@ -1,19 +1,19 @@
 ---
-title: "Agent Reference: test-writer"
+title: 'Agent Reference: test-writer'
 type: reference
 status: active
 created: 2026-05-13
-last_updated: 2026-05-13
+last_updated: 2026-12-31
 components:
-  - infrastructure
+- infrastructure
 related_docs:
-  - "docs/agents/conventions.md"
-  - "docs/agents/coding/test-runner.md"
-  - "docs/testing/README.md"
+- docs/agents/conventions.md
+- docs/agents/coding/test-runner.md
+- docs/testing/README.md
 related_code:
-  - "leafcutter/templates/agents/test-writer.md"
+- templates/agents/test-writer.md
+description: 'Overview of Agent Reference: test-writer.'
 ---
-
 # Agent Reference: `test-writer`
 
 Visibility class: **phase** — dispatched by `ticket-supervisor`.
@@ -104,8 +104,9 @@ Never `commit()` in test code. Never use `db.session_scope()`.
 
 If `python-coder` has not yet implemented the function under test, the agent
 writes a skeleton that:
-1. Imports the module (smoke test).
-2. Asserts the function/class is importable.
+1. Asserts that the module's file exists, and only then imports it, inside the test
+   (an import that fails is not accepted as proof that the test works).
+2. Asserts the function/class is there.
 3. Has a `TODO` comment marking what to assert once the implementation exists.
 
 It does NOT write tests that unconditionally pass (`assertTrue(True)`).

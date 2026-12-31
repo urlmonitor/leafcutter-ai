@@ -11,6 +11,7 @@ ARCHITECTURE: One gather / check / stand-in triple per role, listed in family.ST
 """
 
 # criterion: DK-900d-2-vi
+# criterion: DK-900d-1-vi
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -26,6 +27,7 @@ import yaml
 from kernel.standalone_agent.errors import (
     OutputRejectedError, fail_admission, fail_output_rejected,
 )
+from kernel.standalone_agent.families.build_demands import declared_faults
 from kernel.standalone_agent.families.planning import guard, handoff, store
 from kernel.standalone_agent.families.planning.case import Gathering, PlanningCase
 
@@ -288,7 +290,11 @@ def handed(
 
 
 def check_enrich(admitted: Any, files: dict[str, str]) -> None:
-    """Each handed record gains its builder and its test intent or why it needs no test."""
+    """Each handed record gains its builder and its test intent or why it needs no test.
+
+    A new file it declares that no author of a build run may write is refused (build_demands).
+    """
+    unwritable = []
     for ac_id, data in handed(admitted, files).items():
         before = admitted.detail.facts["records"][ac_id]
         if not data.get("assigned_agent"):
@@ -299,6 +305,9 @@ def check_enrich(admitted: Any, files: dict[str, str]) -> None:
             fail_output_rejected(f"{ac_id}: test_rationale is missing for test_required false")
         if data.get("hold_reason") not in (before.get("hold_reason"), "reference file pending"):
             fail_output_rejected(f"{ac_id}: hold_reason may only mark a pending reference file")
+        unwritable += [f"{ac_id}: {fault}" for fault in declared_faults(admitted.workspace, data)]
+    if unwritable:
+        fail_output_rejected("\n".join(unwritable))
 
 
 def dumped(records: list[dict[str, Any]]) -> dict[str, str]:
@@ -378,4 +387,5 @@ def stand_in_enrich(case: PlanningCase) -> dict[str, str]:
 # - 2026-12-30 [python-coder]: The it-po is told to return unchanged records too. (#DK-900d-2-iv)
 # - 2026-12-30 [python-coder]: gather_enrich keeps each record's text; ENRICH_NOTE is gone, the
 #   form says it. (#DK-900d-2-vi)
+# - 2026-12-31 [python-coder]: A declared new file nobody may write is refused. (#DK-900d-1-vi)
 # ====================================================================

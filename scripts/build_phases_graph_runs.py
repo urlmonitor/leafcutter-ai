@@ -175,8 +175,8 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/standalone_agent/errors.py",
     "kernel/standalone_agent/families/__init__.py",
     "kernel/standalone_agent/families/admitted.py",
-    "kernel/standalone_agent/families/build_case.py",
-    "kernel/standalone_agent/families/build_paths.py",
+    *(f"kernel/standalone_agent/families/{name}.py" for name in (
+        "build_case", "build_demands", "build_paths")),
     "kernel/standalone_agent/families/planning/__init__.py",
     "kernel/standalone_agent/families/planning/case.py",
     "kernel/standalone_agent/families/profiles.py",

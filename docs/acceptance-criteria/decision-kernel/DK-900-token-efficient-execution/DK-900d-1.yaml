@@ -136,6 +136,9 @@ amended_by:
   - reason: 'Child DK-900d-1-v (the product owner''s first draft passes its check) added. Criteria unchanged.'
     date: '2026-12-29'
     by: orchestrator
+  - reason: 'Child DK-900d-1-vi (a requirement that needs a file no author may write is refused) added. The parent stays open: it is done only when all its children are. Criteria unchanged.'
+    date: '2026-12-31'
+    by: orchestrator
 superseded_by: null
 covered_by:
   - DK-900d-1-i
@@ -143,6 +146,7 @@ covered_by:
   - DK-900d-1-iii
   - DK-900d-1-iv
   - DK-900d-1-v
+  - DK-900d-1-vi
 implemented_by: []
 change_target: code
 risk_surface: cost
