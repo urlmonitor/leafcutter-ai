@@ -4,7 +4,7 @@ description: "Lookup for the ten test-writer assertion kinds of the produced-tes
 type: reference
 status: active
 created: 2026-11-01
-last_updated: 2026-11-01
+last_updated: 2026-12-31
 components:
   - testing_quality
   - documentation_system
@@ -163,7 +163,7 @@ class T(unittest.TestCase):
 
 **Template sentence:**
 
-> rewrite that test to reach the existing code (no invented helper names) until its red is assertion-shaped.
+> for existing code, reach that code (no invented helper names), until the red is assertion-shaped.
 
 - templates/agents/test-writer.md
 

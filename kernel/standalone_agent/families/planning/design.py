@@ -13,6 +13,7 @@ ARCHITECTURE: One gather / check / stand-in triple, listed in family.STAGES. A d
     mention-only test, names it as not supplied and removes it from the opened files.
 """
 
+# criterion: DK-900d-1-vi
 from __future__ import annotations
 
 from datetime import date
@@ -21,6 +22,7 @@ import re
 from typing import Any
 
 from kernel.standalone_agent.errors import fail_output_rejected
+from kernel.standalone_agent.families.build_demands import design_faults
 from kernel.standalone_agent.families.build_paths import is_permitted
 from kernel.standalone_agent.families.planning import guard, handoff, records
 from kernel.standalone_agent.families.planning.case import Gathering, PlanningCase
@@ -228,7 +230,11 @@ def _check_reference(
 
 
 def check_design(admitted: Any, files: dict[str, str]) -> None:
-    """Each designed record is grounded in the supplied files; the others pass unchanged."""
+    """Each designed record is grounded in the supplied files; the others pass unchanged.
+
+    A design that asks for a file the test writer may not write is refused (build_demands).
+    """
+    unwritable = []
     facts = admitted.detail.facts
     exempt = {ac_id: _pending_keys(data) for ac_id, data in facts["records"].items()}
     batch = set(facts["report"]["batch"])
@@ -243,6 +249,9 @@ def check_design(admitted: Any, files: dict[str, str]) -> None:
         _check_findings(facts, before, data)
         if data.get("test_required") is not False or "test_spec" in data:
             _check_design_of(facts, ac_id, data)
+            unwritable += [f"{ac_id}: {fault}" for fault in design_faults(facts["workspace"], data)]
+    if unwritable:
+        fail_output_rejected("\n".join(unwritable))
 
 
 def _designed(
@@ -288,4 +297,6 @@ def stand_in_design(case: PlanningCase) -> dict[str, str]:
 #   opened files in place. (#DK-900d-1-iv)
 # - 2026-12-30 [python-coder]: The role answers with its fields only; the case keeps the exact
 #   text of each record and design_fields writes into it. (#DK-900d-2-v)
+# - 2026-12-31 [python-coder]: A design that asks for a file the test writer may not write is
+#   refused with the way out. (#DK-900d-1-vi)
 # ====================================================================

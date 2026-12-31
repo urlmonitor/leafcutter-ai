@@ -1,0 +1,163 @@
+id: DK-900b-2-xi
+title: The test writer is told the rules its tests are checked against
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a test writer that writes the failing tests of a Python requirement with a test design,
+  When the step calls the model,
+  Then the model is told that it may write only new test_*.py files in the designed folders and that any other file refuses its whole answer,
+  And the model is told that a test with must_catch or the angle discrimination first asserts that a missing module's file exists and imports it only after that,
+  And the red check accepts the red of the example that the guide of the test writer shows for a module that does not exist yet,
+  And the red check still refuses the red of a test that only fails to import such a module.
+depends_on:
+  - DK-900b-2-vi
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-500-checks-that-can-fail/TQ-500f-3-i.yaml
+    relationship: related
+    status: exists
+    relevance: The red check that refuses a red by absence; unchanged.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900d-1-vi.yaml
+    relationship: related
+    status: exists
+    relevance: Refuses designs that ask for other files.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: describes
+    status: exists
+    relevance: What a role is sent.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/families/build_authors.py
+    state: existing
+  - path: templates/agents/test-writer.md
+    state: existing
+  - path: docs/agents/coding/test-writer.md
+    state: existing
+  - path: unit_tests/standalone_agent/build_pair/test_dk_900b_2_xi_told_which_files.py
+    state: to_be_created
+  - path: unit_tests/agents/test_writer_prompt/test_dk_900b_2_xi_new_module.py
+    state: to_be_created
+it_requirements:
+  - 'build_authors._rule: one more sentence block for a Python test writer; the frames of the coder and of a web test writer are unchanged.'
+  - 'templates/agents/test-writer.md, section 2g and the table of step 4: the example asserts Path.is_file and imports inside the test. The red
+    check is not loosened.'
+test_intent:
+  - clause: the model is told that it may write only new test_*.py files in the designed folders and that any other file refuses its whole answer
+    needs_test: true
+    reason: The rule was applied to the answer and stood nowhere in the call.
+  - clause: the model is told that a test with must_catch or the angle discrimination first asserts that a missing module's file exists and imports
+      it only after that
+    needs_test: true
+    reason: The first tests of four real runs were refused for failing by a missing import.
+  - clause: the red check accepts the red of the example that the guide of the test writer shows for a module that does not exist yet
+    needs_test: true
+    reason: The guide called a failing import a valid red, which the red check refuses.
+  - clause: the red check still refuses the red of a test that only fails to import such a module
+    needs_test: true
+    reason: The guide is corrected; the check is not loosened.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-31'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Seen in build runs gr-build-38835094, -75970005, -90428314 and -99634664: the first tests were refused with
+  declared_test_refused_absence_only_red and written again.
+test_spec:
+  - name: test_the_model_that_writes_the_tests_is_told_the_rules
+    target_dir: unit_tests/standalone_agent/build_pair/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'In test_dk_900b_2_xi_told_which_files.py. The installed test-writer role with a fake claude: the system text holds the file
+      rule and the designed folder.'
+    proves_clause: the model is told that it may write only new test_*.py files in the designed folders and that any other file refuses its whole
+      answer
+    code_file: kernel/standalone_agent/families/build_authors.py
+    convention_test_file: unit_tests/standalone_agent/build_pair/test_dk_900b_2_vi_answer_schema.py
+    must_catch:
+      - leave out which files may be written
+  - name: test_every_designed_folder_is_named
+    target_dir: unit_tests/standalone_agent/build_pair/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Same file. Both folders of a design with two are named.
+    proves_clause: the model is told that it may write only new test_*.py files in the designed folders and that any other file refuses its whole
+      answer
+    code_file: kernel/standalone_agent/families/build_authors.py
+    convention_test_file: unit_tests/standalone_agent/build_pair/test_dk_900b_2_vi_answer_schema.py
+    must_catch:
+      - name only the first designed folder
+  - name: test_the_others_are_told_nothing_new
+    target_dir: unit_tests/standalone_agent/build_pair/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Same file. The frames of a coder and of a web test writer hold neither rule; the Python test writer's holds the one on missing
+      modules.
+    proves_clause: the model is told that a test with must_catch or the angle discrimination first asserts that a missing module's file exists
+      and imports it only after that
+    code_file: kernel/standalone_agent/families/build_authors.py
+    convention_test_file: unit_tests/standalone_agent/build_pair/test_dk_900b_2_vi_answer_schema.py
+    must_catch:
+      - tell every author the rule
+  - name: test_the_red_of_the_guides_example_is_accepted
+    target_dir: unit_tests/agents/test_writer_prompt/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'In test_dk_900b_2_xi_new_module.py. The guide''s example runs in a throwaway repository through verify_red_baseline: its red
+      is accepted.'
+    proves_clause: the red check accepts the red of the example that the guide of the test writer shows for a module that does not exist yet
+    code_file: scripts/build_orchestration/fast_lane.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3i_absence_red_refusal.py
+    must_catch:
+      - show an example that fails by its import
+  - name: test_a_plain_import_is_still_refused
+    target_dir: unit_tests/agents/test_writer_prompt/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: Same file. A test that imports the missing module at once is refused by name.
+    proves_clause: the red check still refuses the red of a test that only fails to import such a module
+    code_file: scripts/build_orchestration/fast_lane.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3i_absence_red_refusal.py
+    must_catch:
+      - accept a red by absence
+  - name: test_the_guides_example_passes_once_the_module_is_there
+    target_dir: unit_tests/agents/test_writer_prompt/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Same file. With the module added, the example passes.
+    proves_clause: the red check accepts the red of the example that the guide of the test writer shows for a module that does not exist yet
+    code_file: scripts/build_orchestration/fast_lane.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3i_absence_red_refusal.py
+    must_catch:
+      - show an example that never passes
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-31'
+test_design_opened_files:
+  - kernel/standalone_agent/families/build_authors.py
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/_tq500f3i_fixtures.py
+  - unit_tests/standalone_agent/build_pair/test_dk_900b_2_vi_answer_schema.py

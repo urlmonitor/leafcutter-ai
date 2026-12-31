@@ -155,6 +155,9 @@ amended_by:
   - reason: 'Children DK-900b-1-xi to -xv (a run also runs the existing tests that use its changed code; an outdated one may be adapted when it catches no less than before) added. The parent stays open: it is done only when all its children are. Criteria unchanged; the sixteen steps stay, and a model is asked a fifth time only when an existing test breaks.'
     date: '2026-12-30'
     by: orchestrator
+  - reason: 'Child DK-900b-1-xvii (no start for a file that none of the run''s authors may write) added. The parent stays open: it is done only when all its children are. Criteria unchanged.'
+    date: '2026-12-31'
+    by: orchestrator
 superseded_by: null
 covered_by:
   - DK-900b-1-i
@@ -172,6 +175,7 @@ covered_by:
   - DK-900b-1-xiii
   - DK-900b-1-xiv
   - DK-900b-1-xv
+  - DK-900b-1-xvii
 implemented_by: []
 change_target: code
 risk_surface: cost

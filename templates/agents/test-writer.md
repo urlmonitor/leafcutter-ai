@@ -944,19 +944,40 @@ class Test<ClassName>(unittest.TestCase):
 
 Because you run BEFORE coders, the production code does not exist yet. Write
 failing test stubs that:
-1. Import the module or function that the ticket says should exist.
-2. Assert the behavior specified in `## Test Requirements` / `## Acceptance Criteria`.
-3. Expect the stub to fail with `ImportError`, `AttributeError`, or
-   `AssertionError`. For a test of code that does not exist yet, all of these are
-   valid red states. An `ImportError` / `AttributeError` / `ModuleNotFoundError`
-   red is an **absence** red: it shows the named thing is missing and nothing
-   more. It is NOT valid evidence for a test whose entry declares `must_catch`
-   or `angle: discrimination`, and it is never proof that a regression test
-   guards code that already exists — see Step 4.
+1. Assert first that the module or function the ticket says should exist is there,
+   and only then import and use it, inside the test:
+
+   ```python
+   MODULE = Path(__file__).resolve().parents[2] / "shop" / "badge.py"  # the new module
+
+
+   def load_badge():
+       assert MODULE.is_file(), "shop/badge.py does not exist yet"
+       from shop import badge
+       assert hasattr(badge, "availability"), "badge.availability does not exist yet"
+       return badge
+
+
+   def test_sold_out_is_shown():
+       assert load_badge().availability(0) == "sold out"
+   ```
+
+   Never import a module that does not exist yet at the top of the test file: then
+   no test of the file runs. Do not catch the import error either, and do not check
+   with `importlib.util.find_spec("a.b")`: it raises when the package `a` is missing.
+2. Assert the behavior specified in `## Test Requirements` / `## Acceptance Criteria`
+   after that. The first assertion only makes the red readable; a test that ends
+   there proves nothing.
+3. Expect the stub to fail with `AssertionError`. A red by `ImportError`,
+   `ModuleNotFoundError`, `AttributeError` or `NameError` is an **absence** red: it
+   shows the named thing is missing and nothing more. The red check refuses it for a
+   test whose entry declares `must_catch` or `angle: discrimination`, also when the
+   module is new, and it is never proof that a regression test guards code that
+   already exists — see Step 4.
 4. Include a docstring explaining what must be implemented to make this test green.
 
 Do NOT write tests that unconditionally pass (`assertTrue(True)`) — that is
-noise. Failing imports are real signal that the implementation does not exist yet.
+noise.
 
 Do NOT add `@pytest.mark.xfail` or `@pytest.skip` to hide failures — the tests
 MUST be truly red (non-zero exit) when you hand off to coders.
@@ -1141,7 +1162,7 @@ poetry run python -m pytest <target_dir> -v
 | Outcome | Action |
 |---|---|
 | Non-zero exit, failures are `AssertionError` (the code under test ran and produced the wrong result — an **assertion** red) | **CORRECT — this is the target red state.** Capture in `red_baseline` with `kind: assertion`. Sign off. |
-| Non-zero exit, failures are `ImportError` / `ModuleNotFoundError` / `AttributeError` on the thing under test (the named thing could not be found, so no code under test ran — an **absence** red) | **Correct only for code that does not exist yet.** Capture with `kind: absence`; it is evidence the named thing is missing, and nothing more. It is NOT proof for a regression test of code that already exists, nor for a test whose entry declares `must_catch` / `angle: discrimination`: rewrite that test to reach the existing code (no invented helper names) until its red is assertion-shaped. The mechanical red-baseline reader classifies the kind of red from the run's own output, never from your label, and refuses an absence-only red for a declared test — so write tests that reach the code. |
+| Non-zero exit, failures are `ImportError` / `ModuleNotFoundError` / `AttributeError` on the thing under test (the named thing could not be found, so no code under test ran — an **absence** red) | **Rewrite it when the test's entry declares `must_catch` / `angle: discrimination`, or when it guards code that already exists.** For code that does not exist yet, assert first that it is there and import it inside the test (2g); for existing code, reach that code (no invented helper names), until the red is assertion-shaped. Only for any other test of code that does not exist yet is it accepted: capture it with `kind: absence`; it is evidence the named thing is missing, and nothing more. The mechanical red-baseline reader classifies the kind of red from the run's own output, never from your label, and refuses an absence-only red for a declared test — so write tests that reach the code. |
 | Zero exit (all tests pass) | **PROBLEM.** The tests are green before implementation exists. This means either the test is under-specified (asserts too little) or the implementation already exists and is correct. Investigate. Add a stronger assertion, and re-run until non-zero; a comment is never a way to make a passing test fail. Do NOT sign off with all-green. |
 | Non-zero exit, `SyntaxError` in test file | **Fix the syntax error first.** A syntax error is not a valid red state — it prevents the test from running at all. |
 

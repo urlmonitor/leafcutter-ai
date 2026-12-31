@@ -11,11 +11,13 @@ ARCHITECTURE: Returns (output payload, proposed files); kernel.standalone_agent.
     BO-3500e-1: the sentence on what to write comes from the case's producer.
     BO-3500e-2: a test writer of a web case is told the vitest rules its proposal is held to.
     BO-3500e-3: a page author is told of its one page and the linked files instead.
+    DK-900b-2-xi: a Python test writer is told which files build_checks lets it write.
 """
 
 # criterion: BO-3500e-1
 # criterion: BO-3500e-2
 # criterion: BO-3500e-3
+# criterion: DK-900b-2-xi
 from __future__ import annotations
 
 import json
@@ -74,7 +76,22 @@ def _rule(case: BuildCase) -> str:
     if writes_page(case.producer):
         return _PAGE_RULE
     return (f"{_write_rule(case)}, and put the criterion id from the\n"
-            "evidence in a comment in every file")
+            f"evidence in a comment in every file{_new_tests_rule(case)}")
+
+
+def _new_tests_rule(case: BuildCase) -> str:
+    """Which files a Python test writer may write and what counts as red; '' for all others."""
+    if not case.design or not writes_python(case.producer):
+        return ""
+    folders = ", ".join(designed_folders(case.design)) or "a tests/, test/ or unit_tests/ folder"
+    return (
+        f". Write only test files named test_*.py, in {folders}; a file that exists may be "
+        'changed only when it is in "targets". One other file, such as an __init__.py, a '
+        "conftest.py, a helper or a data file, refuses the whole answer, also when your role or "
+        "the design asks for it: put fixtures, helpers and data into the test file itself. A test "
+        "whose design entry has must_catch or the angle discrimination must not fail through a "
+        "missing import or name alone: when the module does not exist yet, the test first asserts "
+        "that its file exists and imports it only after that, inside the test")
 
 
 def _write_rule(case: BuildCase) -> str:
@@ -271,6 +288,8 @@ def live(
 # ====================================================================
 # - 2026-12-31 [python-coder]: A reply that lacks a part, or whose file list and texts disagree,
 #   is refused as incomplete and names the files, so the step is asked once more. (#DK-900b-2-ix)
+# - 2026-12-31 [python-coder]: A Python test writer is told which files it may write and how a
+#   test of a missing module fails; every other frame is unchanged. (#DK-900b-2-xi)
 # - 2026-12-28 [python-coder]: The call hands over the shape of the answer and the frame asks for
 #   the tool instead of text. (#DK-900b-2-vi)
 # - 2026-12-28 [python-coder]: The reply is read by read_answer: one complete object in a fence or

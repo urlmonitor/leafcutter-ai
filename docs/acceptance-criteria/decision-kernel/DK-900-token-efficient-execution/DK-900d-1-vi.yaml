@@ -1,0 +1,215 @@
+id: DK-900d-1-vi
+title: Planning refuses a requirement that needs a file no author of a build may write
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a planning run whose technical planner or test designer answers for a requirement that a Python or front-end coder builds,
+  When code checks that answer,
+  Then a declared new file that neither the coder nor the test writer may write, such as a code file in a folder ending in _tests, is refused with the file and the way out named,
+  And a test design that asks for a new __init__.py, conftest.py or helper file in a test folder, or for a folder no new test may be written in, is refused with the file and the way out named,
+  And a refused answer is asked for once more with that message, as every answer refused for its content is,
+  And an answer that names only files its authors may write, files that exist already or files it merely talks about is taken as before.
+depends_on:
+  - DK-900b-2-vii
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-vii.yaml
+    relationship: related
+    status: exists
+    relevance: A refused planning answer is asked for once more.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-xvii.yaml
+    relationship: related
+    status: exists
+    relevance: The same rule at the start of a build run.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: The checks of a step's answer are code.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/families/build_demands.py
+    state: to_be_created
+  - path: kernel/standalone_agent/families/planning/records.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/design.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/enrich_answer.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/design_fields/answer.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/test_dk_900d_1_vi_unwritable_files.py
+    state: to_be_created
+  - path: tests/kernel/integration/planning_run/gives_back/test_dk_900d_1_vi_asked_once_more.py
+    state: to_be_created
+it_requirements:
+  - 'build_demands.py: declared_faults and design_faults ask build_paths (is_test_path, is_new_test_file), the rule the proposals are held to;
+    it is restated nowhere.'
+  - The wording of a design is read for its usual forms only, and only in Python designs; a wish worded otherwise is refused at the proposal,
+    as before.
+  - Both frames say beforehand which files may be asked for.
+  - The scripts of the requirement store do not import the kernel, so a record written by hand is judged at the start of its build (DK-900b-1-xvii).
+test_intent:
+  - clause: a declared new file that neither the coder nor the test writer may write, such as a code file in a folder ending in _tests, is refused
+      with the file and the way out named
+    needs_test: true
+    reason: Such a requirement stopped a paid build run at its implement step.
+  - clause: a test design that asks for a new __init__.py, conftest.py or helper file in a test folder, or for a folder no new test may be written
+      in, is refused with the file and the way out named
+    needs_test: true
+    reason: Such a design stopped a paid build run at its first model step.
+  - clause: a refused answer is asked for once more with that message, as every answer refused for its content is
+    needs_test: true
+    reason: The role can put it right itself; a person need not.
+  - clause: an answer that names only files its authors may write, files that exist already or files it merely talks about is taken as before
+    needs_test: true
+    reason: A rule that refuses buildable work would stop planning.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-31'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Seen in build run gr-build-65588715 (design asked for an __init__.py and a conftest.py) and gr-build-38835094 (new code in existing_tests/).
+  Both runs were paid for before a rule that was known from the start refused the files.
+test_spec:
+  - name: test_a_design_asking_for_an_init_file_and_a_conftest_is_refused_with_the_way_out
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'In test_dk_900d_1_vi_unwritable_files.py. The installed test-designer role with a fake claude: the wording that stopped a real
+      run is refused, both files and the way out are named.'
+    proves_clause: a test design that asks for a new __init__.py, conftest.py or helper file in a test folder, or for a folder no new test may
+      be written in, is refused with the file and the way out named
+    code_file: kernel/standalone_agent/families/planning/design.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - take a design that asks for a conftest.py
+  - name: test_a_declared_new_file_nobody_may_write_is_refused_with_the_way_out
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. The installed it-po role: an __init__.py in a folder ending in _tests, a helper in a test folder and a code file
+      named test_*.py are refused, each with its own way out.'
+    proves_clause: a declared new file that neither the coder nor the test writer may write, such as a code file in a folder ending in _tests,
+      is refused with the file and the way out named
+    code_file: kernel/standalone_agent/families/planning/records.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - take a code file in a folder ending in _tests
+  - name: test_the_usual_wordings_of_a_wish_for_a_support_file_are_read
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Same file. Six wordings from real designs; every support file of a list is named.
+    proves_clause: a test design that asks for a new __init__.py, conftest.py or helper file in a test folder, or for a folder no new test may
+      be written in, is refused with the file and the way out named
+    code_file: kernel/standalone_agent/families/build_demands.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - read only the first file of a list
+  - name: test_a_python_design_names_a_folder_the_test_writer_may_write_in
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: Same file. Folders below tests/, test/ and unit_tests/ are taken, others refused.
+    proves_clause: a test design that asks for a new __init__.py, conftest.py or helper file in a test folder, or for a folder no new test may
+      be written in, is refused with the file and the way out named
+    code_file: kernel/standalone_agent/families/build_demands.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - take every target_dir
+  - name: test_a_web_requirement_is_judged_by_the_rule_of_its_authors
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: Same file. A *.test.ts file is taken; a helper in __tests__, a mock and a set-up file are refused.
+    proves_clause: a declared new file that neither the coder nor the test writer may write, such as a code file in a folder ending in _tests,
+      is refused with the file and the way out named
+    code_file: kernel/standalone_agent/families/build_demands.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - judge a web project by the Python rule
+  - name: test_a_design_that_cannot_be_built_is_asked_for_once_more_with_the_way_out
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'In test_dk_900d_1_vi_asked_once_more.py. A whole planning run: the first design asks for a conftest.py, the second does not;
+      two calls, the second holds the message.'
+    proves_clause: a refused answer is asked for once more with that message, as every answer refused for its content is
+    code_file: kernel/standalone_agent/families/planning/design.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py
+    must_catch:
+      - end the run at the first refusal
+  - name: test_a_requirement_the_authors_can_build_is_taken
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Same file as the first. New code, a new and an existing test pass the planner; a named new test beside an existing one passes
+      the designer.
+    proves_clause: an answer that names only files its authors may write, files that exist already or files it merely talks about is taken as
+      before
+    code_file: kernel/standalone_agent/families/build_demands.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - refuse every new file in a test folder
+  - name: test_a_file_only_talked_about_is_no_wish
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: Same file. Support files that are used or named as an example are no wish.
+    proves_clause: an answer that names only files its authors may write, files that exist already or files it merely talks about is taken as
+      before
+    code_file: kernel/standalone_agent/families/build_demands.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - refuse every design that names a conftest.py
+  - name: test_an_existing_file_is_never_refused
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: Same file. The same record is refused before and taken after its files exist.
+    proves_clause: an answer that names only files its authors may write, files that exist already or files it merely talks about is taken as
+      before
+    code_file: kernel/standalone_agent/families/build_demands.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - refuse a helper file that exists
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-31'
+test_design_opened_files:
+  - kernel/standalone_agent/families/build_paths.py
+  - kernel/standalone_agent/families/planning/records.py
+  - kernel/standalone_agent/families/planning/design.py
+  - unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+  - tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_v_planning_run.py

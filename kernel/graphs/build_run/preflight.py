@@ -11,6 +11,7 @@ ARCHITECTURE: Reads only. Prerequisites and the leaf rule are the fast lane's
     BO-3500e-3: what a page needs instead of a test design is asked in pages.admission.
     BO-3500e-4: an id the authors do not take is refused by the form of a requirement id.
     DK-900b-1-x: the commit's own folder check judges the project with the new files.
+    DK-900b-1-xvii: what no author may write is asked in standalone_agent.families.build_demands.
 """
 
 # criterion: BO-3500e-1
@@ -18,6 +19,7 @@ ARCHITECTURE: Reads only. Prerequisites and the leaf rule are the fast lane's
 # criterion: BO-3500e-3
 # criterion: BO-3500e-4
 # criterion: DK-900b-1-x
+# criterion: DK-900b-1-xvii
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -37,7 +39,7 @@ from kernel.graphs.build_run.state import AC_ROOT, RunEnv
 from kernel.graphs.model_step import load_step_settings
 from kernel.standalone_agent import runner
 from kernel.standalone_agent.errors import AdmissionError
-from kernel.standalone_agent.families import build_case, profiles
+from kernel.standalone_agent.families import build_case, build_demands, profiles
 from kernel.standalone_agent.families.build_paths import (
     is_new_test_file,
     is_permitted,
@@ -400,6 +402,15 @@ def _folders(env: RunEnv, workspace: Path, record: dict[str, Any], declared: lis
         "(target_dir) or the declared files"))
 
 
+def _authors_may_write(workspace: Path, ac_id: str, record: dict[str, Any]) -> None:
+    """Refuse a requirement that needs a new file neither the test writer nor the coder may write."""
+    faults = [*build_demands.declared_faults(workspace, record),
+              *build_demands.design_faults(workspace, record)]
+    if faults:
+        raise _refuse("files_not_writable", (
+            f"{ac_id} asks for files no author of the run may write: {'; '.join(faults)}"))
+
+
 def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) -> Facts:
     """Run every check that can refuse a build, in the order a person can act on them.
 
@@ -425,6 +436,7 @@ def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) 
     _roles(record, sources)
     _clean(workspace, record, declared)
     _folders(env, workspace, record, declared)
+    _authors_may_write(workspace, ac_id, record)
     if page:
         admission.reachable(env, _NODE, workspace, ac_id, sources[0])
     if tree.git_result(workspace, "merge-base", "HEAD", "origin/main").returncode != 0:
@@ -464,4 +476,6 @@ def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) 
 #   instead of asking for a letter part. (#BO-3500e-4)
 # - 2026-12-31 [python-coder]: The commit's folder check judges the project with the files the
 #   build adds, on a private index, before the first model call. (#DK-900b-1-x)
+# - 2026-12-31 [python-coder]: A new file no author may write was found out only when an author
+#   proposed it, after paid calls; it refuses the start. (#DK-900b-1-xvii)
 # ====================================================================

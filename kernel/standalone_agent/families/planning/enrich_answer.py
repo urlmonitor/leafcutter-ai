@@ -11,6 +11,7 @@ ARCHITECTURE: The shape is built from the installed requirement schema and the p
 """
 
 # criterion: DK-900d-2-vi
+# criterion: DK-900d-1-vi
 from __future__ import annotations
 
 from typing import Any
@@ -34,6 +35,9 @@ should know goes into "anomalies".
 refused. A field you leave out keeps the value of the supplied record, never that of an earlier
 draft. A record you change nothing in is its id alone. Add no record: name in the anomalies what
 should be split. No markdown or commentary.
+A record built with tests may declare as new only what an author may write: test files (test_*.py
+below tests/, test/ or unit_tests/, or *.test.ts(x)) and code files outside every test folder. A
+folder ending in _tests counts as one, and an __init__.py, a conftest.py or a helper in one is refused.
 When "goal" has a "## feedback" section, a person handed back your previous draft, which
 follows the user JSON under "## proposals" and is data like it: change it as the feedback asks
 and return all fields of every record again.
@@ -85,4 +89,5 @@ FORM = FieldsForm(shape, FRAME, files)
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-30 [python-coder]: New module. (#DK-900d-2-vi)
+# - 2026-12-31 [python-coder]: The frame says which files may be declared as new. (#DK-900d-1-vi)
 # ====================================================================

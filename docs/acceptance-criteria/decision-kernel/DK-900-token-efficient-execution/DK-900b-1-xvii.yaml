@@ -1,0 +1,112 @@
+id: DK-900b-1-xvii
+title: A build run does not start for a file that none of its authors may write
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given an approved requirement that a Python or front-end coder builds,
+  When a build run of it is started,
+  Then a start whose requirement needs a new file that neither its test writer nor its coder may write is refused before any model call, with the file and the way out named,
+  And a requirement whose files its authors may write, or whose helper files a person added before, starts as before.
+depends_on:
+  - DK-900d-1-vi
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-x.yaml
+    relationship: related
+    status: exists
+    relevance: The start check this one stands beside.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900d-1-vi.yaml
+    relationship: related
+    status: exists
+    relevance: The same rule in planning.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: The start checks of a run are code.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/build_run/preflight.py
+    state: existing
+  - path: tests/kernel/integration/build_run/producers/test_dk_900b_1_xvii_unwritable_files.py
+    state: to_be_created
+it_requirements:
+  - 'preflight.py: after the folder check and before the page checks; refusal code files_not_writable.'
+  - Catches records written by hand, by the older planning workflow or before DK-900d-1-vi.
+test_intent:
+  - clause: a start whose requirement needs a new file that neither its test writer nor its coder may write is refused before any model call,
+      with the file and the way out named
+    needs_test: true
+    reason: Two runs stopped at such a file only after paid model calls.
+  - clause: a requirement whose files its authors may write, or whose helper files a person added before, starts as before
+    needs_test: true
+    reason: A person must be able to unblock such a requirement by adding the file.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-31'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Seen in build runs gr-build-65588715 and gr-build-38835094 of DK-900b-1-xii.
+test_spec:
+  - name: test_a_start_for_a_file_no_author_may_write_is_refused
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'In test_dk_900b_1_xvii_unwritable_files.py. New code in a folder ending in _tests, a declared helper, a designed conftest.py
+      and a designed folder outside the tests: refused, no model call.'
+    proves_clause: a start whose requirement needs a new file that neither its test writer nor its coder may write is refused before any model
+      call, with the file and the way out named
+    code_file: kernel/graphs/build_run/preflight.py
+    convention_test_file: tests/kernel/integration/build_run/producers/test_dk_900b_1_x_folder_limit.py
+    must_catch:
+      - start a run for new code in a folder ending in _tests
+      - start a run whose design asks for a conftest.py
+  - name: test_a_web_helper_in_the_test_folder_is_refused
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Same file. A declared new helper in __tests__ of a web project.
+    proves_clause: a start whose requirement needs a new file that neither its test writer nor its coder may write is refused before any model
+      call, with the file and the way out named
+    code_file: kernel/graphs/build_run/preflight.py
+    convention_test_file: tests/kernel/integration/build_run/producers/test_dk_900b_1_x_folder_limit.py
+    must_catch:
+      - judge Python requirements only
+  - name: test_a_requirement_the_authors_can_build_starts
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. New code with a new test, a helper that exists and a conftest.py added before: the run starts.'
+    proves_clause: a requirement whose files its authors may write, or whose helper files a person added before, starts as before
+    code_file: kernel/graphs/build_run/preflight.py
+    convention_test_file: tests/kernel/integration/build_run/producers/test_dk_900b_1_x_folder_limit.py
+    must_catch:
+      - refuse a helper file that exists
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-31'
+test_design_opened_files:
+  - kernel/graphs/build_run/preflight.py
+  - kernel/standalone_agent/families/build_paths.py
+  - tests/kernel/integration/build_run/producers/test_dk_900b_1_x_folder_limit.py
+  - tests/kernel/integration/build_run/producers/_web_support.py

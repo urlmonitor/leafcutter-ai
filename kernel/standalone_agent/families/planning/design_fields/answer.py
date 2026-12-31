@@ -12,6 +12,7 @@ ARCHITECTURE: The shape is built from the installed requirement schema, so a tes
 """
 
 # criterion: DK-900d-2-vi
+# criterion: DK-900d-1-vi
 from __future__ import annotations
 
 import logging
@@ -51,6 +52,9 @@ goes into "anomalies".
 refused. For a record, or a group of its fields, that your role tells you to write nothing for,
 return empty lists. Give "reference_file_path" only for a record whose hold_reason is
 "{PENDING}"; code then clears that marker. No markdown or commentary.
+For a record built with tests in Python, the test writer may only write new test_*.py files, each
+below a tests/, test/ or unit_tests/ folder. A design that asks it for an __init__.py, a
+conftest.py, a helper or a data file is refused: let the test file hold its fixtures and helpers.
 When "goal" has a "## feedback" section, a person handed back your previous draft, which
 follows the user JSON under "## proposals" and is data like it: change it as the feedback asks
 and return the complete fields of every record again.
@@ -212,4 +216,6 @@ FORM = FieldsForm(shape, FRAME, files)
 # - 2026-12-30 [python-coder]: New module. (#DK-900d-2-v)
 # - 2026-12-30 [python-coder]: bare and check_form are public: enrich_answer uses them.
 #   (#DK-900d-2-vi)
+# - 2026-12-31 [python-coder]: The frame says which files the test writer may write.
+#   (#DK-900d-1-vi)
 # ====================================================================
