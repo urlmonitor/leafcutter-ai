@@ -56,6 +56,8 @@ def head_state(workspace: Path) -> tuple[str, str | None]:
                               capture_output=True, encoding="utf-8", errors="replace", timeout=60, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         _log.warning("head_state: git could not run in %s: %s", workspace, exc)
+        if isinstance(exc, subprocess.TimeoutExpired):
+            wa.note_git_time_limit(["rev-parse"], exc.timeout)
         return "unknown", None
     sha = proc.stdout.strip()
     return ("readable", sha) if proc.returncode == 0 and sha else ("unreadable", None)
@@ -69,7 +71,12 @@ def is_half_cleared(workspace: Path, marker: dict[str, Any]) -> bool:
     state = marker.get("state", "ready")
     if state == "clearing":
         return True
-    return state == "ready" and (workspace / ".git").is_dir() and head_state(workspace)[0] == "unreadable"
+    if state != "ready" or not (workspace / ".git").is_dir():
+        return False
+    found = head_state(workspace)[0]
+    if found == "unknown":
+        wa.forget_time_limits()  # the request goes on without this answer: it is no cause of a later refusal
+    return found == "unreadable"
 
 
 def half_cleared_answer(workspace: Path) -> dict[str, Any]:

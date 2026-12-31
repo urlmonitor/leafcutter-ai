@@ -4,7 +4,7 @@ description: "Every field, status, exit code and outcome code of the answer the 
 type: reference
 status: active
 created: 2026-10-13
-last_updated: 2026-11-04
+last_updated: 2026-12-31
 components:
   - worktree_manager
   - build_orchestration
@@ -43,7 +43,7 @@ standard error. The maker never reads standard input and never prompts. Every an
 | `schema_version` | integer, currently 1; adding a field is compatible, renaming or removing one bumps it |
 | `status` | `ok`, `refused` or `error` |
 | `code` | one of the codes below; `OK` on an ok answer |
-| `message` | one sentence naming the cause |
+| `message` | one sentence naming the cause. When a step was stopped at its time limit, the message also names the step and the limit, for example `Stopped at a time limit: the install build (limit 300 s). Trying again when the machine is less busy can help.` |
 | `verb` | the verb that was asked |
 | `repo_root`, `repo_root_posix` | the project's main checkout, native and POSIX spelling |
 | `layout` | `dev` or `consumer` |

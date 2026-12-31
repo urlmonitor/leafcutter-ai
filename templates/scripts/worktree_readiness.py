@@ -62,9 +62,8 @@ def run_install_build(workspace: Path, config_path: Path, project_root: Path | N
     Returns:
         ``{"ok": bool, "code": str | None, "excerpt": str}``. ``code`` is
         ``BOOTSTRAP_FAILED`` for every failed-install outcome and ``NO_CONFIG``
-        when *config_path* is missing; ``excerpt`` is the bounded tail (4 KB) of
-        the build's own stderr, one line per `` | `` -- also relayed to stderr,
-        never stdout.
+        when *config_path* is missing; ``excerpt`` is the bounded tail (4 KB) of the
+        build's own stderr, one line per `` | `` -- also relayed to stderr, never stdout.
     """
     try:
         cmd = wi.install_command(workspace, config_path, project_root)
@@ -82,12 +81,14 @@ def run_install_build(workspace: Path, config_path: Path, project_root: Path | N
             env={**os.environ, "LEAFCUTTER_SHIM_STRATEGY": "copy", "LEAFCUTTER_SHIM_KEEP_LINKS": "1"},
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        _log.warning("run_install_build: failed to launch %s: %s", build_script, exc)
-        return {"ok": False, "code": "BOOTSTRAP_FAILED", "excerpt": f"could not launch the build: {exc}"}
+        what = "the build was stopped" if isinstance(exc, subprocess.TimeoutExpired) else "could not launch the build"
+        _log.warning("run_install_build: %s: %s: %s", build_script, what, exc)
+        return {"ok": False, "code": "BOOTSTRAP_FAILED", "excerpt": f"{what}: {exc}"}
     wa.forward_child_output(proc)
     if proc.returncode == 0:
         return {"ok": True, "code": None, "excerpt": ""}
     _log.warning("run_install_build: %s exited %s", build_script, proc.returncode)
+    wa.forget_time_limits()  # the build failed by itself: no earlier cut step is the cause
     text = (proc.stderr or proc.stdout or "").encode("utf-8", "replace")[-_EXCERPT_BYTES:].decode("utf-8", "ignore")
     excerpt = " | ".join(line.strip() for line in text.splitlines() if line.strip())
     return {"ok": False, "code": "BOOTSTRAP_FAILED", "excerpt": excerpt[-(_EXCERPT_BYTES - 64):]}
@@ -480,7 +481,6 @@ def stored_checks(computed: dict[str, Any], marker: dict[str, Any]) -> dict[str,
 #   paths (.claude, scripts) counts too. A published list that is not a non-empty list of strings
 #   is logged and the next source is tried. The refusal text (not_ready_message, also used by
 #   worktree_admin verify) names each linked path and the remedy. (ADR-018)
-# ===========================================================================
 # - 2026-10-01 00:30 [python-coder/EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/05]:
 #   (#EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/05)
 #   Created: readiness moved out of worktree_git.py (compute_checks, canary,

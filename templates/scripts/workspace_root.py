@@ -36,6 +36,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import worktree_answer
 import worktree_paths
 
 _log = logging.getLogger(__name__)
@@ -104,6 +105,8 @@ def _git(args: list[str], cwd: Path) -> str | None:
         )
     except (OSError, subprocess.SubprocessError) as exc:
         _log.warning("workspace_root: git %s failed in %s: %s", " ".join(args), cwd, exc)
+        if isinstance(exc, subprocess.TimeoutExpired):
+            worktree_answer.note_git_time_limit(args, exc.timeout)  # BO-4300c-2-iii
         return None
     if result.returncode != 0:
         return None

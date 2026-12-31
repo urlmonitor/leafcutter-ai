@@ -1,0 +1,108 @@
+id: BO-4300c-2-iii
+title: "A step that was stopped at its time limit is named in the answer, with the limit"
+component: build-orchestration
+components:
+  - worktree_manager
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: contract_boundary
+criteria: |
+  Given a busy machine on which one step of the workspace maker -- the install build,
+    or a git step such as the fetch or the checkout -- does not finish within its
+    time limit and is stopped,
+  When the maker refuses the request because of it,
+  Then the answer's message names that step and its limit in seconds, and says that
+    trying again when the machine is less busy can help,
+  And a run that was being started or continued gives that message as its reason,
+  And a fetch that was stopped does not send the reader to check whether the shared
+    project is reachable,
+  And the answer keeps the code it has today,
+  And a request that fails for any other reason keeps the message it has today, also
+    when the fetch before it was stopped and the caller had accepted a stale base,
+  And no time limit is changed.
+depends_on: [BO-4300c-2]
+doc_links:
+- path: docs/reference/workspace-maker-answer.md
+  relationship: describes
+  status: exists
+- path: docs/architecture/components/worktree-manager.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-4300c-2
+  contract: The message field and the codes of a non-ok answer.
+package_surface: false
+it_requirements:
+- 'Every place where the maker sets a time limit reports a stop at it: the shared git call, the project
+  resolver''s git call, the install build, the hook set-up and the two git calls that do not go through
+  the shared one. The answer is completed in one place, where every answer passes.'
+- No code, field or exit code is added or changed; the text is added to the end of message.
+- Proof runs the DEPLOYED maker as a separate process against real temporary git repositories with a real
+  bare hub. Only its time limits are controlled; no test waits for a real one.
+test_required: true
+test_spec:
+- name: test_a_cut_install_build_names_the_step_and_the_limit
+  target_dir: unit_tests/build_orchestration/time_limits/
+  framework: unittest
+  type: behavioral
+  angle: criterion
+  description: The answer to a stopped install build keeps BOOTSTRAP_FAILED and names the build and 300 s.
+- name: test_a_cut_fetch_names_the_limit_and_does_not_blame_the_hub
+  target_dir: unit_tests/build_orchestration/time_limits/
+  framework: unittest
+  type: behavioral
+  angle: criterion
+  description: For a new and for a ready workspace a stopped fetch keeps FETCH_FAILED and names 60 s.
+- name: test_a_build_that_really_runs_out_of_time_is_named
+  target_dir: unit_tests/build_orchestration/time_limits/
+  framework: unittest
+  type: behavioral
+  angle: real_artifact
+  description: A build that really outlasts a small limit is stopped and named.
+- name: test_a_build_that_fails_by_itself_even_after_a_tolerated_cut_fetch
+  target_dir: unit_tests/build_orchestration/time_limits/
+  framework: unittest
+  type: behavioral
+  angle: failure
+  description: A build that exits non-zero keeps its message, also after a stopped fetch the caller accepted.
+- name: test_a_continued_run_is_told_the_step_and_the_limit
+  target_dir: unit_tests/build_orchestration/time_limits/
+  framework: unittest
+  type: behavioral
+  angle: seam
+  description: The reason a continued run gives holds the step and the limit.
+test_rationale: The fault was a true answer nobody could act on, so the text the caller receives is
+  asserted, through the maker's own entry and through the run's.
+origin_agent: smart-bug-resolver
+created: 2026-12-31
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by:
+- unit_tests/build_orchestration/time_limits/test_bo_4300c_2_iii.py
+implemented_by:
+- templates/scripts/worktree_answer.py
+- templates/scripts/worktree_git.py
+- templates/scripts/worktree_ensure_steps.py
+- templates/scripts/worktree_log_root.py
+- templates/scripts/worktree_readiness.py
+- templates/scripts/worktree_canaries.py
+- templates/scripts/worktree_identity.py
+- templates/scripts/worktree_remove_half.py
+- templates/scripts/workspace_root.py
+notes: |
+  Seen 2026-12-31: continuing build run gr-build-65588715 ended with "BOOTSTRAP_FAILED: The install
+  build failed inside the new workspace; it is not ready." The build had been stopped at exactly 300 s
+  on a machine at full load. KI-BO-20261223-maker-time-limits-too-short-on-windows had asked for this.

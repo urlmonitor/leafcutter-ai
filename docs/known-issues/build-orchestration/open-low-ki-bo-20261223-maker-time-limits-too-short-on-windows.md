@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-12-23'
-last_updated: '2026-12-23'
+last_updated: '2026-12-31'
 components:
   - build_orchestration
 related_docs:
@@ -24,7 +24,7 @@ related_docs:
   on this machine no fresh workspace could be made without editing the deployed maker, and a git
   command killed at the limit leaves debris that makes every later request fail too (filed as
   `KI-BO-20261223-killed-git-step-leaves-debris-that-breaks-later-ensures`).
-- **Status:** open, no AC.
+- **Status:** open for the limits themselves, no AC; the message is fixed by `BO-4300c-2-iii`.
 - **Occurrences:** 3 kinds of refusal on 2026-12-23, Windows, during the fast-lane runs
   `DK-700f-5` and `DK-700d-3-ii`:
   - `git fetch --prune` took about 54-71 s; `ensure` refused `FETCH_FAILED`.
@@ -32,7 +32,10 @@ related_docs:
     `checkout`.
   - the bootstrap build of a fresh scratch workspace ran past 300 s; `ensure` refused
     `BOOTSTRAP_FAILED`.
-- **First seen:** 2026-12-23 · **Last seen:** 2026-12-23
+- **First seen:** 2026-12-23 · **Last seen:** 2026-12-31 (continuing build run `gr-build-65588715`: the
+  install build was stopped at 300 s with the processor at full load; `BOOTSTRAP_FAILED`)
+- **Partly fixed 2026-12-31** (`BO-4300c-2-iii`): the answer now names the stopped step and its limit.
+  The limits themselves are unchanged, so the refusals below still happen.
 - **Where** (`origin/main` `6130ee68f`; the deployed copies under `.leafcutter/scripts/` are
   byte-identical to these sources):
   - `templates/scripts/worktree_git.py:54`: `_GIT_TIMEOUT_SECONDS = 60`. It is the default
@@ -71,8 +74,8 @@ at checkout or `BOOTSTRAP_FAILED` answer, is this issue.
 
 - Give the long git steps (pruned fetch, first checkout) their own, larger limit, or make the
   limits settings with the current values as defaults.
-- Say in the answer that the step ran out of time, with the limit, instead of "check that it is
-  reachable" or "could not launch the build".
+- Done (`BO-4300c-2-iii`): say in the answer that the step ran out of time, with the limit, instead of
+  "check that it is reachable" or "could not launch the build".
 - Before killing git, consider what it leaves behind: see the related debris entry.
 
 **Not verified:** the exact durations of the checkout and the build were not measured beyond
