@@ -24,6 +24,11 @@ DECISION HISTORY:
     (derived by the store's one ``ac_parent_id.derive_parent_id``) and ``stage_list`` names the
     files to stage, only for a landed change; the writer itself never stages or edits the parent.
     (#TICKETLESS reason=acs-1800f-ac-driven-no-ticket-file)
+  - 2026-12-31 [python-coder/ACS-1800f-1-i,ACS-1800f-3]: ``parent_object`` lets an explicit ``parent``
+    field on the record win over the id-derived parent (a missing explicit parent record is
+    not_determinable naming the explicit id, never a fallback), and a bare id with no derivable parent
+    that is not L0 states that the id yields no parent and the record does not declare itself top-level.
+    (#TICKETLESS reason=acs-1800f-ac-driven-no-ticket-file)
 """
 
 from __future__ import annotations
@@ -62,21 +67,29 @@ def parent_object(ac_id: str, record: dict[str, Any],
                   find: Callable[[str], tuple[str | None, str]]) -> dict[str, Any]:
     """The ``parent`` part of an answer: {outcome, id, path, reason}, three outcomes never collapsed.
 
-    ``found`` (the parent id derived by ``ac_parent_id.derive_parent_id`` and its file located by
-    *find*, which returns (store-relative path, reason)); ``top_level`` (an L0 record has no
-    parent); ``not_determinable`` (no parent id below L0, or the parent file cannot be located
-    unambiguously). Reads only; the parent is never written, locked or staged here (ACS-1800f-1).
+    The parent id is the record's explicit ``parent`` field when set (ACS-1800f-1-i), otherwise
+    ``ac_parent_id.derive_parent_id``. ``found`` (that id's file located by *find*, which returns
+    (store-relative path, reason)); ``top_level`` (an L0 record with no parent id);
+    ``not_determinable`` (no parent id below L0, or the parent file cannot be located
+    unambiguously; ``id`` then names the parent looked for). Reads only; the parent is never
+    written, locked or staged here (ACS-1800f-1).
     """
-    parent_id = ac_parent_id.derive_parent_id(ac_id)
+    explicit = record.get("parent")
+    explicit = explicit if isinstance(explicit, str) and explicit else None
+    parent_id = explicit or ac_parent_id.derive_parent_id(ac_id)
     if parent_id is None:
         if record.get("level") == "L0":
             return {"outcome": "top_level", "id": None, "path": None, "reason": "the record is top-level (L0)"}
         return {"outcome": "not_determinable", "id": None, "path": None,
-                "reason": f"no parent id can be derived from {ac_id} and the record is not L0"}
+                "reason": f"the id {ac_id} yields no parent and the record does not declare itself top-level (L0)"}
     path, reason = find(parent_id)
     if path is None:
-        return {"outcome": "not_determinable", "id": parent_id, "path": None, "reason": reason}
-    return {"outcome": "found", "id": parent_id, "path": path, "reason": f"parent of {ac_id} derived from its id"}
+        # The id names the parent that was looked for and not located; a missing explicit parent
+        # never falls back to the derived one (ACS-1800f-1-i, KI-ACS-20261025).
+        return {"outcome": "not_determinable", "id": parent_id, "path": None,
+                "reason": f"the explicit parent {explicit} has no record: {reason}" if explicit else reason}
+    source = "its explicit parent field" if explicit else "its id"
+    return {"outcome": "found", "id": parent_id, "path": path, "reason": f"parent of {ac_id} taken from {source}"}
 
 
 def stage_list(store_root: str, record_path: str, parent: dict[str, Any]) -> list[str]:

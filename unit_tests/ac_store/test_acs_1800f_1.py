@@ -105,21 +105,31 @@ def test_parent_is_named_for_a_notes_change_too(tmp_path, ending):
     assert (control.get("parent") or {}).get("id") == PARENT_ID, control
     # A notes change on a compound-prefix id: the parent id is the store's one derivation
     # (KM-ADM-100a -> KM-ADM-100), which a private copy stripping the last hyphen segment gets wrong.
+    # Its explicit parent field is dropped so the derivation, not the field, decides the id.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ac_store"))
     from ac_parent_id import derive_parent_id
-    lone = _lone_record(tmp_path / "compound", "KM-ADM-100a", ending)
+    lone = _lone_record(tmp_path / "compound", "KM-ADM-100a", ending, drop_parent_field=True)
     _, compound = run_cmd(lone, set_args("KM-ADM-100a", "notes", "a note"))
     assert compound["outcome"] == "landed", compound
     assert (compound.get("parent") or {}).get("id") == derive_parent_id("KM-ADM-100a") == "KM-ADM-100", compound
 
 
-def _lone_record(tmp_path, ac_id, ending):
-    """A store holding only the frozen real record *ac_id* (no parent file), in its own folder."""
+def _lone_record(tmp_path, ac_id, ending, *, drop_parent_field=False):
+    """A store holding only the frozen real record *ac_id* (no parent file), in its own folder.
+
+    *drop_parent_field* removes the record's top-level ``parent:`` line, so the parent id can only
+    come from the id derivation: an explicit field wins over it (ACS-1800f-1-i) and would hide it.
+    """
     from _ac_record_support import frozen, variant
+    data = frozen(ac_id)
+    if drop_parent_field:
+        kept = [line for line in data.split(b"\n") if not line.startswith(b"parent:")]
+        assert len(kept) == data.count(b"\n"), f"{ac_id} has no single top-level parent line to drop"
+        data = b"\n".join(kept)
     root = tmp_path / "repo"
     path = root / "docs" / "acceptance-criteria" / "km-admin" / f"{ac_id}.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(variant(frozen(ac_id), ending))
+    path.write_bytes(variant(data, ending))
     return root
 
 
@@ -130,15 +140,17 @@ def test_answer_parent_id_is_what_the_stores_derive_parent_id_returns(tmp_path, 
     # angle: discrimination
     """AC-1: the answer's parent id equals ac_parent_id.derive_parent_id(id), on ids where a private rsplit copy differs.
 
-    KM-ADM-100a (L1, compound prefix): derive_parent_id gives KM-ADM-100, a copy that strips the last hyphen
-    segment gives KM-ADM. KM-ADM-005 (L0 root): derive_parent_id gives None, such a copy gives KM.
+    Both records have their explicit parent field dropped, so only the derivation can supply the id (an
+    explicit field wins over it, ACS-1800f-1-i). KM-ADM-100a (L1, compound prefix): derive_parent_id gives
+    KM-ADM-100, a copy that strips the last hyphen segment gives KM-ADM. KM-ADM-005 (L2):
+    derive_parent_id gives None, such a copy gives KM.
     Wrong version caught: deriving the parent with a private copy of the derivation.
     """
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ac_store"))
     from ac_parent_id import derive_parent_id
     expected = derive_parent_id(ac_id)
     assert expected != (ac_id.rsplit("-", 1)[0] if ac_id.count("-") > 1 else None), "fixture id must discriminate"
-    root = _lone_record(tmp_path, ac_id, ending)
+    root = _lone_record(tmp_path, ac_id, ending, drop_parent_field=True)
     proc, answer = run_cmd(root, set_args(ac_id, "notes", "a note"))
     assert answer["outcome"] == "landed", (proc.returncode, answer)
     parent = answer.get("parent")
