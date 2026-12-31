@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -103,6 +103,10 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-30'
+- reason: 'The exact replacement for one must_catch name is declared (ADR-082): the prepared one changed nothing, because
+    the folder check prints PRE-EXISTING DENSITY, not FOLDER TOO DENSE, when it passes. No criterion, test or name changed.'
+  date: '2026-12-31'
+  by: orchestrator
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -172,6 +176,15 @@ test_spec:
     must_catch:
       - count one more test file in every designed folder
       - take the warning about a folder that was too full before for a refusal
+    declared_replacements:
+      take the warning about a folder that was too full before for a refusal:
+        - path: kernel/graphs/build_run/preflight.py
+          old: |2-
+                if done.exit_code == 0:
+                    return
+          new: |2-
+                if done.exit_code == 0 and "PRE-EXISTING DENSITY" not in done.stdout:
+                    return
   - name: test_the_limit_is_the_one_of_the_commit_check
     target_dir: tests/kernel/integration/build_run/producers/
     framework: pytest

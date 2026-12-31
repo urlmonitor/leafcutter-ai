@@ -10,12 +10,14 @@ ARCHITECTURE: Reads only. Prerequisites and the leaf rule are the fast lane's
     checks look: in the project's folder and those above it, up to the workspace.
     BO-3500e-3: what a page needs instead of a test design is asked in pages.admission.
     BO-3500e-4: an id the authors do not take is refused by the form of a requirement id.
+    DK-900b-1-x: the commit's own folder check judges the project with the new files.
 """
 
 # criterion: BO-3500e-1
 # criterion: BO-3500e-2
 # criterion: BO-3500e-3
 # criterion: BO-3500e-4
+# criterion: DK-900b-1-x
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -35,8 +37,12 @@ from kernel.graphs.build_run.state import AC_ROOT, RunEnv
 from kernel.graphs.model_step import load_step_settings
 from kernel.standalone_agent import runner
 from kernel.standalone_agent.errors import AdmissionError
-from kernel.standalone_agent.families import profiles
-from kernel.standalone_agent.families.build_paths import is_permitted, is_test_path
+from kernel.standalone_agent.families import build_case, profiles
+from kernel.standalone_agent.families.build_paths import (
+    is_new_test_file,
+    is_permitted,
+    is_test_path,
+)
 from kernel.standalone_agent.schemas import load_schema
 
 logger = logging.getLogger(__name__)
@@ -49,6 +55,13 @@ _KEPT = ("id", "title", "component", "criteria", "test_spec", "declared_files",
 _NODE = "start"
 _VITEST = ("node_modules/vitest/vitest.mjs", "node_modules/.bin/vitest")
 _TYPESCRIPT = "node_modules/typescript/bin/tsc"
+#: A path with at least one folder in a free text; a full stop after it is cut off.
+_PATH_IN_TEXT = re.compile(r"[\w.\-]+(?:/[\w.\-]+)+")
+#: The two lines the commit's folder check prints for each refused folder.
+_DENSE = re.compile(
+    r"FOLDER TOO DENSE:[ \t]*(.+)/[^\n]*\n[^\n]*?Non-markdown files:[ \t]*(\d+)"
+    r"[ \t]*\(limit:[ \t]*(\d+)\)")
+_STAND_IN = "test_of_this_build.py"
 
 
 @dataclass(frozen=True)
@@ -325,6 +338,68 @@ def _clean(workspace: Path, record: dict[str, Any], declared: list[str]) -> None
             f"building: {', '.join(sorted(changes))}"), "workspace")
 
 
+def _folder_name(folder: str) -> str:
+    """A folder with one trailing slash, as the folders of the test design are compared."""
+    return f"{str(folder).strip('/')}/"
+
+
+def _described_tests(workspace: Path, record: dict[str, Any]) -> list[str]:
+    """The new test files that the descriptions of the test design name in their target_dir."""
+    found: list[str] = []
+    for entry in record.get("test_spec") or []:
+        if not isinstance(entry, dict) or not entry.get("target_dir"):
+            continue
+        inside = _folder_name(entry["target_dir"])
+        folders = build_case.designed_folders([entry])
+        for text in _PATH_IN_TEXT.findall(str(entry.get("description") or "")):
+            path = text.rstrip(".")
+            if (path.startswith(inside) and path not in found
+                    and is_new_test_file(path, folders) and not tree.tracked(workspace, path)):
+                found.append(path)
+    return found
+
+
+def _new_files(workspace: Path, record: dict[str, Any], declared: list[str]) -> list[str]:
+    """The files the build adds: new declared ones, named new tests and one stand-in a folder."""
+    new = [path for path in declared if not tree.tracked(workspace, path)]
+    for path in _described_tests(workspace, record):
+        if path not in new:
+            new.append(path)
+    held = {_folder_name(PurePosixPath(path).parent.as_posix())
+            for path in (*declared, *new) if is_test_path(path)}
+    for folder in build_case.designed_folders(record.get("test_spec") or []):
+        name = _folder_name(folder)
+        if name not in held:
+            held.add(name)
+            new.append(f"{name}{_STAND_IN}")
+    return new
+
+
+def _folders(env: RunEnv, workspace: Path, record: dict[str, Any], declared: list[str]) -> None:
+    """Refuse a start whose new files the commit's folder check would refuse.
+
+    The check is the commit's own, run on a private index of HEAD plus the new files.
+    """
+    new = _new_files(workspace, record, declared)
+    if not new:
+        return
+    index = env.work("preflight-index")
+    tree.index_with(workspace, index, new)
+    done = scripts.call(env, _NODE, scripts.DENSITY, [], cwd=workspace,
+                        variables={"GIT_INDEX_FILE": str(index)})
+    if done.exit_code == 0:
+        return
+    found = _DENSE.findall(f"{done.stdout}\n{done.stderr}")
+    if not found:
+        raise _refuse("folders_not_checked",
+                      f"the folder check of the commit gave no verdict: {scripts.said(done)}")
+    holds = "; ".join(f"{folder}/ would hold {count} files (limit {limit})"
+                      for folder, count, limit in found)
+    raise _refuse("folder_full", (
+        f"{holds}. Name another folder, such as a new one below it, in the test design "
+        "(target_dir) or the declared files"))
+
+
 def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) -> Facts:
     """Run every check that can refuse a build, in the order a person can act on them.
 
@@ -349,6 +424,7 @@ def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) 
     _prerequisites(env, workspace, ac_id, record)
     _roles(record, sources)
     _clean(workspace, record, declared)
+    _folders(env, workspace, record, declared)
     if page:
         admission.reachable(env, _NODE, workspace, ac_id, sources[0])
     if tree.git_result(workspace, "merge-base", "HEAD", "origin/main").returncode != 0:
@@ -386,4 +462,6 @@ def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) 
 #   design, and something that links to it. (#BO-3500e-3)
 # - 2026-12-30 [python-coder]: The id refusal names the id and the form of a requirement id
 #   instead of asking for a letter part. (#BO-3500e-4)
+# - 2026-12-31 [python-coder]: The commit's folder check judges the project with the files the
+#   build adds, on a private index, before the first model call. (#DK-900b-1-x)
 # ====================================================================

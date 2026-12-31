@@ -10,12 +10,14 @@ ARCHITECTURE: The ledger (<run>/ledger.json) holds the branch and HEAD the run w
     with argument lists and no shell.
 """
 
+# criterion: DK-900b-1-x
 from __future__ import annotations
 
 from collections.abc import Iterable
 import hashlib
 import json
 import logging
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -39,27 +41,42 @@ _REWRITTEN = ("these files of the run were changed by someone else; nothing of t
               "committed or removed until they are as the run left them: {paths}")
 
 
-def git_result(workspace: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    """Run one git command in the workspace; a command that cannot run stops the run."""
+def git_result(workspace: Path, *args: str,
+               index: Path | None = None) -> subprocess.CompletedProcess[str]:
+    """Run one git command in the workspace; a command that cannot run stops the run.
+
+    With ``index``, git works on that index file instead of the workspace's own.
+    """
+    environment = None if index is None else {**os.environ, "GIT_INDEX_FILE": str(index)}
     try:
         return subprocess.run(
             ["git", "-C", str(workspace), "-c", "core.quotepath=false", *args],
             capture_output=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
-            timeout=_GIT_SECONDS, check=False)
+            timeout=_GIT_SECONDS, check=False, env=environment)
     except (OSError, subprocess.SubprocessError) as exc:
         logger.warning("git %s did not run in %s: %s", args[0], workspace, exc)
         raise StageStop("workspace", kind="workspace", code="git_unavailable",
                         remedy=f"git {args[0]} could not run in {workspace}: {exc}") from exc
 
 
-def git(workspace: Path, *args: str) -> str:
+def git(workspace: Path, *args: str, index: Path | None = None) -> str:
     """Return the output of a git command that must succeed."""
-    done = git_result(workspace, *args)
+    done = git_result(workspace, *args, index=index)
     if done.returncode != 0:
         raise StageStop(
             "workspace", kind="workspace", code="git_failed",
             remedy=f"git {args[0]} failed in {workspace}: {done.stderr.strip()[-600:]}")
     return done.stdout
+
+
+def index_with(workspace: Path, index: Path, names: Iterable[str]) -> None:
+    """Make a private index file that holds HEAD and the given new, empty files."""
+    index.parent.mkdir(parents=True, exist_ok=True)
+    git(workspace, "read-tree", "HEAD", index=index)
+    empty = git(workspace, "hash-object", "--stdin").strip()
+    for name in names:
+        git(workspace, "update-index", "--add", "--cacheinfo", f"100644,{empty},{name}",
+            index=index)
 
 
 def current_branch(workspace: Path, node: str) -> str:
@@ -321,4 +338,6 @@ class Ledger:
 #   files; anything else changed stops the run. (#DK-900b-1)
 # - 2026-12-25 [python-coder]: A cancel releases the claim in a record a person edited.
 #   (#DK-900b-1-ii)
+# - 2026-12-31 [python-coder]: git can run on a private index, and index_with builds one from
+#   HEAD plus new empty files for the folder check of a start. (#DK-900b-1-x)
 # ====================================================================
