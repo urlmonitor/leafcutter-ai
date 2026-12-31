@@ -159,6 +159,14 @@ def _locate(store: Path, ac_id: str) -> Path:
     return hits[0]
 
 
+def _find_parent(store: Path, parent_id: str) -> tuple[str | None, str]:
+    """Locate the parent's file by loaded id (read only, no lock); (store-relative path, reason)."""
+    try:
+        return _locate(store, parent_id).relative_to(store).as_posix(), ""
+    except Refusal as refusal:
+        return None, f"{refusal.outcome}: {refusal.reason}"
+
+
 def _enum_of(prop: dict[str, Any]) -> list[Any] | None:
     """The enum the schema states for a property, directly or in one of its oneOf branches."""
     if "enum" in prop:
@@ -299,6 +307,7 @@ def _change_locked(req: _Request, path: Path, store: Path, gate: done.Gate | Non
     guard.at_stage(guard.STAGE_AFTER_READ, path)
     _gate_under_lock(gate, path, store)
     old_text = original.decode("utf-8")
+    parent = answers.parent_object(ac_id, _loaded_record(old_text), partial(_find_parent, store))
     new_text, before, expected = _build(mode, old_text, field, req.payload)
     _require_gate(gate, old_text, new_text)
     # The authority check runs on the value the record will hold, for a replaced and for an
@@ -306,14 +315,15 @@ def _change_locked(req: _Request, path: Path, store: Path, gate: done.Gate | Non
     authority.authorize(ac_id, field, expected, _loaded_record(old_text), req.evidence, req.protected)
     if new_text is None:
         return answers.build(mode, ac_id, field, "already_set", where=req.where,
-                             parts={"value_before": before, "value_after": before})
+                             parts={"value_before": before, "value_after": before, "parent": parent})
     candidate = _candidate_text(new_text.encode("utf-8"))
     check_candidate(old_text, candidate, field, expected)
     guard.swap_in(path, original, candidate.encode("utf-8"))
     guard.at_stage(guard.STAGE_AFTER_SWAP, path)
     after = _read_back(path, field, before, {**_loaded_record(old_text), field: expected})
     return answers.build(mode, ac_id, field, "landed", where=req.where, parts={
-        "value_before": before, "value_after": after, "verdict": gate.verdict if gate is not None else None})
+        "value_before": before, "value_after": after, "verdict": gate.verdict if gate is not None else None,
+        "parent": parent, "stage": answers.stage_list(req.where["store_root"], req.where["record_path"], parent)})
 
 
 def _edit(req: _Request, wait: float) -> dict[str, Any]:
