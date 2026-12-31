@@ -82,6 +82,100 @@ delivers_to:
 expects_from:
   ac_id: ACD-2600g-1
   contract: "Approved tree plan in run state: {units: [{unit_id, parent_id, existing_count, planned_count, flow_slice}]}."
+test_spec:
+  - name: test_business_analyst_runs_once_per_unit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With two planned units the scripted provider records exactly two business-analyst invocations, not one for all units."
+    proves_clause: "the business analyst runs twice, once per unit"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_each_run_gets_only_its_units_parent_and_flow_slice
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The recorded assignment of each invocation holds its own parent id and only its flow_slice nodes, not the whole flow."
+    proves_clause: "each run is given only its unit's parent and its unit's slice of the flow"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_written_ids_are_recorded_under_each_unit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The run state holds written_ids per unit id, not a flat list."
+    proves_clause: "the ids each unit wrote are recorded under that unit"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_gate_lists_each_units_files_under_the_units_parent
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The business-analyst gate payload groups the written files by unit under that unit's parent."
+    proves_clause: "the business-analyst gate lists each unit's written files under the unit's parent"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_test_designer_runs_once_per_unit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With two units the scripted provider records exactly two test-design invocations."
+    proves_clause: "the test designer runs once per unit"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_every_criterion_needing_a_test_gets_a_plan_with_a_test_and_directory
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Every criterion with test_required set carries a test plan naming at least one test and its target directory; the count of designs equals the count of such criteria."
+    proves_clause: "each criterion that needs a test gets a test plan naming at least one test and its target directory"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_approval_commits_and_pr_description_list_exactly_the_recorded_eight_ids
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "The final approval's id list, the stage commit file lists and the pull request description each equal the recorded union of 8 ids; an id written but not recorded, or recorded but not written, fails."
+    proves_clause: "the final approval, the stage commits and the pull request description each list exactly those 8 ids, no more and no fewer"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "list ids from a workspace scan instead of the recorded union"
+      - "drop the unit with the most ids from the union"
+      - "the gate always allows"
+  - name: test_unit_fan_out_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with two units and the scripted provider and read the per-unit results in the status JSON, exit code 0."
+    proves_clause: "the business analyst runs twice, once per unit"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - kernel/graphs/plan_feature_units.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

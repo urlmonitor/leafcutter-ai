@@ -89,6 +89,112 @@ test_intent:
     reason: KI-ACD-20261009-resume-reads-own-drafts-as-orphans is this exact misclassification.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_status_of_a_stopped_run_reports_waiting_at_the_business_analyst_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the first process exits at the business-analyst gate, the run command status read in a new process reports waiting for a person at that gate."
+    proves_clause: "it reports waiting for a person at the business-analyst gate"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_resume_with_the_run_id_continues_from_the_business_analyst_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "An approve answer on the resumed run id continues from the business-analyst gate, using the run id as the checkpoint thread."
+    proves_clause: "when the person approves at that gate and the run is resumed with its run id, the run continues from the business-analyst gate"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_resume_does_not_run_triage_again_and_keeps_route_behavioral
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "The scripted provider's triage call count is unchanged after resume and the run still records route behavioral (guards the resume-reclassifies known issue)."
+    proves_clause: "triage is not run again and the run still records route behavioral"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "revert the fix"
+      - "drop the triage-already-done condition"
+  - name: test_resume_does_not_ask_the_classifier_again_and_keeps_outcome_none
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The classifier call count on the scripted provider is unchanged after resume and the run still records outcome none."
+    proves_clause: "the product-truth classifier is not run again and the run still records outcome none"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_no_approved_stage_runs_again_after_resume
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The step log of the resumed run holds no entry for a stage approved before the gate."
+    proves_clause: "no stage approved before the gate runs again"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_resume_takes_its_place_from_the_checkpoint_not_the_branch_or_store
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With the branch history and the AC store made misleading before resume, the run still continues at the business-analyst gate."
+    proves_clause: "the run does not rebuild its place from the branch history or from the requirements on disk"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_gate_shows_the_three_drafts_as_this_runs_drafts
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After resume the gate payload lists the 3 draft paths recorded in run state as this run's drafts."
+    proves_clause: "the 3 drafts are shown at the gate as this run's drafts"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_own_drafts_are_not_reported_as_orphans_or_leftovers
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "None of the run's 3 drafts appears in an orphan or other-run leftover list after resume (guards the resume-reads-own-drafts-as-orphans known issue)."
+    proves_clause: "none of them is reported as an orphan or as a leftover of another run"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "revert the fix"
+      - "drop the own-run-drafts condition"
+  - name: test_resume_is_reachable_through_the_run_command_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Start the plan-feature run as a subprocess to the business-analyst gate, let the process exit, run the resume operation of the run command as a second subprocess with approve, and see the run continue with exit code 0."
+    proves_clause: "when the person approves at that gate and the run is resumed with its run id, the run continues from the business-analyst gate"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - kernel/graphs/plan_feature_gates.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

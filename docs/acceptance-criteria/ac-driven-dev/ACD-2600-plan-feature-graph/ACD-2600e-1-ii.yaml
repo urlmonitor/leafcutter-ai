@@ -51,6 +51,66 @@ test_intent:
     reason: Force overrides triage's verdict and its edge could be wired to the wrong route.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_covered_gate_shows_the_covering_record_with_its_path_and_three_options
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The covered-route gate payload shows ACD-2600a-1 with its record path and offers exactly cancel, amend and force."
+    proves_clause: "the gate shows ACD-2600a-1 with the path of its record and offers cancel, amend and force"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_cancel_at_the_covered_gate_completes_the_run_with_no_criteria_and_no_commit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Cancel ends the run with status completed, not cancelled, no new criterion and no commit."
+    proves_clause: "cancel completes the run with no new criteria and no commit"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_amend_continues_on_the_technical_route_with_the_covering_id
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Amend runs the technical route and its scope holds ACD-2600a-1."
+    proves_clause: "amend continues the run on the technical route with the covering id ACD-2600a-1"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_force_continues_on_the_strategic_route
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Force overrides triage and the step log shows the strategic route starting at the product owner."
+    proves_clause: "force continues the run on the strategic route"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_covered_gate_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with scripted triage answering covered and read the gate options in the status JSON, exit code 0."
+    proves_clause: "the gate shows ACD-2600a-1 with the path of its record and offers cancel, amend and force"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - kernel/graphs/plan_feature_gates.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

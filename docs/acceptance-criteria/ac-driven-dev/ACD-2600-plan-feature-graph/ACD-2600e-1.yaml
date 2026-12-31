@@ -114,6 +114,162 @@ delivers_to:
   agent: python-coder
   contract: "Each committed stage in run state: {stage: str (JS stage token, e.g. BA), commit: str (full sha), branch: str, head_after_commit: str (full sha), files: [str] (repo-relative paths committed)}; ACD-2600b-3 compares head_after_commit of the last stage with the branch head on resume."
 expects_from: null
+test_spec:
+  - name: test_request_is_recorded_with_text_component_submitter_and_time
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The start node writes the request record with its text, component, submitter and submit time, read back from the run folder."
+    proves_clause: "the request is recorded with its text, its component, who submitted it and when"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_has_its_own_folder_and_a_checkpoint_thread_equal_to_the_run_id
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A run id, a run folder named by it and a checkpoint thread id equal to the run id exist after the start."
+    proves_clause: "the run has a run id, a run folder of its own and a saved place whose id equals the run id"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_workspace_maker_is_asked_before_any_agent_and_its_answer_is_recorded
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The step log has the workspace maker call before every agent call, and the run records the workspace path and branch the maker answered with."
+    proves_clause: "the workspace maker is asked for the run's workspace before any agent runs, and the run records the workspace path and branch it answered with"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_later_steps_read_and_write_only_inside_the_workspace_when_started_elsewhere
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Started from a session directory different from the workspace, every file read or written by later steps lies inside the workspace; no path resolves against the session directory (guards the KI-ACD-20261022 class)."
+    proves_clause: "every later step reads and writes only inside that workspace"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "revert the fix"
+      - "resolve a path against the session directory"
+  - name: test_status_reads_running_right_after_the_start
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The status read through the run command after the start node reads running."
+    proves_clause: "the run's status reads running"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_triage_answers_one_valid_route_and_the_run_records_it
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A scripted triage answer of behavioral with a rationale is recorded as the route; an answer outside strategic, behavioral, technical and covered is refused rather than passed."
+    proves_clause: "triage answers exactly one route of strategic, behavioral, technical or covered with a rationale, and the run records the route"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_behavioral_route_skips_the_product_owner_and_passes_the_parent
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With route behavioral and parent ACD-2500a the step log has no product-owner entry and the analyst assignment names ACD-2500a as parent."
+    proves_clause: "on behavioral with parent ACD-2500a the product owner does not run and the business analyst writes the criteria under ACD-2500a"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_strategic_route_runs_the_product_owner_before_the_business_analyst
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With route strategic the step log lists the product owner before the business analyst."
+    proves_clause: "on strategic the product owner runs before the business analyst"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_stage_commit_holds_exactly_the_three_files_under_the_stage_subject
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "In a real git workspace with stray untracked files, the BA stage commit has the subject plan-feature(BA): ac-driven-dev and exactly the 3 drafted files."
+    proves_clause: "exactly those 3 files are in the commit, under the subject \"plan-feature(BA): ac-driven-dev\""
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_stage_commit_contains_no_other_file
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "git show of the stage commit lists no file outside the recorded stage file set, with an unrelated modified file in the workspace."
+    proves_clause: "no other file is in the commit"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "stage every file in the workspace"
+      - "drop the stage-file-set restriction"
+  - name: test_stage_record_names_the_commit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The committed-stage entry in run state carries the full sha of the commit, its branch and head_after_commit."
+    proves_clause: "the stage's record names the commit"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_delivery_pushes_the_branch_and_opens_a_pull_request
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With the shared open-PR step stubbed, the branch is pushed to a bare remote and the stub records one pull request call for the run's branch."
+    proves_clause: "the run's branch is on the remote and a pull request is open for it"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_status_reads_completed_with_its_end_time
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After delivery the run status reads completed and carries an end time."
+    proves_clause: "the run's status reads completed, with its end time"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_standalone_run_is_reachable_through_the_run_command_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Start the plan-feature run through the run command as a subprocess with the scripted provider, answer the gates, and read completed in the status JSON with exit code 0."
+    proves_clause: "the run's status reads completed, with its end time"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - kernel/graphs/plan_feature_steps.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

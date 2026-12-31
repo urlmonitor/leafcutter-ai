@@ -49,6 +49,46 @@ test_intent:
       ACD-3150b-2.yaml does not reappear in the workspace and no other file of the batch lands
     needs_test: true
     reason: "Both the re-creation and a partial landing must be ruled out by inspecting the workspace."
+test_spec:
+  - name: test_acs_1900b_4_i_declared_change_to_a_missing_record_is_refused
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "The batch declares action replace for ACD-3150b-2.yaml, which was removed from the workspace after the batch was written; the batch is refused with code changed_record_missing naming it. A plain write would re-create the record as new."
+    proves_clause: "the batch is refused with the reason that the record it changes does not exist, naming ACD-3150b-2.yaml"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+    must_catch:
+      - drop the replace target exists condition
+      - the gate always allows
+  - name: test_acs_1900b_4_i_missing_record_is_not_recreated_and_no_other_file_lands
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "After the refusal ACD-3150b-2.yaml does not exist and a whole-tree snapshot shows no other batch file landed."
+    proves_clause: "ACD-3150b-2.yaml does not reappear in the workspace and no other file of the batch lands"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_4_i_apply_proposals_command_refuses_the_missing_target_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess on the batch; stdout is one refusal document with code changed_record_missing and the exit code is non-zero."
+    proves_clause: "the batch is refused with the reason that the record it changes does not exist, naming ACD-3150b-2.yaml"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_apply_proposals_checks.py
+  - unit_tests/ac_store/test_acs_1800b_1.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

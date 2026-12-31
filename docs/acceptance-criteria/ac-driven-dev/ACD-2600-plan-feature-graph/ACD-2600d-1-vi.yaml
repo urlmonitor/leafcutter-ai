@@ -99,6 +99,117 @@ delivers_to:
     ac_id: ACD-2600d-1-ii
     contract: "Classifier answer with needs_flow true and needs_mockup false is a valid combination: (T,T,F) -> outcome 'flow+data', dispatch [mock-data-author, flow-author]; (T,F,F) -> outcome 'flow-only', dispatch [flow-author]."
 expects_from: null
+test_spec:
+  - name: test_eval_scorer_derives_flow_plus_data_for_flow_and_mock_data_without_mockup
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "derive_outcome with needs_flow true, needs_mock_data true and needs_mockup false returns flow+data, and the five existing rows keep their outcome names."
+    proves_clause: "its outcome is flow+data"
+    code_file: scripts/evals/label_scoring.py
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+  - name: test_validator_derives_flow_plus_data_and_accepts_an_eval_row_with_it
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "validate_eval_rows on a row with expected (T,T,F) and outcome flow+data reports no error, and the same row with outcome none reports a derivation mismatch."
+    proves_clause: "its outcome is flow+data"
+    code_file: docs/product-truth/scripts/product_truth_checks.py
+    convention_test_file: unit_tests/scripts/test_dk_700a_5_i_role_catalog.py
+  - name: test_eval_scorer_derives_flow_only_for_flow_without_data_or_mockup
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "derive_outcome with needs_flow true and the other two false returns flow-only and not inconsistent."
+    proves_clause: "its outcome is flow-only"
+    code_file: scripts/evals/label_scoring.py
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+  - name: test_validator_derives_flow_only_and_accepts_an_eval_row_with_it
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "validate_eval_rows on a row with expected (T,F,F) and outcome flow-only reports no error; any other combination outside the seven rows still reports an impossible combo."
+    proves_clause: "its outcome is flow-only"
+    code_file: docs/product-truth/scripts/product_truth_checks.py
+    convention_test_file: unit_tests/scripts/test_dk_700a_5_i_role_catalog.py
+  - name: test_product_truth_validator_passes_the_real_store_with_the_new_eval_rows
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run docs/product-truth/scripts/validate_product_truth.py as a subprocess on the real store; the classifier eval check examines the rows of eval.jsonl including the flow+data and flow-only cases and the exit code is 0."
+    proves_clause: "its outcome is flow-only"
+    code_file: docs/product-truth/scripts/validate_product_truth.py
+    convention_test_file: unit_tests/scripts/test_dk_700a_5_i_role_catalog.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/evals/label_scoring.py
+  - docs/product-truth/scripts/product_truth_checks.py
+  - docs/product-truth/scripts/validate_product_truth.py
+  - unit_tests/evals/test_tq200d1_scoring.py
+  - unit_tests/scripts/test_dk_700a_5_i_role_catalog.py
+  - templates/agents/pt-classifier.md
+  - docs/product-truth/schemas/pt-classifier-output.schema.json
+  - docs/product-truth/schemas/classifier-eval.schema.json
+  - docs/product-truth/classifier/eval.jsonl
+  - templates/workflows-js/plan-feature.js
+file_findings:
+  - file: templates/agents/pt-classifier.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the S2 outcome table and the needs_flow definition that the criteria change.
+    decision: null
+  - file: docs/product-truth/schemas/pt-classifier-output.schema.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It transcribes the classifier output contract whose outcome enum gains the two rows.
+    decision: null
+  - file: docs/product-truth/schemas/classifier-eval.schema.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its outcome enum lists the five current outcomes and gains flow+data and flow-only.
+    decision: null
+  - file: docs/product-truth/classifier/eval.jsonl
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the labelled eval rows that gain the three new scenario cases.
+    decision: null
+  - file: docs/product-truth/scripts/product_truth_checks.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines OUTCOME_BY_COMBO and validate_eval_rows, the validator table that gains two rows.
+    decision: null
+  - file: scripts/evals/label_scoring.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines the eval scorer's OUTCOME_BY_COMBO and derive_outcome that gain two rows.
+    decision: null
+  - file: templates/workflows-js/plan-feature.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines OUTCOME_TO_STAGES and derivePtRunSet, the JS copy of the table that gains the same two rows.
+    decision: null
+file_findings_opened_files:
+  - templates/agents/pt-classifier.md
+  - docs/product-truth/schemas/pt-classifier-output.schema.json
+  - docs/product-truth/schemas/classifier-eval.schema.json
+  - docs/product-truth/classifier/eval.jsonl
+  - docs/product-truth/scripts/product_truth_checks.py
+  - scripts/evals/label_scoring.py
+  - templates/workflows-js/plan-feature.js
 origin_agent: business-analyst
 created: 2026-12-23
 amended_by:

@@ -47,6 +47,58 @@ test_intent:
     reason: Asking the person twice is the visible symptom of the lost answer and shows in the run's pending questions.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_resume_continues_on_the_technical_route_with_the_covering_id
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After a restart the run continues on the technical route holding the covering id ACD-2600a-1 from the persisted answer."
+    proves_clause: "the run continues on the technical route with the covering id ACD-2600a-1"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_resume_after_the_covered_route_answer_does_not_run_triage_again
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "The scripted triage call count is unchanged after the restart (guards the resume-reclassifies known issue of 2026-11-04)."
+    proves_clause: "triage is not run again"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "revert the fix"
+      - "drop the answer-already-recorded condition"
+  - name: test_covered_route_gate_is_not_shown_again_after_resume
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The run's pending questions after resume hold no covered-route gate question."
+    proves_clause: "the covered-route gate is not shown to the person again"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_covered_route_resume_is_reachable_through_the_run_command_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Answer the covered-route gate, end the process, resume through the run command as a subprocess and see the technical route continue with exit code 0."
+    proves_clause: "the run continues on the technical route with the covering id ACD-2600a-1"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

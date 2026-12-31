@@ -49,6 +49,58 @@ test_intent:
     reason: The flow-approved condition reverses the skip, which is the branch most likely to be wired wrongly.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_technical_route_skips_the_product_owner_and_the_business_analyst
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With route technical the step log holds no product-owner and no business-analyst entry."
+    proves_clause: "the product owner and the business analyst do not run"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_it_product_owner_scope_is_exactly_the_covering_ids
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The scope given to the IT product owner is ACD-2600a-1 and ACD-2600a-2, not the whole folder."
+    proves_clause: "the IT product owner enriches ACD-2600a-1 and ACD-2600a-2 and no other criterion"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_business_analyst_runs_first_when_the_flow_was_approved_in_the_run
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "On the technical route with a flow approved in the run, the business analyst runs before the IT product owner; without an approved flow it is skipped: the skip is lifted only on an approved flow."
+    proves_clause: "the business analyst runs before the IT product owner"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the flow-approved condition"
+      - "the gate always allows"
+  - name: test_technical_route_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with scripted triage answering technical and read the step log and exit code 0."
+    proves_clause: "the product owner and the business analyst do not run"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

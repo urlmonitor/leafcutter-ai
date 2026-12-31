@@ -58,6 +58,70 @@ delivers_to: null
 expects_from:
   ac_id: ACD-2600e-3
   contract: "Parent state {parts: {<part_id>: hand-back}}; a part to re-enter has status 'failed' and failure.restartable true; its sub-graph checkpoint namespace holds its progress up to the failed step."
+test_spec:
+  - name: test_only_the_failed_part_runs_again_starting_at_its_business_analyst_step
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "On restart the step log shows only the PDF export part, starting at its business-analyst step: a part is re-entered only when its status is failed and its failure is restartable."
+    proves_clause: "only the \"PDF export\" part runs again, starting at its business-analyst step"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the status-failed condition"
+      - "drop the restartable condition"
+      - "restart the part from its first step"
+      - "the gate always allows"
+  - name: test_finished_steps_of_the_failed_part_do_not_run_again
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The product-owner step of the PDF export part, finished before the failure, has no entry in the restart's step log."
+    proves_clause: "no step of the \"PDF export\" part that finished before its business-analyst step runs again"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_finished_sibling_parts_are_not_re_run_and_keep_their_results
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The CSV export and print view parts have no entry in the restart's step log and their hand-backs are byte-identical."
+    proves_clause: "the \"CSV export\" and \"print view\" parts do not run again and their handed-back results are unchanged"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_parent_status_no_longer_shows_a_failed_part_after_the_restart_finishes
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the PDF export part finishes, the parent status lists no failed planning part."
+    proves_clause: "once the \"PDF export\" part finishes, the parent run's status no longer shows a failed planning part"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_failed_part_restart_is_reachable_through_the_run_command_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Restart the parent through the run command's resume operation as a subprocess after a failed part and see only that part run again, exit code 0."
+    proves_clause: "only the \"PDF export\" part runs again, starting at its business-analyst step"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_embedded.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

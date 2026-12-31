@@ -54,6 +54,57 @@ test_intent:
       the symbolic link itself is left as it was
     needs_test: true
     reason: "A step that removes or replaces the link to make the write safe changes the workspace it was told to refuse."
+test_spec:
+  - name: test_acs_1900b_3_i_symlinked_directory_leading_out_is_refused_naming_the_target
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A real symbolic link replaces docs/product-truth/mockups/leafcutter and points to a directory outside the temp workspace; the batch is refused with code path_outside_allowed_trees naming the target path. A textual '..' check passes this path because its text never leaves the tree."
+    proves_clause: "the batch is refused with the reason that its target lies outside the workspace, naming that target path"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+    must_catch:
+      - drop the symbolic link resolution condition
+      - drop the containment recheck before placement condition
+      - the gate always allows
+  - name: test_acs_1900b_3_i_the_directory_outside_the_workspace_is_left_untouched
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The directory the link points to is listed with bytes before and after the refused run and is identical, with no new, changed or temporary file."
+    proves_clause: "/tmp/outside-workspace holds no new or changed file"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_3_i_the_symbolic_link_itself_is_left_as_it_was
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "After the refusal the path is still a symbolic link and os.readlink returns the same target as before, so a step that removes or replaces the link fails it."
+    proves_clause: "the symbolic link itself is left as it was"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_3_i_apply_proposals_command_refuses_the_symlink_escape_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess on the symlink workspace; stdout is one refusal document with code path_outside_allowed_trees and the exit code is non-zero."
+    proves_clause: "the batch is refused with the reason that its target lies outside the workspace, naming that target path"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_apply_proposals_checks.py
+  - unit_tests/ac_store/test_acs_1800b_1.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

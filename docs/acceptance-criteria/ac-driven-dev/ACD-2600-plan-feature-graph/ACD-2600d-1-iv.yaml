@@ -69,6 +69,104 @@ test_intent:
     reason: The route must skip the mockup when not asked for, which a fixed order list would still run.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_mock_data_author_runs_first_and_alone
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With all three design needs set, the first step after classification is the mock-data author and no other author is started."
+    proves_clause: "the mock-data author runs first and is the only author running"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_mockup_author_starts_only_after_mock_data_is_approved_and_committed
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "The mockup author's start follows both the mock-data gate approval and the mock-data commit in the step log; the start is allowed only when both hold."
+    proves_clause: "the mockup author starts only after the mock data was approved at its gate and committed"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the approved-at-gate condition"
+      - "drop the committed condition"
+      - "the gate always allows"
+  - name: test_flow_author_starts_only_after_the_mockup_is_approved_and_committed
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "The flow author's start follows both the mockup gate approval and the mockup commit; the start is allowed only when both hold."
+    proves_clause: "the flow author starts only after the mockup was approved at its gate and committed"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the approved-at-gate condition"
+      - "drop the committed condition"
+      - "the gate always allows"
+  - name: test_no_two_design_authors_overlap_in_the_step_log
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "In the step log the start and end of every design author do not overlap the start of the next one."
+    proves_clause: "no two design authors run at the same time"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_mock_data_author_runs_first_when_no_mockup_is_asked_for
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With needs_mockup false the first author is still mock data."
+    proves_clause: "the mock-data author runs first"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_flow_author_runs_once_per_flow_extend_then_create
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Two flows, one to extend and one to create, give two flow-author invocations, the second only after the first draft was approved and committed."
+    proves_clause: "the flow author then runs once for the flow to extend and, after that draft was approved and committed, once for the flow to create"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_no_mockup_author_runs_when_not_asked_for
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With needs_mockup false the step log holds no mockup author."
+    proves_clause: "no mockup author runs"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_design_author_order_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with the scripted provider through all three design stages and read the strictly sequential step log, exit code 0."
+    proves_clause: "the mock-data author runs first and is the only author running"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - kernel/graphs/plan_feature_flows.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

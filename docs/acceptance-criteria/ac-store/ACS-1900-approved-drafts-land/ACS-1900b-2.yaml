@@ -58,6 +58,59 @@ test_intent:
       the workspace is byte-for-byte as it was before the step ran
     needs_test: true
     reason: "The refusal must leave no partial or temporary file, which a whole-tree snapshot detects."
+test_spec:
+  - name: test_acs_1900b_2_batch_without_a_passing_validation_result_is_refused
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Batch A with no validation result and batch B with a failed result naming ACD-3210a-2.yaml and the missing title are each refused with code not_validated, and B's findings (path and message) are carried unchanged. A step that treats an absent result as passing, or a passing result for other paths or hashes as valid, fails it."
+    proves_clause: "each batch is refused with the reason that it has no passing validation, and the refusal of batch B names ACD-3210a-2.yaml and the missing title"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+    must_catch:
+      - drop the validation result present condition
+      - drop the status passed condition
+      - drop the result paths equal the manifest paths condition
+      - drop the result hashes equal the manifest hashes condition
+      - the gate always allows
+  - name: test_acs_1900b_2_no_file_of_either_batch_appears_in_the_workspace
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "After both refusals neither ACD-3210a-1.yaml nor ACD-3210a-2.yaml exists in the workspace, so a refusal made after placement fails it."
+    proves_clause: "no file of either batch appears in the workspace"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_2_workspace_is_byte_for_byte_unchanged_after_the_validation_refusals
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A whole-tree snapshot of relative paths and bytes before and after both refused runs is identical, with no partial or temporary file left."
+    proves_clause: "the workspace is byte-for-byte as it was before the step ran"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_2_apply_proposals_command_refuses_a_batch_without_validation_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess on batch A (no result) and batch B (failed result); each prints one refusal document with code not_validated and exits non-zero."
+    proves_clause: "each batch is refused with the reason that it has no passing validation, and the refusal of batch B names ACD-3210a-2.yaml and the missing title"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_apply_proposals_checks.py
+  - unit_tests/ac_store/test_acs_1800b_1.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

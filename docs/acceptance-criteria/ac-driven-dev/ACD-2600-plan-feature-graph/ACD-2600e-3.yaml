@@ -73,6 +73,88 @@ delivers_to:
 expects_from:
   ac_id: ACD-2600e-2
   contract: "Hand-back per planning part: {part_id: str, status: 'completed'|'cancelled'|'failed', branch: str, ac_ids: [str], priority: str|null, failure: NodeFailure|null}."
+test_spec:
+  - name: test_cancelled_part_hands_back_cancelled_with_branch_and_committed_ids
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A cancel inside the part gives a typed hand-back with status cancelled, the branch and the ids committed so far, not a raised cancellation."
+    proves_clause: "the planning part hands back status cancelled, the branch, and the ids of the criteria committed so far"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_parent_is_not_cancelled_when_a_part_is_cancelled
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Bf-20261222-01a4 keeps its status and goes on to the step after a cancelled planning part; the cancel never propagates to the parent."
+    proves_clause: "the parent run bf-20261222-01a4 is not cancelled and goes on to the step it takes after a cancelled planning part"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "propagate the part's cancel to the parent"
+      - "the gate always allows"
+  - name: test_failing_part_stops_failed_and_restartable_and_runs_no_further_step
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The PDF export part's step log ends at its failed step and its hand-back is failed with restartable true."
+    proves_clause: "the \"PDF export\" part stops as failed and restartable and runs no further step"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_sibling_parts_keep_running_and_hand_back_their_results
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With the PDF export part raising, the CSV export and print view parts run to their ends and hand back completed results."
+    proves_clause: "the \"CSV export\" and \"print view\" parts keep running to their own ends and hand back their results"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_parent_is_neither_cancelled_nor_failed_by_a_failing_part
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The parent status after the PDF export failure is not cancelled and not failed."
+    proves_clause: "the parent run is neither cancelled nor failed because of the \"PDF export\" part"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_parent_status_shows_the_failed_part_step_cause_and_remedy
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The parent status names the PDF export part as failed at its business-analyst step with the cause provider unavailable and a remedy."
+    proves_clause: "the parent run's status shows that the \"PDF export\" part failed, at its business-analyst step, with the cause \"provider unavailable\" and its remedy"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_part_isolation_is_reachable_through_a_real_parent_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Start a parent run with three parts through the run command as a subprocess, with the scripted provider failing one part, and read the parts' statuses in the status JSON, exit code 0."
+    proves_clause: "the \"CSV export\" and \"print view\" parts keep running to their own ends and hand back their results"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_embedded.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

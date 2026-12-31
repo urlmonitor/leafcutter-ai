@@ -57,6 +57,65 @@ test_intent:
     reason: A re-made workspace must not trigger a replay of earlier stages, which the resumed run's step log reveals.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_workspace_maker_is_asked_before_any_other_step_on_resume
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The step log of the resumed run shows the workspace maker call for branch ac/plan-feature-handback-rounds as its first entry."
+    proves_clause: "the workspace maker is asked for the workspace of branch ac/plan-feature-handback-rounds before any other step of the run runs"
+    code_file: kernel/graphs/plan_feature_resume.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_continues_in_the_workspace_the_maker_answered_with
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With the recorded workspace path deleted and the maker answering a new path, the business-analyst gate is shown and later writes land in the new path."
+    proves_clause: "the run continues at the business-analyst gate in the workspace the maker answered with"
+    code_file: kernel/graphs/plan_feature_resume.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_status_names_the_workspace_path_from_the_maker
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The run command status after resume names the maker's answered path, not the old recorded one."
+    proves_clause: "the run's status names the workspace path the maker answered with"
+    code_file: kernel/graphs/plan_feature_resume.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_remade_workspace_does_not_replay_approved_stages
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The resumed step log holds no entry for any stage approved before the gate."
+    proves_clause: "no stage approved before the gate runs again"
+    code_file: kernel/graphs/plan_feature_resume.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_workspace_ensure_on_resume_is_reachable_through_the_run_command_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Resume the run through the run command as a subprocess after the workspace was removed, with a stub workspace maker, and see exit code 0 and the gate shown."
+    proves_clause: "the run continues at the business-analyst gate in the workspace the maker answered with"
+    code_file: kernel/graphs/plan_feature_resume.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_resume.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

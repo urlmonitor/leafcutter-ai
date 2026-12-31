@@ -54,6 +54,66 @@ test_intent:
     reason: The edit loop must pass the note and show the new answer, and a dropped note or stale relation would show at the second gate.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_cite_gate_shows_the_reference_flow_path_and_nodes
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The cite gate payload holds the reference flow's repo path and the nodes finalGate and approveAcs."
+    proves_clause: "the gate shows the reference flow's path and the nodes finalGate and approveAcs"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_no_criterion_is_written_before_the_cite_is_confirmed
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "While the run waits at the cite gate the AC store holds no new record."
+    proves_clause: "no criterion has been written yet"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_approved_cite_reaches_the_analyst_with_the_same_flow_and_nodes
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After approve the relation stays cite and the analyst assignment holds the flow with exactly the nodes finalGate and approveAcs."
+    proves_clause: "when the person answers approve, the relation stays cite and the business analyst later gets that flow with exactly the nodes finalGate and approveAcs"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_edit_note_reruns_the_classifier_and_the_gate_shows_the_new_answer
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Edit with the note cite gateBa instead of finalGate gives the scripted classifier that note and the second cite gate shows the classifier's new answer."
+    proves_clause: "when the person answers edit with the note \"cite gateBa instead of finalGate\", the classifier runs again with that note and the cite gate asks again with the classifier's new answer"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_cite_gate_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess to the cite gate and read the reference flow path and nodes in the pending question of the run status JSON, exit code 0."
+    proves_clause: "the gate shows the reference flow's path and the nodes finalGate and approveAcs"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_flows.py
+  - kernel/graphs/plan_feature_gates.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

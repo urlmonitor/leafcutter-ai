@@ -108,6 +108,117 @@ delivers_to:
 expects_from:
   ac_id: ACS-1900a-3
   contract: "The adopted attempt's manifest.json, whose paths and hashes the result repeats."
+test_spec:
+  - name: test_acs_1900b_2_i_record_schema_check_runs_before_the_apply_step
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The publishProposals node is run with the validation step and the apply step both recorded; the validation step is invoked on the two batch files first and the apply step second, so calling apply first fails it."
+    proves_clause: "the record-schema check runs on the two files of the batch before the shared apply step runs"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_2_i_validation_result_is_written_in_the_attempt_folder_beside_the_manifest
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "validate_proposals is run on attempt 2's folder; validation.json appears in that same attempt folder beside manifest.json and not at a fixed or run-level path, so a later attempt cannot read an earlier verdict."
+    proves_clause: "a validation result is written in the attempt folder of the run (ADR-084 Amendment 1 §9.6) for business-analyst attempt 2, beside the manifest"
+    code_file: scripts/ac_store/validate_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_2_i_passing_result_repeats_the_manifest_paths_and_hashes_with_no_findings
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "validate_proposals really runs on two schema-valid record files with column-0 block lists in LF and CRLF and writes validation.json to disk; the file read back has status passed, the manifest's two paths in order, sha256 recomputed from the batch bytes equal to the manifest's, and an empty findings list."
+    proves_clause: "the result has status passed, lists the two paths with the same hashes as the manifest, and has no findings"
+    code_file: scripts/ac_store/validate_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_2_i_apply_step_receives_the_fresh_result_with_the_batch_and_manifest
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "With an older validation.json present from a previous attempt, the publish node runs the validation step and then calls the recorded apply step; its received arguments hold the freshly written result of the adopted attempt together with that attempt's batch folder and manifest."
+    proves_clause: "the shared apply step is given that result together with the batch and the manifest"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_2_i_title_less_record_gives_a_failed_result_with_one_finding
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "With ACD-3210a-2.yaml lacking its title, validation.json has status failed, lists both paths with the manifest's hashes and holds one finding naming ACD-3210a-2.yaml and the missing title, taken from the shared record-schema validator, so a check that stops early or drops the path fails it."
+    proves_clause: "the validation result has status failed, lists both paths with the manifest's hashes, and holds one finding naming ACD-3210a-2.yaml and the missing title"
+    code_file: scripts/ac_store/validate_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_2_i_failed_result_stops_the_batch_before_placement
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Running the publish node on the title-less batch leaves neither record in the workspace, so landing despite a failed result fails it."
+    proves_clause: "no file of the batch appears in the workspace"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+    must_catch:
+      - drop the status passed condition
+      - the gate always allows
+  - name: test_acs_1900b_2_i_rule_wording_does_not_fail_the_schema_check
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Two schema-valid records, one with a Then clause reading 'the gate handles the answer properly', give a validation.json with status passed, so a step that also runs the requirement rule family fails it."
+    proves_clause: "the validation result has status passed"
+    code_file: scripts/ac_store/validate_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_2_i_wording_finding_is_absent_from_the_validation_result
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "For the vague-wording batch the written validation.json holds no finding at all, so the wording finding can only come from the rule check that runs on the landed files before the gate (proved by the ruleCheck record, not here)."
+    proves_clause: "the wording finding is reported only by the rule check that runs on the landed files before the gate"
+    code_file: scripts/ac_store/validate_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_2_i_validate_proposals_command_writes_the_result_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/validate_proposals.py as a subprocess on an attempt folder holding a batch and manifest; the exit code is 0 and validation.json exists beside manifest.json with status passed."
+    proves_clause: "a validation result is written in the attempt folder of the run (ADR-084 Amendment 1 §9.6) for business-analyst attempt 2, beside the manifest"
+    code_file: scripts/ac_store/validate_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/validate_proposals.py
+  - scripts/build_phases_ac_store.py
+  - kernel/graphs/plan_feature_steps.py
+  - unit_tests/ac_store/test_acs_1800b_1.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the store deploy list that validate_proposals.py must be added to.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 origin_agent: business-analyst
 created: 2026-12-23
 amended_by:

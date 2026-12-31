@@ -58,6 +58,57 @@ test_intent:
       the workspace is byte-for-byte as it was before the step ran
     needs_test: true
     reason: "The refusal must leave no partial or temporary file, which a whole-tree snapshot detects."
+test_spec:
+  - name: test_acs_1900b_1_i_reworded_file_is_refused_naming_path_and_both_hashes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "One Then line of ACD-3210a-1.yaml in the batch folder is reworded after the manifest was written; the batch is refused with code changed_since_written naming the path, the manifest hash and the recomputed current hash. A check that only compares path lists passes the changed file."
+    proves_clause: "it refuses the whole batch with the reason that a file changed since the agent wrote it, naming ACD-3210a-1.yaml, the proposed hash sha256:7d41c0aa and the current hash sha256:e2b95f13"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+    must_catch:
+      - drop the hash recomputed at landing time condition
+      - drop the manifest hash comparison condition
+      - the gate always allows
+  - name: test_acs_1900b_1_i_the_unchanged_file_does_not_land_either
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "After the refusal ACD-3210a-2.yaml, whose bytes still match its hash, does not exist in the workspace, so skipping only the changed file and landing the rest fails it."
+    proves_clause: "ACD-3210a-2.yaml, which did not change, does not land either"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_1_i_workspace_is_byte_for_byte_unchanged_after_the_hash_refusal
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A whole-tree snapshot of relative paths and bytes taken before and after the refused run is identical, with no partial or temporary file left."
+    proves_clause: "the workspace is byte-for-byte as it was before the step ran"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_1_i_apply_proposals_command_refuses_the_changed_file_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess on the batch with the reworded file; stdout is one refusal document with code changed_since_written and the exit code is non-zero."
+    proves_clause: "it refuses the whole batch with the reason that a file changed since the agent wrote it, naming ACD-3210a-1.yaml, the proposed hash sha256:7d41c0aa and the current hash sha256:e2b95f13"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_apply_proposals_checks.py
+  - unit_tests/ac_store/test_acs_1800b_1.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

@@ -59,6 +59,68 @@ test_intent:
     reason: Any edit to the installed /plan-feature instructions before retirement breaks coexistence, and a byte comparison catches it.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_default_plan_feature_dispatch_runs_the_old_planning_as_before
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With the graph route installed but not selected, dispatching the installed /plan-feature entry reaches the old planning with the same arguments as before."
+    proves_clause: "the old planning runs the request, exactly as before the new planning was installed"
+    code_file: kernel/graphs/routes.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_default_dispatch_starts_no_run_of_the_new_planning
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After a default dispatch the run store holds no new graph run record."
+    proves_clause: "no run of the new planning is started"
+    code_file: kernel/graphs/routes.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_naming_the_new_route_starts_a_graph_run_and_not_the_old_planning
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Naming the new planning route starts a graph run and the old planning is not called: the route name resolves only through the registry entry."
+    proves_clause: "a run of the new planning starts and the old planning does not run"
+    code_file: kernel/graphs/routes.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the registry entry for the new route"
+      - "the gate always allows"
+  - name: test_installed_plan_feature_instructions_are_byte_identical_before_retirement
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "The installed /plan-feature instructions are read back from disk and compared byte for byte with the pre-change copy."
+    proves_clause: "they are byte-for-byte identical"
+    code_file: kernel/graphs/routes.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_route_registry_is_reachable_through_the_run_command_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Start a run through the run command as a subprocess naming the new planning route and see a graph run record created, exit code 0."
+    proves_clause: "a run of the new planning starts and the old planning does not run"
+    code_file: kernel/graphs/routes.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/routes.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

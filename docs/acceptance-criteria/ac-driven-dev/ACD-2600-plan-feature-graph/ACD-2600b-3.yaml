@@ -52,6 +52,59 @@ delivers_to: null
 expects_from:
   ac_id: ACD-2600e-1
   contract: "Each committed stage in run state carries {stage: str, commit: str (full sha), branch: str, head_after_commit: str (full sha)}; head_after_commit of the last stage commit is the value compared on resume."
+test_spec:
+  - name: test_moved_branch_head_stops_the_run_as_failed_and_restartable_naming_both_commits
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "With the branch moved from the recorded head 3f2a91c to 8d04e7b, resume stops the run as failed and restartable with a failure naming the branch, both commits and what to do; the run continues only when the live head equals the recorded head_after_commit."
+    proves_clause: "the run stops as failed and restartable, with a failure naming the branch ac/plan-feature-handback-rounds, the recorded commit 3f2a91c, the commit 8d04e7b it now points at, and what to do"
+    code_file: kernel/graphs/plan_feature_resume.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the branch-head comparison"
+      - "compare against the wrong recorded commit"
+      - "the gate always allows"
+  - name: test_moved_branch_head_makes_no_commit_and_shows_no_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the stopped resume the branch has no new commit and the pending questions are empty."
+    proves_clause: "no commit is made and no gate is shown to the person"
+    code_file: kernel/graphs/plan_feature_resume.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_resume_after_the_branch_is_restored_continues_at_the_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With the branch pointing at 3f2a91c again, a second resume passes the check and the business-analyst gate is shown."
+    proves_clause: "after the branch points at 3f2a91c again and the person resumes the run, the run continues at the business-analyst gate"
+    code_file: kernel/graphs/plan_feature_resume.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_branch_check_is_reachable_through_the_run_command_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Resume through the run command as a subprocess against a real git repository whose branch was moved and see the restartable failure in the JSON status."
+    proves_clause: "the run stops as failed and restartable, with a failure naming the branch ac/plan-feature-handback-rounds, the recorded commit 3f2a91c, the commit 8d04e7b it now points at, and what to do"
+    code_file: kernel/graphs/plan_feature_resume.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_resume.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

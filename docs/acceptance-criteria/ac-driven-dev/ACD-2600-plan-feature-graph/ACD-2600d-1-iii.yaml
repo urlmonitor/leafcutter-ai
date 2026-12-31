@@ -51,6 +51,58 @@ test_intent:
     reason: A flow approved at its gate in this run must flip to approved even though its file still says draft, which a readiness-only check would miss.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_cite_gate_marks_a_draft_flow_as_draft
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The cite gate payload marks leafcutter/standalone-build-pair as draft, computed from its readiness."
+    proves_clause: "the cite gate marks leafcutter/standalone-build-pair as a draft"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_analyst_assignment_marks_a_draft_flow_as_draft_not_approved
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The assignment field for leafcutter/standalone-build-pair reads draft and not approved."
+    proves_clause: "the business analyst's assignment marks leafcutter/standalone-build-pair as a draft, not as an approved flow"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_flow_approved_in_this_run_is_marked_approved_although_its_file_says_draft
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "A flow whose file says draft but that was approved at its gate in this run is marked approved in the assignment: approved means either readiness approved or approved in this run."
+    proves_clause: "the business analyst's assignment marks that flow as approved in this run"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the approved-in-this-run condition"
+      - "drop the file-readiness condition"
+  - name: test_draft_marking_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess against a store holding the draft flow and read the draft mark in the cite gate's pending question, exit code 0."
+    proves_clause: "the cite gate marks leafcutter/standalone-build-pair as a draft"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_flows.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

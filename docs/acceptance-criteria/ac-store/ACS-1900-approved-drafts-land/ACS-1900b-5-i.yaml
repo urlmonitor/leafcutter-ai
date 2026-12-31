@@ -55,6 +55,53 @@ test_intent:
       no copy of either version of ACD-3150b-2.yaml is left beside it
     needs_test: true
     reason: "Keeping the previous bytes in a sibling file is a natural implementation that leaves debris behind."
+test_spec:
+  - name: test_acs_1900b_5_i_refusal_names_the_file_that_failed_not_the_replaced_record
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "With ACD-3150b-2.yaml already replaced and an OSError injected when placing plan-feature-failure-gate.mockup.json, the refusal names the mockup path as the offending path and not the replaced record."
+    proves_clause: "the batch is refused naming plan-feature-failure-gate.mockup.json"
+    code_file: scripts/ac_store/_apply_proposals_place.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_5_i_replaced_record_is_restored_to_its_exact_previous_bytes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "A real CRLF ACD-3150b-2.yaml with status active is replaced on disk and the batch then fails; the file read back as bytes equals the original, with status active and CRLF endings, so a rollback that only deletes what it placed fails it."
+    proves_clause: "ACD-3150b-2.yaml is byte-identical to the version that was in the workspace before the step ran, with status active and CRLF line endings"
+    code_file: scripts/ac_store/_apply_proposals_place.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_5_i_no_copy_of_either_version_is_left_beside_the_record
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "After the rollback the directory holding ACD-3150b-2.yaml lists only the record itself, with no backup, previous or proposed copy."
+    proves_clause: "no copy of either version of ACD-3150b-2.yaml is left beside it"
+    code_file: scripts/ac_store/_apply_proposals_place.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_5_i_apply_proposals_command_restores_the_replaced_record_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess on the change-plus-new-file batch with the mockup directory unwritable (skipped when running as root); the refusal names the mockup file, the exit code is non-zero and the record bytes are unchanged."
+    proves_clause: "the batch is refused naming plan-feature-failure-gate.mockup.json"
+    code_file: scripts/ac_store/_apply_proposals_place.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_apply_proposals_place.py
+  - unit_tests/ac_store/test_acs_1800b_1.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

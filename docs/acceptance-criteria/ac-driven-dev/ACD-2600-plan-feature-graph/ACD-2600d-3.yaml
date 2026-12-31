@@ -74,6 +74,91 @@ test_intent:
     reason: An empty contradiction list must render as an explicit statement, which a template that drops empty sections would lose.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_contradictions_name_each_id_with_exactly_one_proposal_and_reason
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "The analyst result naming BO-4300g-1 and BO-4400a-1 is accepted with one proposal each; a missing proposal, a duplicate or a value outside retire, supersede and amend is rejected."
+    proves_clause: "it names BO-4300g-1 and BO-4400a-1 as contradicted, each with exactly one proposal of retire, supersede or amend and the reason for it"
+    code_file: kernel/graphs/plan_feature_contradictions.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the exactly-one-proposal condition"
+      - "drop the proposal-in-vocabulary condition"
+      - "drop the reason-present condition"
+      - "the gate always allows"
+  - name: test_gate_lists_each_proposal_with_the_path_of_the_record_it_would_change
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The business-analyst gate payload lists each proposal with the repo path of its record, beside the new criteria."
+    proves_clause: "the business-analyst gate lists each proposal with the path of the record it would change, beside the new criteria"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_approved_supersede_marks_the_record_superseded_by_the_new_criterion
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "After approval the BO-4300g-1 file read back from disk is marked superseded by ACD-3200a-1."
+    proves_clause: "BO-4300g-1 is marked superseded by ACD-3200a-1"
+    code_file: kernel/graphs/plan_feature_contradictions.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_supersede_is_in_the_same_stage_commit_as_new_criteria_and_parents
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The stage commit's file list holds the superseded record, the new criteria and their parent records together."
+    proves_clause: "that change is in the same stage commit as the new criteria and their parent records"
+    code_file: kernel/graphs/plan_feature_contradictions.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_rejected_proposal_leaves_its_record_byte_for_byte_unchanged
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "BO-4400a-1 is compared byte for byte before and after the stage, with the proposal rejected."
+    proves_clause: "BO-4400a-1 is byte-for-byte unchanged"
+    code_file: kernel/graphs/plan_feature_contradictions.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_gate_states_that_no_existing_criterion_is_contradicted
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With an empty contradiction list the gate payload carries the explicit statement that no existing criterion is contradicted."
+    proves_clause: "the gate states that no existing criterion is contradicted"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_contradiction_proposals_are_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with the scripted analyst naming two contradictions, read the gate in the status JSON, exit code 0."
+    proves_clause: "the business-analyst gate lists each proposal with the path of the record it would change, beside the new criteria"
+    code_file: kernel/graphs/plan_feature_contradictions.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_contradictions.py
+  - kernel/graphs/plan_feature_gates.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

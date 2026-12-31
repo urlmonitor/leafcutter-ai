@@ -81,6 +81,98 @@ delivers_to: null
 expects_from:
   ac_id: ACD-2600d-1
   contract: "Run state after classification: {flow_relation: 'none'|'cite'|'extend'|'create', reference_flow: str|null, cited_nodes: [str], flow_ids: [str] (every flow cited or written in the run)}; this AC reconciles exactly the flows in flow_ids."
+test_spec:
+  - name: test_final_gate_of_the_first_flow_lists_only_its_own_criterion
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "In the written plan-a-feature-langgraph flow file, finalGate lists ACD-3200a-1 and not ACD-3200a-2."
+    proves_clause: "finalGate of plan-a-feature-langgraph lists ACD-3200a-1 and does not list ACD-3200a-2"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_final_gate_of_the_second_flow_lists_only_its_own_criterion
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "In the written ac-lifecycle flow file, finalGate lists ACD-3200a-2 and not ACD-3200a-1."
+    proves_clause: "finalGate of ac-lifecycle lists ACD-3200a-2 and does not list ACD-3200a-1"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_each_record_names_its_own_flow_and_node_after_the_links_are_written
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The product_truth block of each AC record read back from disk names its own flow and node finalGate."
+    proves_clause: "the record of ACD-3200a-1 names flow plan-a-feature-langgraph and node finalGate, and the record of ACD-3200a-2 names flow ac-lifecycle and node finalGate"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_links_are_part_of_a_stage_commit_of_the_same_run
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The git history of the run's branch shows the link changes inside one of the run's stage commits, not left in the workspace."
+    proves_clause: "the links are part of a commit of the same run"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_unknown_node_is_reported_with_the_criterion_flow_node_and_reason
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A criterion whose node gateQa is missing from the flow is listed with ACD-3200a-3, the flow, the node and the reason that the flow has no such node."
+    proves_clause: "the run lists ACD-3200a-3, the flow plan-a-feature-langgraph, the node \"gateQa\" and the reason that the flow has no such node"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_result_states_that_one_link_was_not_made
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The run result carries a count of links not made equal to 1, so it does not claim full success."
+    proves_clause: "the run's result states that 1 link was not made"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_every_flow_in_flow_ids_is_reconciled_and_linked
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Two drafted flows in flow_ids both get their criteria linked to that flow's nodes; reconciling only the first flow is the earlier route's defect."
+    proves_clause: "both flows are in the run's list of flows and the criteria derived from each are linked to that flow's nodes"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "revert the fix"
+      - "reconcile only the first flow in flow_ids"
+  - name: test_back_links_are_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with the scripted provider through two flows and read the written flow files and records, exit code 0."
+    proves_clause: "both flows are in the run's list of flows and the criteria derived from each are linked to that flow's nodes"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_flows.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

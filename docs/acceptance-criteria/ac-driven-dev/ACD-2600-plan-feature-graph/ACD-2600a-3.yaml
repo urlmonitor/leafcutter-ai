@@ -76,6 +76,105 @@ test_intent:
     reason: The payload must keep the two lists apart, which a merged list would break.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_redraft_reaches_the_business_analyst_with_the_feedback
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The edit feedback typed at the gate appears in the redraft invocation given to the business-analyst step."
+    proves_clause: "the business analyst drafts the stage again with that feedback"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_edit_counter_shows_one_used_of_one_after_an_edit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After one edit answer the stage state reports edits used 1 of 1."
+    proves_clause: "the stage shows 1 edit used of 1"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_gate_asks_again_after_the_redraft
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the redraft the run waits at the same business-analyst gate again."
+    proves_clause: "the business-analyst gate asks the person again"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_gate_lists_one_repair_round_with_finding_and_change
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With one failed rule check repaired before the gate, the gate payload lists 1 repair round naming the finding and what the redraft changed."
+    proves_clause: "the gate lists 1 repair round, naming the finding and what was changed"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_repair_round_leaves_the_edit_counter_at_zero_of_one
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A repair round alone leaves the stage showing 0 edits used of 1."
+    proves_clause: "the stage shows 0 edits used of 1"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_edit_is_still_offered_after_a_repair_round
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The gate option list after a repair round still contains edit."
+    proves_clause: "edit is still offered at the gate"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_repair_round_runs_even_when_the_edit_is_used_up
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With the one edit already used, a failed rule check on the redraft still triggers a repair round."
+    proves_clause: "a repair round still runs for those findings"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_repair_round_is_listed_apart_from_the_persons_edit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The gate payload carries the repair rounds and the person's edits as two separate lists."
+    proves_clause: "the gate lists that repair round separately from the person's edit"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_redraft_loop_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with the scripted provider to the business-analyst gate, answer edit with feedback, and see the gate asked again with edits used 1 of 1 and exit code 0."
+    proves_clause: "the business-analyst gate asks the person again"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_gates.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

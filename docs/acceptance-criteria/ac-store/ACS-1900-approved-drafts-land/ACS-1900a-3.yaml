@@ -106,6 +106,90 @@ delivers_to:
     ac_id: ACS-1900b-2-i
     contract: "The same manifest, whose paths and hashes the validation result must repeat."
 expects_from: null
+test_spec:
+  - name: test_acs_1900a_3_manifest_is_written_in_the_attempt_folder_beside_the_result
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "write_batch is handed <run dir>/business-analyst/attempt-2/ and writes manifest.json into exactly that folder, beside result.json, and nowhere at a fixed or run-level path."
+    proves_clause: "a manifest is written in the attempt folder of the run (ADR-084 Amendment 1 §9.6) for business-analyst attempt 2, beside that attempt's result"
+    code_file: kernel/standalone_agent/output.py
+  - name: test_acs_1900a_3_manifest_lists_exactly_the_three_paths_with_create_and_replace_actions
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "For a result declaring two new records and one change, manifest.json files lists exactly the three repository paths in forward-slash form, with action create for the two new ones and replace for the changed one, taken from the agent's declaration."
+    proves_clause: "the manifest lists exactly those three repository paths, ACD-3200a-1.yaml and ACD-3200a-2.yaml marked as new files and ACD-3150b-2.yaml marked as a change to an existing record"
+    code_file: kernel/standalone_agent/output.py
+  - name: test_acs_1900a_3_each_sha256_equals_the_hash_of_the_bytes_written_into_the_batch
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "write_batch really writes an LF file and a CRLF file without trailing newline into a real attempt folder; each manifest sha256 is recomputed from the bytes read back from the batch and equals the entry, so hashing decoded text fails on the CRLF file."
+    proves_clause: "each entry's SHA-256 hash equals the hash recomputed from the bytes of that file in the batch"
+    code_file: kernel/standalone_agent/output.py
+  - name: test_acs_1900a_3_redraft_attempt_gets_its_own_manifest_with_only_its_file
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "After attempt 2, write_batch is called for attempt 3 proposing only ACD-3200a-1.yaml with changed content; attempt-3/manifest.json lists only that path with the hash of the new bytes."
+    proves_clause: "attempt 3's folder holds its own manifest listing only ACD-3200a-1.yaml with the hash of its new bytes"
+    code_file: kernel/standalone_agent/output.py
+  - name: test_acs_1900a_3_earlier_attempts_manifest_is_byte_for_byte_unchanged
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The bytes of attempt-2/manifest.json are captured before attempt 3's batch is written and compared with a read after it; they are identical and the file has not been moved or deleted."
+    proves_clause: "attempt 2's manifest is byte-for-byte unchanged"
+    code_file: kernel/standalone_agent/output.py
+  - name: test_acs_1900a_3_publish_node_hands_the_apply_step_the_adopted_attempts_batch_and_manifest
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "With attempts 2 and 3 on disk and attempt 3 reported as adopted by the attempt machinery, the publishProposals node calls the apply step with attempt 3's batch folder and manifest, recorded from the arguments it received, and never attempt 2's or the highest-numbered folder by its own choice."
+    proves_clause: "the shared apply step is given attempt 3's batch and manifest, not attempt 2's"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900a_3_an_agent_that_proposes_nothing_still_leaves_an_empty_manifest
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "write_batch for a product-owner attempt 1 with no proposed file writes manifest.json holding manifest_version 1 and files as an empty list, so an empty proposal is distinguishable from a batch the runner never wrote."
+    proves_clause: "that attempt's folder holds a manifest that lists no file"
+    code_file: kernel/standalone_agent/output.py
+  - name: test_acs_1900a_3_standalone_agent_run_leaves_a_manifest_in_the_output_folder
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run the standalone agent through its real entry point (run_assignment with the scripted provider on the consumer fixture, as the lifecycle tests do) and assert manifest.json now exists beside the batch in the output folder."
+    proves_clause: "a manifest is written in the attempt folder of the run (ADR-084 Amendment 1 §9.6) for business-analyst attempt 2, beside that attempt's result"
+    code_file: kernel/standalone_agent/output.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/standalone_agent/output.py
+  - kernel/graphs/plan_feature_steps.py
+  - unit_tests/standalone_agent/test_dk_700a_2_result_lifecycle.py
+  - unit_tests/ac_store/test_acs_1800b_1.py
+file_findings:
+  - file: kernel/standalone_agent/output.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines write_batch, the batch writer that the criteria extend to also write the manifest.
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/output.py
 origin_agent: business-analyst
 created: 2026-12-23
 amended_by:

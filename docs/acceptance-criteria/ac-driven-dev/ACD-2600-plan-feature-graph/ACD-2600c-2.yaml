@@ -55,6 +55,58 @@ delivers_to: null
 expects_from:
   ac_id: ACD-2600a-1
   contract: "Approval outcome in run state: {approved: [ac_id], held: [{id, file, reason}], failed: [{id: str, file: str (repo-relative path), reason: str}], priority: str}, verbatim from approve_acs.py --json; a non-empty failed list triggers this AC's M3 stop."
+test_spec:
+  - name: test_failed_approval_restores_the_record_and_lists_it_as_failed
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After a write failure on ACD-3200a-1 the record file is byte-identical to the pre-approval file and the approval outcome lists it under failed."
+    proves_clause: "ACD-3200a-1 is put back exactly as it was before the approval and is listed as failed"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_failed_approval_stops_the_run_with_a_failure_naming_step_and_record
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A non-empty failed list in the approve report gives handling M3, a failure naming the approval step and ACD-3200a-1, even when the exit code alone looks successful."
+    proves_clause: "the run stops as failed and restartable with a failure naming the approval step and ACD-3200a-1"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_failed_approval_is_not_committed_and_opens_no_pull_request
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "After the failed approval the branch has no new commit and a stubbed open_pr records no call: commit and delivery run only when the failed list is empty."
+    proves_clause: "the approval is not committed and no pull request is opened"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the failed-list-empty condition"
+      - "the gate always allows"
+  - name: test_failed_approval_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess to the final gate with a record that cannot be written, answer approve, and read the failed and restartable status with exit code 0."
+    proves_clause: "the run stops as failed and restartable with a failure naming the approval step and ACD-3200a-1"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_steps.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

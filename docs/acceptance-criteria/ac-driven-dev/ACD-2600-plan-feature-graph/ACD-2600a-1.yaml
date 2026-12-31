@@ -122,6 +122,171 @@ delivers_to:
   agent: python-coder
   contract: "Approval outcome kept in run state for the approveAcs node: {approved: [ac_id], held: [{id: str, file: str (repo-relative path), reason: str (HOLD_REASONS member)}], failed: [{id: str, file: str, reason: str}], priority: str}, taken verbatim from approve_acs.py --json; ACD-2600c-2 branches on failed being non-empty."
 expects_from: null
+test_spec:
+  - name: test_approve_with_valid_priority_is_accepted
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "At the final gate the answer approve with priority high passes the interaction core and is accepted."
+    proves_clause: "the answer is accepted"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_released_set_becomes_approved_with_the_priority
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After approve with priority high the four drafted records in a temporary AC store read readiness approved and priority high, and no other record changes."
+    proves_clause: "ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2 become approved with priority high"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_every_approved_record_is_read_back_as_approved
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The read-back reports each released id approved with priority high; a write that is lost between approve_acs.py and the read-back is reported, not passed."
+    proves_clause: "every approved criterion is read back and shows approved with priority high"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_goes_on_to_delivery_after_a_successful_approval
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the accepted approval the next node reached is the delivery node of the route."
+    proves_clause: "the run goes on to delivery"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_approve_without_priority_leaves_every_record_unapproved
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Approve with no priority, or with an invalid one, writes nothing: every drafted record is read after the answer and none is approved. The gate allows the release only when a priority is present, it is in the vocabulary and the record is not held."
+    proves_clause: "no criterion becomes approved"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the priority-present condition"
+      - "drop the priority-in-vocabulary condition"
+      - "drop the not-held condition"
+      - "the gate always allows"
+  - name: test_missing_priority_asks_again_with_the_four_priorities
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The re-asked final gate offers critical, high, medium and low, read from the AC-store vocabulary."
+    proves_clause: "the final gate asks again, offering the priorities critical, high, medium and low"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_still_waits_at_the_final_gate_after_a_refused_answer
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After approve without a priority the run status is WAITING_HUMAN at the final gate, not completed or failed."
+    proves_clause: "the run is still waiting for a person at the final gate"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_invalid_priority_is_refused_naming_it_and_the_vocabulary
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Approve with priority urgent is refused with a reason that names urgent and lists critical, high, medium and low."
+    proves_clause: "the answer is refused with a reason naming \"urgent\" and the allowed priorities critical, high, medium and low"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_refused_priority_changes_neither_store_nor_branch
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the refusal of urgent the AC records are byte-identical to before and the git branch has no new commit."
+    proves_clause: "no criterion becomes approved and no commit is made"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_defer_keeps_the_run_waiting_not_completed
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the answer defer the run status is WAITING_HUMAN at the final gate and not completed."
+    proves_clause: "the run's state is waiting for a person at the final gate, not completed"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_deferred_gate_still_accepts_a_later_approve
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After defer, approve with priority medium at the same gate is accepted and releases the set."
+    proves_clause: "a later answer approve with priority medium at the same gate is accepted"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_held_record_is_listed_apart_with_its_reason_and_no_approve_choice
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With ACD-3200a-2 held for reference file pending, the gate payload lists it in a separate held list with that reason and offers no approve choice for it."
+    proves_clause: "ACD-3200a-2 is listed separately with the reason \"reference file pending\" and with no approve choice of its own"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_only_the_released_records_become_approved_when_one_is_held
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After approve with priority high, the store shows ACD-3200, ACD-3200a and ACD-3200a-1 approved and ACD-3200a-2 unchanged."
+    proves_clause: "when the person answers approve with priority high, only ACD-3200, ACD-3200a and ACD-3200a-1 become approved"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_held_record_is_listed_in_the_approval_result_with_its_reason
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The approval outcome in run state lists ACD-3200a-2 under held with the reason reference file pending, taken from the approve_acs.py JSON report."
+    proves_clause: "ACD-3200a-2 is listed in the approval's result as held with the reason \"reference file pending\""
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_final_gate_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Start a real compiled plan-feature graph through the run command as a subprocess with the scripted provider to the final gate, answer approve with priority high through the answer command, and see the records approved and the exit code 0."
+    proves_clause: "the answer is accepted"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_gates.py
+  - kernel/graphs/plan_feature_steps.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

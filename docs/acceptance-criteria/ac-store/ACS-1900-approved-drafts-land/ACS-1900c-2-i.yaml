@@ -53,6 +53,53 @@ test_intent:
       the step ends unsuccessfully each time and no file is created anywhere
     needs_test: true
     reason: "An early crash can still leave a created workspace directory or temporary file behind."
+test_spec:
+  - name: test_acs_1900c_2_i_unreadable_inputs_give_one_refused_answer_each_with_its_own_code
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The step runs as a subprocess on a missing batch folder, on a batch whose manifest is not valid JSON and on a missing workspace; each stdout is exactly one refused document with empty paths and its own reason code (batch_unreadable, batch_unreadable, workspace_missing)."
+    proves_clause: "each prints exactly one answer document with the status \"refused\", an empty list of landed paths and its own reason code, and nothing else on its standard output"
+    code_file: scripts/ac_store/apply_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+  - name: test_acs_1900c_2_i_no_call_prints_a_crash_trace_on_standard_output
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "For each of the three calls stdout contains no Traceback text and parses as the one answer; any trace is on stderr only."
+    proves_clause: "no call prints a crash trace on its standard output"
+    code_file: scripts/ac_store/apply_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+  - name: test_acs_1900c_2_i_each_call_exits_non_zero_and_creates_no_file_anywhere
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Each call exits non-zero, and a snapshot of the temp directory tree around the inputs shows no created workspace directory or temporary file after the call."
+    proves_clause: "the step ends unsuccessfully each time and no file is created anywhere"
+    code_file: scripts/ac_store/apply_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+  - name: test_acs_1900c_2_i_apply_proposals_command_answers_instead_of_crashing_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess with argv naming a batch folder that does not exist; stdout is one refused document with code batch_unreadable and the exit code is non-zero."
+    proves_clause: "each prints exactly one answer document with the status \"refused\", an empty list of landed paths and its own reason code, and nothing else on its standard output"
+    code_file: scripts/ac_store/apply_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/apply_proposals.py
+  - unit_tests/ac_store/test_acs_1800c_1.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

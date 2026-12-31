@@ -49,6 +49,46 @@ test_intent:
       neither ACD-3210a-1.yaml nor ACD-3210a-2.yaml appears in the workspace
     needs_test: true
     reason: "Landing the files that are present would put an incomplete batch in front of the reviewer."
+test_spec:
+  - name: test_acs_1900b_1_ii_missing_proposed_file_is_refused_naming_it
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A manifest listing ACD-3210a-1, -2 and -3 against a batch folder holding only the first two is refused with code missing_from_batch naming ACD-3210a-3.yaml. A check that walks only the folder passes it."
+    proves_clause: "it refuses the whole batch with the reason that a proposed file is missing, naming ACD-3210a-3.yaml"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+    must_catch:
+      - drop the manifest entries present in the batch folder condition
+      - the gate always allows
+  - name: test_acs_1900b_1_ii_present_files_do_not_land_when_one_is_missing
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "After the refusal neither ACD-3210a-1.yaml nor ACD-3210a-2.yaml exists in the workspace, so landing the files that are present fails it."
+    proves_clause: "neither ACD-3210a-1.yaml nor ACD-3210a-2.yaml appears in the workspace"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_1_ii_apply_proposals_command_refuses_the_short_batch_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess on the short batch; stdout is one refusal document with code missing_from_batch and the exit code is non-zero."
+    proves_clause: "it refuses the whole batch with the reason that a proposed file is missing, naming ACD-3210a-3.yaml"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_apply_proposals_checks.py
+  - unit_tests/ac_store/test_acs_1800b_1.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

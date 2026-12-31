@@ -78,6 +78,99 @@ delivers_to:
   agent: python-coder
   contract: "Hand-back written to the parent's state for each planning part: {part_id: str, status: 'completed'|'cancelled'|'failed', branch: str, ac_ids: [str], priority: str|null, failure: NodeFailure|null (present only when status is failed)}; ACD-2600e-3 reads status and failure."
 expects_from: null
+test_spec:
+  - name: test_embedded_part_uses_the_parents_run_id_thread_and_workspace
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "In embedded mode the part's run id, checkpoint thread and workspace equal the parent's bf-20261222-01a4 values."
+    proves_clause: "the planning part uses the parent's run id bf-20261222-01a4, the parent's saved place and the parent's workspace"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_embedded_part_makes_no_run_folder_and_asks_no_workspace_maker
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "No second run folder exists on disk and the step log has no workspace maker call."
+    proves_clause: "it makes no run folder of its own and does not ask the workspace maker for a workspace"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_embedded_gates_appear_among_the_parents_waiting_questions
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "While a planning gate waits, the parent run's status lists it among its pending questions."
+    proves_clause: "each planning gate appears among bf-20261222-01a4's waiting questions while it waits"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_embedded_part_opens_no_pull_request
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "A stubbed open_pr step records no call in embedded mode, while the same graph in standalone mode calls it: delivery opens a pull request only in standalone mode."
+    proves_clause: "no pull request is opened by the planning part"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the standalone-mode condition"
+      - "the gate always allows"
+  - name: test_embedded_part_hands_back_completed_with_branch_ids_and_priority
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The hand-back to the parent has status completed, branch ac/csv-export, the committed criteria ids and the priority set at the final gate."
+    proves_clause: "the planning part hands back to the parent: status completed, branch ac/csv-export, the ids of the criteria it committed and the priority set at the final gate"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_standalone_and_embedded_runs_pass_the_same_steps_in_the_same_order
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The step logs of a standalone and an embedded run with the same scripted answers are equal up to the final approval."
+    proves_clause: "both runs pass through the same steps in the same order, up to the final approval"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_the_two_modes_differ_only_in_identity_and_delivery
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Comparing the two step logs side by side, the only differences are run id, saved place, workspace and the pull request opened in standalone mode versus the hand-back in embedded mode."
+    proves_clause: "they differ only in whose run, saved place and workspace they use, and in the standalone run opening a pull request where the embedded run hands back"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_embedded_part_is_reachable_through_a_real_parent_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Start a parent run through the run command as a subprocess with one planning part and the scripted provider, and read the part's hand-back in the parent's status, exit code 0."
+    proves_clause: "the planning part hands back to the parent: status completed, branch ac/csv-export, the ids of the criteria it committed and the priority set at the final gate"
+    code_file: kernel/graphs/plan_feature_embedded.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - kernel/graphs/plan_feature_embedded.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

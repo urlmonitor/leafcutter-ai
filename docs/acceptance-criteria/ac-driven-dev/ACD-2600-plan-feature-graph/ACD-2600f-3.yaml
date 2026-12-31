@@ -86,6 +86,101 @@ delivers_to:
   agent: python-coder
   contract: "Switch-over readiness result (parity part): {parity: [{ki_id: str, check: str (test node id), kind: 'graph'|'js_text_only'|'replaced'|'not_applicable', outcome: 'passed'|'failed'|'needs_behavioural_check'|'replaced'|'not_applicable', replaced_by: str|null}], parity_ok: bool}; ACD-2600f-4 refuses retirement while parity_ok is false."
 expects_from: null
+test_spec:
+  - name: test_each_behavioural_check_is_executed_against_the_new_planning
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Every inventory entry of kind graph is run against the graph route and its recorded outcome comes from that execution, not from reading the inventory."
+    proves_clause: "each check that exercises behaviour runs against the new planning"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_result_names_every_known_problem_with_its_check_and_outcome
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "config/plan_feature_ki_parity.json is read back from disk and the parity result names every known problem in it with its check and outcome."
+    proves_clause: "the result names every known problem with its check and that check's outcome against the new planning"
+    code_file: config/plan_feature_ki_parity.json
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_failing_parity_check_refuses_the_switch_over_naming_the_known_problem
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "With the stage-commit-leaves-the-edited-parent-unstaged check failing, the switch-over is refused naming the KI and its check: parity_ok is true only when no check failed and none still needs a behavioural check."
+    proves_clause: "the switch-over is refused, naming KI-BO-20260928-stage-commit-leaves-the-edited-parent-unstaged and its check"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the no-failed-check condition"
+      - "drop the no-missing-behavioural-check condition"
+      - "count passes only"
+      - "the gate always allows"
+  - name: test_refused_readiness_check_leaves_the_old_planning_installed_and_default
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the refused check the install state still has the old planning as the default."
+    proves_clause: "the old planning stays installed and remains the default"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_text_only_check_is_listed_as_needing_a_behavioural_check
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A known problem whose only check is of kind js_text_only has outcome needs_behavioural_check, even though that check passes."
+    proves_clause: "that known problem is listed as needing a check that runs the new planning"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_switch_over_stays_refused_while_a_known_problem_has_no_behavioural_check
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With one needs_behavioural_check entry the result has parity_ok false and the switch-over is refused, not warned."
+    proves_clause: "the switch-over is refused until it has one"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_replaced_edit_cap_check_is_listed_as_replaced_and_not_a_failure
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The old edit-cap abort check is listed with kind replaced and replaced_by the gate-stays-open check, and it is not counted among failures."
+    proves_clause: "that check is listed as replaced by the check that the gate stays open, and is not counted as a failure"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_parity_check_is_reachable_through_its_cutover_command_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the switch-over readiness command as a subprocess against the committed inventory and read the parity result JSON, with a non-zero exit code when a check fails."
+    proves_clause: "the switch-over is refused, naming KI-BO-20260928-stage-commit-leaves-the-edited-parent-unstaged and its check"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_cutover.py
+  - config/plan_feature_ki_parity.json
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

@@ -65,6 +65,63 @@ test_intent:
       the workspace is byte-for-byte as it was before the step ran
     needs_test: true
     reason: "Only a whole-tree comparison proves the rollback restored everything."
+test_spec:
+  - name: test_acs_1900b_5_failure_on_the_third_file_is_refused_naming_it_and_the_cause
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The two records are really placed on disk and an OSError is then injected on the third replace (plan-feature-failure-gate.mockup.json); the answer is a refusal with code write_failed naming that path and the OS error cause, not a crash."
+    proves_clause: "the batch is refused with the reason that a file could not be placed, naming plan-feature-failure-gate.mockup.json and the cause"
+    code_file: scripts/ac_store/_apply_proposals_place.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_5_files_already_placed_are_removed_and_the_rest_never_appear
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "After the injected failure ACD-3200a-1.yaml and ACD-3200a-2.yaml, which had really been placed, no longer exist, and the third and fourth files never appear; a writer atomic per file but not per batch fails it."
+    proves_clause: "ACD-3200a-1.yaml and ACD-3200a-2.yaml, which had been placed, are gone from the workspace again, and the third and fourth files never appear"
+    code_file: scripts/ac_store/_apply_proposals_place.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_5_no_partial_or_temporary_file_remains_in_the_workspace
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "After the refusal no dot-prefixed temporary file or partially written file exists anywhere in the workspace tree."
+    proves_clause: "no partially written file and no temporary file remains anywhere in the workspace"
+    code_file: scripts/ac_store/_apply_proposals_place.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_5_workspace_is_byte_for_byte_unchanged_after_the_rollback
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A whole-tree snapshot of relative paths and bytes before and after the failed batch is identical, which only a whole-tree comparison of the rollback proves."
+    proves_clause: "the workspace is byte-for-byte as it was before the step ran"
+    code_file: scripts/ac_store/_apply_proposals_place.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_5_apply_proposals_command_rolls_back_a_failed_batch_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess on the four-file batch with the mockup directory made unwritable (skipped when running as root); stdout is one refusal document with code write_failed, the exit code is non-zero and the workspace is unchanged."
+    proves_clause: "the batch is refused with the reason that a file could not be placed, naming plan-feature-failure-gate.mockup.json and the cause"
+    code_file: scripts/ac_store/_apply_proposals_place.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_apply_proposals_place.py
+  - unit_tests/ac_store/test_acs_1800b_1.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

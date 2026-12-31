@@ -77,6 +77,97 @@ expects_from:
     contract: "Switch-over readiness result (proof part): {proof_runs: [run_id], refused_runs: [{run_id, stood_in_roles, non_atlas_gates}], proof_ok: bool}."
   - ac_id: ACD-2600f-3
     contract: "Switch-over readiness result (parity part): {parity: [{ki_id, check, kind, outcome, replaced_by}], parity_ok: bool}."
+test_spec:
+  - name: test_retirement_is_refused_naming_which_readiness_result_is_missing
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "With proof_ok false and parity_ok true the removal is refused naming the proof, and with the two swapped it names the parity checks: retirement is allowed only when both typed results pass."
+    proves_clause: "the removal is refused, naming which of the two is missing"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the proof_ok condition"
+      - "drop the parity_ok condition"
+      - "the gate always allows"
+  - name: test_removal_touches_only_the_old_planning_and_unused_shared_pieces
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The removal change set lists only the old planning program, the checks exercising only it, shared blocks with no remaining consumer and the entry in the installed instructions; a shared block still used by another route is kept."
+    proves_clause: "it removes only the old planning's program, the checks that exercise only the old planning, shared pieces no other route uses, and the old planning's entry in the installed /plan-feature instructions"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_every_other_route_behaves_as_before_the_removal
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the removal the existing suites of the other routes are run and pass, not only compared by file list."
+    proves_clause: "every other route behaves exactly as before the change"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_update_names_each_paused_plan_as_no_longer_resumable
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The install update output names wf_6a1f0c22-118 and wf_8d3b47e1-204, each with a statement that it can no longer be resumed."
+    proves_clause: "the update names wf_6a1f0c22-118 and wf_8d3b47e1-204 and states for each that it can no longer be resumed"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_no_pause_record_is_deleted_by_the_update
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Both pause record files are read from disk after the update and are byte-identical to before."
+    proves_clause: "neither plan's pause record is deleted"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_paused_plans_are_not_turned_into_runs_of_the_new_planning
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The run store holds no new run record after the update."
+    proves_clause: "neither plan is turned into a run of the new planning"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_retirement_is_reachable_through_its_cutover_command_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the retirement command as a subprocess against a copy of the install with a missing proof and read the refusal naming the proof, with the non-zero exit code."
+    proves_clause: "the removal is refused, naming which of the two is missing"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_cutover.py
+  - templates/workflows-js/plan-feature.js
+  - tests/kernel/integration/test_cancel.py
+file_findings:
+  - file: templates/workflows-js/plan-feature.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the old planning program that the retirement removes, so it is the right surface to declare.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/plan-feature.js
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

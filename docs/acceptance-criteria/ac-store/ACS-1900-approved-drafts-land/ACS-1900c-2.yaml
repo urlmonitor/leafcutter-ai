@@ -76,6 +76,64 @@ test_intent:
       the step ends unsuccessfully each time
     needs_test: true
     reason: "An exit code of 0 on refusal makes a caller that checks only the exit code treat it as landed."
+test_spec:
+  - name: test_acs_1900c_2_each_of_the_eight_refusals_is_one_refused_answer_document
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The step is run as a subprocess on each of the eight refused batches; each stdout parses as exactly one JSON object with status refused, paths empty, a code, offending_paths and a plain-words reason, and nothing else."
+    proves_clause: "each run prints exactly one answer document and nothing else on its standard output, with the status \"refused\", an empty list of landed paths, a reason code, the offending paths and a reason in plain words"
+    code_file: scripts/ac_store/_apply_proposals_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+  - name: test_acs_1900c_2_the_eight_reason_codes_are_eight_different_codes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The eight collected codes form a set of size eight and each belongs to the closed set declared in config/apply_proposals_step.json."
+    proves_clause: "the eight reason codes are eight different codes"
+    code_file: scripts/ac_store/_apply_proposals_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+  - name: test_acs_1900c_2_a_second_run_gives_the_same_code_and_offending_paths_in_order
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Each refused batch is run twice, including a batch failing several checks and one with several offending paths; the code and the ordered offending_paths of the two runs are equal."
+    proves_clause: "running the step a second time on the same refused batch gives the same reason code and the same offending paths"
+    code_file: scripts/ac_store/_apply_proposals_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+  - name: test_acs_1900c_2_every_refusal_exits_with_the_fixed_non_zero_code
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The return code of each of the eight refused runs is the one non-zero value declared in config/apply_proposals_step.json, so an exit code of 0 on refusal fails it."
+    proves_clause: "the step ends unsuccessfully each time"
+    code_file: scripts/ac_store/_apply_proposals_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+  - name: test_acs_1900c_2_apply_proposals_command_prints_a_refusal_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess on a refused batch; it prints one refused answer and exits with the declared non-zero code."
+    proves_clause: "the step ends unsuccessfully each time"
+    code_file: scripts/ac_store/_apply_proposals_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_apply_proposals_answer.py
+  - config/apply_proposals_step.json
+  - unit_tests/ac_store/test_acs_1800c_1.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

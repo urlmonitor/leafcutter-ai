@@ -45,6 +45,58 @@ test_intent:
     reason: The analyst's assignment must carry the flow drafted in this run even when no mockup stage ran, which the JS route failed to do.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_mock_data_and_flow_authors_run_each_followed_by_its_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With needs_mock_data and needs_flow set and needs_mockup unset, the step log holds the mock-data author, its gate, the flow author and its gate in that order."
+    proves_clause: "the mock-data author and the flow author run, each followed by its own gate"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_no_mockup_author_or_gate_runs_when_mockup_is_not_needed
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "With needs_flow true and needs_mockup false the step log has no mockup author and no mockup gate: the mockup stage runs only when needs_mockup is set, not because a flow is needed."
+    proves_clause: "no mockup author and no mockup gate run"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the needs-mockup condition"
+      - "the gate always allows"
+  - name: test_analyst_gets_the_drafted_flow_even_without_a_mockup_stage
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The business-analyst assignment carries the flow drafted in this run although no mockup stage ran."
+    proves_clause: "the business analyst gets the drafted flow and derives the criteria from its steps"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_screenless_route_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with a screenless request and the scripted provider and read from the step log that no mockup author ran, exit code 0."
+    proves_clause: "no mockup author and no mockup gate run"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_flows.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

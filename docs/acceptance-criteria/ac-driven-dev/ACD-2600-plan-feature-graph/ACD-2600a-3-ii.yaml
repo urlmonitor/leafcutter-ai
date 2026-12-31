@@ -94,6 +94,146 @@ test_intent:
     reason: A value of 0 is an edge case where a loop written as do-while would still run once.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_no_second_repair_round_runs_at_the_default_limit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "With limits.max_rule_check_repairs absent, a rule check that fails again after the first repair starts no second repair round: the repair runs only while the verdict is failed and rounds remain."
+    proves_clause: "no second repair round runs"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the rounds-remaining condition"
+      - "drop the failed-verdict condition"
+      - "the gate always allows"
+  - name: test_rule_check_report_names_how_many_records_it_checked
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The rule check report read by the graph carries the count of records checked, and a report with zero checked does not pass as clean."
+    proves_clause: "the rule check's report names how many records it checked"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_used_up_repairs_wait_at_the_failure_gate_with_a_rule_check_failure
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The open failure has kind rule_check, handling M2 and the 2 findings in step_answer."
+    proves_clause: "the run waits at the failure gate with a failure of kind rule check naming the 2 findings"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_drafts_stay_in_the_workspace_and_are_listed_at_the_failure_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The 3 draft files exist after the failure and their paths are in artifact_paths of the open failure."
+    proves_clause: "the 3 drafted criteria are still in the workspace and their paths are listed at the failure gate"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_repair_failure_leaves_the_edit_counter_at_zero
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the failed repair the stage shows 0 edits used."
+    proves_clause: "the stage still shows 0 edits used, so the person's edit is untouched"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_failure_does_not_abort_the_run_or_discard_the_drafts
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The run status is WAITING_HUMAN, not failed or cancelled, and the draft files are byte-identical."
+    proves_clause: "the run is not aborted and the drafts are not discarded"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_limit_two_runs_a_second_repair_round_and_lists_both
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With limits.max_rule_check_repairs 2 and the check passing on round two, the business-analyst gate payload lists both repair rounds."
+    proves_clause: "the business-analyst gate is shown and lists both repair rounds"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_passing_repair_does_not_open_the_failure_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "When the second repair passes the check no failure is opened on the run."
+    proves_clause: "the failure gate is not opened"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_limit_zero_goes_straight_to_the_failure_gate_with_drafts_kept
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With limits.max_rule_check_repairs 0 the first failed verdict runs no repair and waits at the failure gate with the drafts kept and listed."
+    proves_clause: "no repair round runs and the run waits at the failure gate with the drafts kept and listed"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_repair_limit_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with a scripted failing rule check and the default configuration file; the run ends waiting at the failure gate after one repair round and the exit code is 0."
+    proves_clause: "no second repair round runs"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_default_config_and_schema_declare_max_rule_check_repairs_default_one
+    target_dir: tests/kernel/config/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "The committed config/kernel_config.default.json and config/kernel_config.schema.json are read back from disk: the key limits.max_rule_check_repairs is an integer with minimum 0 and default 1, and limits.max_retries is unchanged."
+    proves_clause: "no second repair round runs"
+    code_file: config/kernel_config.schema.json
+    convention_test_file: tests/kernel/config/test_config.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_gates.py
+  - kernel/graphs/plan_feature_steps.py
+  - config/kernel_config.default.json
+  - config/kernel_config.schema.json
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/config/test_config.py
+file_findings:
+  - file: config/kernel_config.default.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the limits block that gains limits.max_rule_check_repairs beside max_retries.
+    decision: null
+  - file: config/kernel_config.schema.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the limits schema with max_retries that gains the new key; the typed loader model that generates this schema is not a declared file.
+    decision: null
+file_findings_opened_files:
+  - config/kernel_config.default.json
+  - config/kernel_config.schema.json
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

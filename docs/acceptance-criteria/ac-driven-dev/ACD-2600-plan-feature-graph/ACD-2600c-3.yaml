@@ -65,6 +65,78 @@ test_intent:
     reason: Re-running the author on resume would spend a model call and replace the drafts, which a call counter on the scripted provider detects.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_unreadable_report_stops_the_run_naming_the_rule_check_and_the_reason
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A rule check whose report is not valid JSON gives handling M3: failed and restartable with a failure naming the rule check and why the report could not be read."
+    proves_clause: "the run stops as failed and restartable with a failure naming the rule check and why its report could not be read"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_unreadable_report_shows_no_gate_and_starts_no_repair
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "With an unreadable report the step log has no repair round and no business-analyst gate: a repair starts only on a readable failed verdict."
+    proves_clause: "the business-analyst gate is not shown and no repair round runs"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the report-readable condition"
+      - "treat an unreadable report as a failed verdict"
+  - name: test_unreadable_report_keeps_the_drafted_criteria
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The drafted criteria files are byte-identical in the workspace after the stop."
+    proves_clause: "the drafted criteria are still in the workspace"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_resume_runs_the_rule_check_again_for_the_business_analyst_stage
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the cause is fixed and the run resumed, the step log shows the rule check run for the business-analyst stage."
+    proves_clause: "the rule check runs again for the business-analyst stage"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_resume_does_not_draft_again
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The scripted provider's business-analyst call count is unchanged by the resume."
+    proves_clause: "the business analyst does not draft again"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_unreadable_report_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with a rule check stub that prints garbage and see the failed and restartable status with exit code 0."
+    proves_clause: "the run stops as failed and restartable with a failure naming the rule check and why its report could not be read"
+    code_file: kernel/graphs/plan_feature_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_steps.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

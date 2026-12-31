@@ -53,6 +53,68 @@ test_intent:
     reason: Approval from a budget-exhausted gate must follow the normal commit edge, which a special-cased path could skip.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_gate_with_edits_used_up_offers_exactly_approve_redraft_cancel
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "With edits used equal to the limit the offered options are approve, redraft and cancel and nothing else; edit is offered only while edits remain."
+    proves_clause: "the gate offers exactly approve, redraft and cancel"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the edits-remaining condition"
+      - "the gate always allows"
+  - name: test_run_waits_at_the_business_analyst_gate_when_edits_run_out
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the last edit the run status is WAITING_HUMAN at the business-analyst gate."
+    proves_clause: "the run's state is waiting for a person at the business-analyst gate"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_running_out_of_edits_does_not_end_fail_or_cancel_the_run
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The run status after the gate is shown is neither completed, failed nor cancelled."
+    proves_clause: "the run is not ended, failed or cancelled for running out of edits"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_approve_after_edits_ran_out_goes_to_the_normal_commit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Approve at the exhausted gate reaches the business-analyst commit node by the same edge as an ordinary approval."
+    proves_clause: "when the person answers approve, the business-analyst stage goes on to its commit as on any approval"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_exhausted_edit_gate_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with the scripted provider, use the one edit, and read from run status that the gate offers approve, redraft and cancel and the exit code is 0."
+    proves_clause: "the gate offers exactly approve, redraft and cancel"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_gates.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

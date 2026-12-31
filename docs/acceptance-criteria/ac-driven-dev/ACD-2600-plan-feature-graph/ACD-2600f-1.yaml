@@ -73,6 +73,89 @@ delivers_to:
   agent: python-coder
   contract: "Switch-over readiness result (proof part): {proof_runs: [run_id], refused_runs: [{run_id: str, stood_in_roles: [str], non_atlas_gates: [str]}], proof_ok: bool}; ACD-2600f-4 refuses retirement while proof_ok is false."
 expects_from: null
+test_spec:
+  - name: test_switch_over_is_refused_when_the_only_runs_stood_in_for_roles
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "A run recorded with the scripted provider standing in for a role is not accepted as proof and the switch-over is refused: a run counts as proof only when it was real, with no stand-in role, and every gate was answered by a person in Atlas."
+    proves_clause: "the switch-over is refused"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the no-stand-in-role condition"
+      - "drop the answered-in-Atlas condition"
+      - "the gate always allows"
+  - name: test_refusal_names_each_scripted_run_and_the_role_stood_in_for
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The refused_runs list names every scripted run id with its stood_in_roles, read from the per-node provider records."
+    proves_clause: "the refusal names each such run and the role that was stood in"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_refused_check_leaves_the_old_planning_installed_and_default
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the refused check the installed /plan-feature entry still resolves to the old planning."
+    proves_clause: "the old planning stays installed and remains the default"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_answered_by_a_person_outside_atlas_is_not_accepted_as_proof
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A real run with one gate answered through the terminal or a session is disqualified."
+    proves_clause: "that run is not accepted as proof"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_refusal_names_the_run_and_the_gate_not_answered_in_atlas
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The refused run lists the run id and the question id of the gate whose channel record is not Atlas, in non_atlas_gates."
+    proves_clause: "the refusal names the run and the question that was not answered by a person in Atlas"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_real_run_answered_in_atlas_is_accepted_and_identified_by_run_id
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A real run with every gate answered in Atlas appears in proof_runs by run id and proof_ok is true."
+    proves_clause: "that run is accepted as proof and is identified by its run id"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_proof_check_is_reachable_through_its_cutover_command_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the switch-over readiness command as a subprocess over a run root holding a scripted run and read the refusal in its JSON, with the non-zero exit code of a refusal."
+    proves_clause: "the switch-over is refused"
+    code_file: kernel/graphs/plan_feature_cutover.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_cutover.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: BrainCandy
 created: 2026-12-22
 amended_by: []

@@ -85,6 +85,113 @@ delivers_to:
   agent: python-coder
   contract: "Approved tree plan in run state: {units: [{unit_id: str, parent_id: str (feature-level AC id, existing or added), existing_count: int, planned_count: int, flow_slice: {flow_id: str, nodes: [str]}|null}]}; ACD-2600g-2 runs one analyst and one test-design invocation per unit from this list."
 expects_from: null
+test_spec:
+  - name: test_eight_criteria_split_five_under_the_parent_and_three_under_an_added_one
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A product owner plan with 8 behaviour criteria under ACD-3200a yields 5 under ACD-3200a and 3 under an added ACD-3200b; a plan of exactly 5 is not split."
+    proves_clause: "the plan places at most 5 behaviour criteria under ACD-3200a and the remaining 3 under an added feature-level criterion ACD-3200b"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_plan_validation_applies_both_tree_limits
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "A plan with 6 behaviour criteria under one feature-level criterion is rejected, and a plan with 8 feature-level criteria under one top-level criterion is rejected: a plan is valid only when both limits hold."
+    proves_clause: "no planned feature-level criterion holds more than 5 behaviour criteria and no top-level criterion more than 7 feature-level criteria"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the behaviour-criteria-per-feature limit condition"
+      - "drop the feature-criteria-per-top-level limit condition"
+      - "the gate always allows"
+  - name: test_plan_with_a_limit_override_is_rejected
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "A plan that fits only by carrying a limit override is rejected by validation."
+    proves_clause: "no limit override is part of the plan"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the no-override condition"
+      - "the gate always allows"
+  - name: test_no_behaviour_criterion_is_written_before_the_product_owner_gate_is_answered
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "While the run waits at the product-owner gate the AC store holds no behaviour criterion of the plan."
+    proves_clause: "no behaviour criterion is written before the product-owner gate is answered"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_gate_lists_every_planned_unit_with_parent_and_planned_count
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The product-owner gate payload lists ACD-3200a with planned count 5 and ACD-3200b with planned count 3."
+    proves_clause: "it lists every planned unit with its parent and its planned count: ACD-3200a with 5 and ACD-3200b with 3"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_approval_commits_exactly_the_product_owners_criteria
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After approve the commit's file list is exactly the product owner's records, with no other file."
+    proves_clause: "when the person approves, exactly the product owner's criteria are committed"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_no_commit_is_refused_by_the_tree_limit_check_after_approval
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The real commit-guardian tree-limit hook run on the approved commit accepts it."
+    proves_clause: "no commit is refused by the tree-limit check"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_each_stage_is_checked_against_the_tree_limits_before_its_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "In the step log of each authoring stage the tree-limit check comes before that stage's gate."
+    proves_clause: "each stage's drafted criteria are checked against the tree limits before that stage's gate is shown"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_tree_plan_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with the scripted product owner proposing 8 criteria and read the split in the product-owner gate, exit code 0."
+    proves_clause: "the plan places at most 5 behaviour criteria under ACD-3200a and the remaining 3 under an added feature-level criterion ACD-3200b"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_gates.py
+  - kernel/graphs/plan_feature_units.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

@@ -50,6 +50,64 @@ test_intent:
     reason: A cited flow that no stage wrote lost its back-links in the UXP-590 run, the second symptom of the KI.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_analyst_is_given_the_flow_written_by_the_mock_data_stage
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "A flow written by the mock-data stage reaches the business-analyst assignment although the flow stage never ran (guards the known issue seen in the DK-700a-5 run)."
+    proves_clause: "the business analyst was given leafcutter/standalone-build-pair"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "revert the fix"
+      - "key the flow hand-over on the flow stage only"
+  - name: test_criteria_are_linked_to_the_node_they_came_from_without_a_flow_stage
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Each committed criterion derived from the flow written outside the flow stage carries a link to its node."
+    proves_clause: "each committed criterion derived from it is linked to the node it came from"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "revert the fix"
+      - "write links only when the flow stage ran"
+  - name: test_criteria_are_linked_to_the_cited_node_when_no_stage_wrote_the_flow
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "For a cited flow that no stage wrote, each committed criterion is linked to the cited node it came from (guards the back-links lost in the UXP-590 run)."
+    proves_clause: "each committed criterion derived from it is linked to the cited node it came from"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "revert the fix"
+      - "write links only for flows written in the run"
+  - name: test_flow_hand_over_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with a mock-data-only flow write and read the analyst assignment and the links, exit code 0."
+    proves_clause: "the business analyst was given leafcutter/standalone-build-pair"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_flows.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

@@ -67,6 +67,54 @@ test_intent:
       no other file in the workspace is created, changed or deleted
     needs_test: true
     reason: "A backup copy of the replaced record left beside it changes the workspace, which a whole-tree snapshot detects."
+test_spec:
+  - name: test_acs_1900a_2_replaced_record_is_byte_identical_including_comment_and_crlf
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "A real CRLF record with a comment and status active is replaced through a manifest entry with action replace; the workspace file is read back as bytes and equals the proposed version, with the comment and CRLF intact, so a load-and-dump replace fails it."
+    proves_clause: "the record file is written with the proposed version, so ACD-3150b-2.yaml in the workspace is byte-identical to the proposed version in the batch, including the comment and the CRLF line ending"
+    code_file: scripts/ac_store/_apply_proposals_place.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900a_2_mixed_batch_creates_the_new_record_and_replaces_the_existing_one
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "One batch carrying a replace entry and a create entry is placed in one call; the new ACD-3200a-3.yaml exists byte-identical to its batch copy alongside the replaced record, so a create-only or replace-only path fails it."
+    proves_clause: "ACD-3200a-3.yaml lands as a new file, byte-identical to its copy in the batch"
+    code_file: scripts/ac_store/_apply_proposals_batch.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900a_2_no_backup_or_other_file_appears_beside_the_replaced_record
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A whole-tree snapshot before and after the mixed batch differs only by the replaced record and the new record, with no backup copy or temporary file left beside the replaced record."
+    proves_clause: "no other file in the workspace is created, changed or deleted"
+    code_file: scripts/ac_store/_apply_proposals_place.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900a_2_apply_proposals_command_replaces_and_creates_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess on the mixed batch; the exit code is 0, the record is replaced and the new record exists in the workspace."
+    proves_clause: "the record file is written with the proposed version, so ACD-3150b-2.yaml in the workspace is byte-identical to the proposed version in the batch, including the comment and the CRLF line ending"
+    code_file: scripts/ac_store/_apply_proposals_batch.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_apply_proposals_batch.py
+  - scripts/ac_store/_apply_proposals_place.py
+  - unit_tests/ac_store/test_acs_1800b_1.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

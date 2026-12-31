@@ -70,6 +70,88 @@ delivers_to: null
 expects_from:
   ac_id: ACD-2600g-2
   contract: "Per-unit results in run state: {units: {<unit_id>: {parent_id, status: 'planned'|'done'|'lost'|'failed', written_ids, not_placed, attempt}}}."
+test_spec:
+  - name: test_lost_unit_leaves_the_sibling_units_five_ids_recorded
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "When unit 2's reply is unreadable, run state still holds unit 1's 5 written ids under unit 1."
+    proves_clause: "unit 1's 5 ids stay recorded under unit 1"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_unreadable_reply_marks_unit_two_lost_with_no_written_ids
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Unit 2's status is lost and its written_ids field is absent or empty by status, not by a completed record."
+    proves_clause: "unit 2 is marked lost, with no written ids"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_lost_unit_opens_the_failure_gate_naming_the_unit_and_its_parent
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The run waits at the failure gate with a failure of kind unit_reply_lost, handling M2, naming unit 2 and parent ACD-3200b."
+    proves_clause: "the run waits at the failure gate with a failure of kind unit reply lost naming unit 2 and its parent ACD-3200b"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_unreadable_reply_is_never_recorded_as_a_unit_that_wrote_nothing
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "An unreadable reply is not turned into an empty id list with status done, and the unit's status stays lost (guards the earlier route's empty-list defect)."
+    proves_clause: "unit 2 is never recorded as having written nothing"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "revert the fix"
+      - "treat an unreadable reply as an empty id list"
+  - name: test_retry_runs_only_the_lost_unit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the person retries, the scripted provider records one new business-analyst invocation, for unit 2 only."
+    proves_clause: "only unit 2 runs again"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_retry_does_not_run_the_completed_unit_again
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The provider call counter for unit 1 is unchanged by the retry and its 5 ids are still recorded."
+    proves_clause: "unit 1 does not run again and its 5 ids stay recorded"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_lost_unit_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with the scripted provider returning an unreadable reply for unit 2 and read the failure gate in the status JSON, exit code 0."
+    proves_clause: "unit 2 is marked lost, with no written ids"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_units.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

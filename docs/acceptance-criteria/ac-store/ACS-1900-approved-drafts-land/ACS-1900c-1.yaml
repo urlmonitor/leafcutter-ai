@@ -75,6 +75,67 @@ test_intent:
       both files are left in the workspace uncommitted: the step stages nothing and makes no commit, so the stage's commit step can be given exactly the listed paths
     needs_test: true
     reason: "A step that stages files would hide an extra staged file from the commit step's scope check, which only the git index shows."
+test_spec:
+  - name: test_acs_1900c_1_stdout_is_exactly_one_landed_answer_document
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Run the apply command as a subprocess on the replace-plus-create batch; stdout parses as exactly one JSON object with status landed and answer_version 1 and nothing else, with diagnostics only on stderr, so a stray print or log line fails it."
+    proves_clause: >-
+      the step prints exactly one answer document and nothing else on its standard output, with the status "landed"
+    code_file: scripts/ac_store/_apply_proposals_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+  - name: test_acs_1900c_1_answer_lists_both_paths_with_actions_and_read_back_hashes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "After the real landing the answer lists ACD-3150b-2.yaml as replaced and ACD-3200a-3.yaml as created in manifest order; each sha256 equals a fresh hash of the file read from the workspace, and a fault that alters a file after placement yields write_failed and not landed."
+    proves_clause: >-
+      the answer lists both repository paths, ACD-3150b-2.yaml marked "replaced" and ACD-3200a-3.yaml marked "created", each with the content hash of the file as read back from the workspace after placing it
+    code_file: scripts/ac_store/_apply_proposals_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+  - name: test_acs_1900c_1_landing_ends_with_exit_code_zero
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The subprocess return code of a landed run is 0, in agreement with status landed."
+    proves_clause: "the step ends successfully"
+    code_file: scripts/ac_store/apply_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+  - name: test_acs_1900c_1_landed_files_are_left_unstaged_and_uncommitted
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In a real temp git repository the git index and HEAD are identical before and after the landing, and git status reports exactly the two landed paths as unstaged changes or untracked files."
+    proves_clause: "both files are left in the workspace uncommitted: the step stages nothing and makes no commit, so the stage's commit step can be given exactly the listed paths"
+    code_file: scripts/ac_store/apply_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+  - name: test_acs_1900c_1_apply_proposals_command_answers_landed_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess with the fixed argument list on the replace-plus-create batch; it prints the landed answer and exits 0."
+    proves_clause: >-
+      the step prints exactly one answer document and nothing else on its standard output, with the status "landed"
+    code_file: scripts/ac_store/apply_proposals.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800c_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/apply_proposals.py
+  - scripts/ac_store/_apply_proposals_answer.py
+  - unit_tests/ac_store/test_acs_1800c_1.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

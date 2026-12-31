@@ -60,6 +60,59 @@ test_intent:
       no file is created or changed anywhere, inside or outside the workspace, including scripts/build.py and /home/person/.bashrc
     needs_test: true
     reason: "A write outside the workspace is the worst outcome this check prevents, and only checking the named targets proves none happened."
+test_spec:
+  - name: test_acs_1900b_3_targets_outside_the_allowed_trees_are_refused_as_given
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Three batches targeting docs/how-to/plan-a-feature.md, docs/acceptance-criteria/../../scripts/build.py and an absolute path are each refused with code path_outside_allowed_trees naming the path exactly as the batch gave it; the allowed trees are read from config/apply_proposals_step.json. Each escape defeats a different naive check."
+    proves_clause: "each batch is refused with the reason that its target lies outside the allowed trees, naming the target path exactly as the batch gave it"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+    must_catch:
+      - drop the allowed trees condition
+      - drop the resolved path containment condition
+      - drop the absolute path condition
+      - the gate always allows
+  - name: test_acs_1900b_3_nothing_is_created_or_changed_inside_or_outside_the_workspace
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "With a real scripts/build.py inside the temp workspace and a stand-in for the home file outside it, bytes and existence of both and of the whole workspace tree are identical before and after the three refused runs."
+    proves_clause: "no file is created or changed anywhere, inside or outside the workspace, including scripts/build.py and /home/person/.bashrc"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_3_apply_proposals_command_refuses_each_escape_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess on each of the three batches; each prints one refusal document with code path_outside_allowed_trees and exits non-zero."
+    proves_clause: "each batch is refused with the reason that its target lies outside the allowed trees, naming the target path exactly as the batch gave it"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_apply_proposals_checks.py
+  - config/apply_proposals_step.json
+  - scripts/build_phases_ac_store.py
+  - unit_tests/ac_store/test_acs_1800b_1.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the store deploy list that the new config file and checks module must be added to.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

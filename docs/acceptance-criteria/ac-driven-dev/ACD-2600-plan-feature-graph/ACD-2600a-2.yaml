@@ -68,6 +68,95 @@ test_intent:
     reason: Delivery must not run after a cancel, which a stubbed open_pr step can observe.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_cancel_at_the_mock_data_gate_ends_the_run_cancelled_naming_the_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Answering cancel at the mock-data gate leaves the run cancelled with the mock-data gate recorded as where it was cancelled."
+    proves_clause: "the run's state is cancelled, with the mock-data gate named as where it was cancelled"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_cancel_starts_no_further_step_and_makes_no_commit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After cancel no later node runs and the git branch has no new commit."
+    proves_clause: "no further step of the run starts and no commit is made"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_cancel_leaves_the_drafted_dataset_unchanged_in_the_workspace
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The drafted dataset file is compared byte for byte before and after the cancel."
+    proves_clause: "the drafted dataset is still in the workspace, unchanged"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_cancel_lists_the_dataset_path_as_not_committed
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The cancel result lists the repo path of the drafted dataset under not committed."
+    proves_clause: "the path of the drafted dataset is listed to the person as not committed"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_cancel_keeps_the_product_owner_commit_on_the_branch
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The product-owner stage commit hash is still the ancestor of the branch head after the cancel, with its tree unchanged."
+    proves_clause: "the product-owner stage's commit is still on the run's branch, unchanged"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_cancel_lists_the_three_drafted_criteria_as_not_committed
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A cancel during the business-analyst stage lists exactly the 3 uncommitted draft paths and none of the committed stage's files."
+    proves_clause: "the paths of the 3 drafted criteria are listed to the person as not committed"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_cancel_opens_no_pull_request
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A stubbed open_pr step records no call after the cancel."
+    proves_clause: "no pull request is opened"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_cancel_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Start the plan-feature graph through the run command as a subprocess with the scripted provider to the mock-data gate, answer cancel through the answer command, and read run status cancelled with exit code 0."
+    proves_clause: "the run's state is cancelled, with the mock-data gate named as where it was cancelled"
+    code_file: kernel/graphs/plan_feature_gates.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_gates.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

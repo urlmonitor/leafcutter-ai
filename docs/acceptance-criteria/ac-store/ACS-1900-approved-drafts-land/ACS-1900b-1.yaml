@@ -60,6 +60,57 @@ test_intent:
       the workspace is byte-for-byte as it was before the step ran
     needs_test: true
     reason: "A refusal path can still leave a temporary file or directory, which a whole-tree snapshot detects."
+test_spec:
+  - name: test_acs_1900b_1_file_not_in_the_proposed_set_refuses_the_batch_naming_it
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "A batch folder holding ACD-3210a-1, -2 and an unlisted -3 against a manifest listing only the first two is refused with code not_in_manifest naming ACD-3210a-3.yaml. A step that lands only listed files and ignores the extra one fails it."
+    proves_clause: "it refuses the whole batch with the reason that a file is not in the proposed set, and the refusal names ACD-3210a-3.yaml"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+    must_catch:
+      - drop the not_in_manifest condition
+      - drop the all checks run before the first placement condition
+      - the gate always allows
+  - name: test_acs_1900b_1_none_of_the_three_files_appears_in_the_workspace
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "After the refusal none of ACD-3210a-1.yaml, -2.yaml and -3.yaml exists anywhere in the workspace, so refusing after placing the listed files fails it."
+    proves_clause: "none of the three files appears in the workspace"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_1_workspace_is_byte_for_byte_unchanged_after_the_refusal
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A whole-tree snapshot of relative paths and bytes taken before and after the refused run is identical, with no temporary file or directory left behind."
+    proves_clause: "the workspace is byte-for-byte as it was before the step ran"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+  - name: test_acs_1900b_1_apply_proposals_command_refuses_the_extra_file_when_run_as_a_subprocess
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Run scripts/ac_store/apply_proposals.py as a subprocess on the batch with the unlisted file; stdout is one refusal document with code not_in_manifest and the exit code is non-zero."
+    proves_clause: "it refuses the whole batch with the reason that a file is not in the proposed set, and the refusal names ACD-3210a-3.yaml"
+    code_file: scripts/ac_store/_apply_proposals_checks.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs_1800b_1.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_apply_proposals_checks.py
+  - unit_tests/ac_store/test_acs_1800b_1.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

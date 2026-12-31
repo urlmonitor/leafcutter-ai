@@ -42,6 +42,45 @@ test_intent:
     reason: The existing count is read from the store and shown to the person, and a wrong source would show zero.
 delivers_to: null
 expects_from: null
+test_spec:
+  - name: test_plan_counts_existing_children_so_one_fits_and_two_move_to_an_added_parent
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With 4 existing children under ACD-2500a in the AC store, a plan of 3 places 1 under ACD-2500a and 2 under an added feature-level criterion."
+    proves_clause: "the plan places 1 behaviour criterion under ACD-2500a and the other 2 under an added feature-level criterion"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_gate_shows_four_existing_and_one_planned_for_the_parent
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The gate payload shows ACD-2500a with 4 existing and 1 planned and the added criterion with 2 planned; the existing count is read from the store, not zero."
+    proves_clause: "the gate shows ACD-2500a with 4 existing and 1 planned, and the added feature-level criterion with 2 planned"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_populated_parent_plan_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess against a store whose parent already holds 4 children and read the gate counts in the status JSON, exit code 0."
+    proves_clause: "the gate shows ACD-2500a with 4 existing and 1 planned, and the added feature-level criterion with 2 planned"
+    code_file: kernel/graphs/plan_feature_units.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature_units.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

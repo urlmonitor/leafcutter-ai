@@ -91,6 +91,110 @@ delivers_to:
   agent: python-coder
   contract: "Run state after classification: {flow_relation: 'none'|'cite'|'extend'|'create', reference_flow: str|null (product-truth flow id, e.g. leafcutter/plan-a-feature-langgraph), cited_nodes: [str], flow_ids: [str] (every flow cited or written in the run, de-duplicated, in the order they entered the run)}; ACD-2600d-2 reads flow_ids to write back-links."
 expects_from: null
+test_spec:
+  - name: test_flow_lookup_collects_candidates_with_node_and_basis
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Against a temporary product-truth store the lookup returns plan-a-feature-langgraph with node finalGate and basis sibling link, and ac-lifecycle with basis entity overlap."
+    proves_clause: "the candidates are plan-a-feature-langgraph with node finalGate and basis \"sibling link\", and ac-lifecycle with basis \"entity overlap\""
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_flow_lookup_changes_no_file_in_the_workspace
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A snapshot of every workspace file taken before and after the lookup is identical."
+    proves_clause: "no file in the workspace changes"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_empty_candidate_list_goes_on_to_classification
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With no candidate the lookup returns an empty list without error and the next node reached is classification."
+    proves_clause: "the candidate list is empty and the run goes on to classification"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_classifier_answer_is_one_of_four_relations_and_is_recorded
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A scripted answer of cite is recorded as flow_relation in run state; an answer outside none, cite, extend and create is rejected by the graph."
+    proves_clause: "it answers exactly one flow relation of none, cite, extend or create, and the run records it"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_cite_without_a_reference_flow_and_node_is_rejected
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "A cite answer naming a flow and one node is accepted; a cite with no flow or with an empty node list is rejected: cite is valid only when both are present."
+    proves_clause: "an answer of cite names a reference flow and at least one of that flow's nodes"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the reference-flow condition"
+      - "drop the at-least-one-node condition"
+      - "the gate always allows"
+  - name: test_none_relation_skips_every_design_stage_and_records_outcome_none
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "On none the analyst assignment has no flow, the step log has no product-truth author and no product-truth gate, and the run records outcome none."
+    proves_clause: "on none the analyst gets no flow, no product-truth author and no product-truth gate runs, and the run records the outcome none"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_cite_relation_gives_the_analyst_the_reference_flow_and_cited_nodes
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "On cite the business-analyst assignment carries the reference flow id and the cited nodes."
+    proves_clause: "on cite the analyst gets the reference flow and the cited nodes"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_extend_or_create_gives_the_analyst_the_flow_drafted_in_this_run
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "On extend and on create the assignment carries the flow drafted and approved in this run, not an older flow file of the same id."
+    proves_clause: "on extend or create the analyst gets the flow drafted and approved in this run"
+    code_file: kernel/graphs/plan_feature_flows.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_flow_relation_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the plan-feature graph as a subprocess with the scripted classifier answering cite and read the recorded flow_relation in the run status JSON with exit code 0."
+    proves_clause: "it answers exactly one flow relation of none, cite, extend or create, and the run records it"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - kernel/graphs/plan_feature_flows.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
