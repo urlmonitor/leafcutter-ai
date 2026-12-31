@@ -89,7 +89,8 @@ def triage(env: RunEnv, state: PlanningState) -> dict[str, Any]:
     output = models.run(env, state, "triage", "ac-triage", ("request", "ac_index"), assignment)
     payload = output["payload"]
     return {"route": payload["route"], "triage_parent": payload["parent_l1_id"],
-            "existing_acs": list(payload["existing_acs"])}
+            "existing_acs": list(payload["existing_acs"]),
+            "notes": list(payload.get("anomalies") or [])}
 
 
 def route(env: RunEnv, state: PlanningState) -> dict[str, Any]:
@@ -138,6 +139,7 @@ def choose_stages(env: RunEnv, state: PlanningState) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-31 [python-coder]: The triage's notes are kept for its gate. (#DK-900d-2-vii)
 # - 2026-12-29 [python-coder]: A run with no product-truth stage needs no flow. (#DK-900d-1-iii)
 # - 2026-12-28 [python-coder]: Model settings are checked before triage is paid. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-25 [python-coder]: The steps before authoring. (#DK-900d-1)

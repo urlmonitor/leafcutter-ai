@@ -20,6 +20,7 @@ import yaml
 
 from kernel.graphs import runtime
 from kernel.graphs.planning import assignments, models, preflight, routing, workspace
+from kernel.graphs.planning.evidence import file_proposals
 from kernel.graphs.planning.request import StageStop
 from kernel.graphs.planning.state import PlanningState, RunEnv
 
@@ -187,7 +188,9 @@ def author(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
 
     A draft that failed its check is asked for again as a new attempt, with the findings; one
     the person handed back, with the stage's drafts and the person's feedback. An analyst
-    without a flow is also told the room under its parent.
+    without a flow is also told the room under its parent, the technical planner the files a
+    search found for its records. An answer that is still "unsettled" after its repeat goes to the
+    gate with the reason (gate_steps), where it cannot be approved.
     """
     node = f"author_{stage}"
     again = state.get("redraft") or {}
@@ -201,6 +204,10 @@ def author(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
     if stage == "ba" and not done and not fields.get("flow"):
         keys = (*keys, "parent_room")
         context["parent_room"] = preflight.parent_room(env, state, fields["parent"], node)
+    if stage == "itpo" and not done:
+        keys = (*keys, "file_proposals")
+        context["file_proposals"] = file_proposals.proposals(
+            Path(state["workspace"]), assignments.handed_ids(state, stage))
     if state.get("feedback"):
         keys = (*keys, "feedback")
     if again.get("findings"):
@@ -214,12 +221,17 @@ def author(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
     folder = Path(output["output_dir"])
     proposals = {name: workspace.read_text(folder / name)
                  for name in output["payload"]["files"]}
-    return {"proposals": proposals, "draft_dir": str(folder)}
+    return {"proposals": proposals, "draft_dir": str(folder),
+            "notes": list(output["payload"].get("anomalies") or []),
+            "unsettled": output.get("unsettled", "")}
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-31 [python-coder]: The planner is sent file proposals. (#DK-900d-1-vii)
+# - 2026-12-31 [python-coder]: An author's notes, and what only a person can settle, are kept for
+#   the gate. (#DK-900d-2-vii) (#DK-900d-1-viii)
 # - 2026-12-29 [python-coder]: A flowless analyst is told the room under its parent. (#DK-900d-1-iii)
 # - 2026-12-27 [python-coder]: Each change is named by its path and ids, not by line hunks. (#DK-900d-3)
 # - 2026-12-27 [python-coder]: Drafts are sent once, unescaped, as changes where an input holds them. (#DK-900d-3)

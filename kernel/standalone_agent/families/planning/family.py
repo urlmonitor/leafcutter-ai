@@ -150,13 +150,16 @@ def _check_destination(admitted: AdmittedRun, name: str) -> None:
         fail_output_rejected(f"Forbidden destination: {destination!r}")
 
 
-def _check_content(stage: Stage, admitted: AdmittedRun, files: dict[str, Any]) -> list[str] | None:
+def _check_content(stage: Stage, admitted: AdmittedRun, files: dict[str, Any],
+                   payload: dict[str, Any] | None = None) -> list[str] | None:
     """Run the role's own check; a refusal of it is about what the files hold, unless it says not."""
     try:
         return stage.check(admitted, files)
     except OutputRejectedError as exc:
         if exc.content_findings is None:  # "" is a check that did not complete (validators)
             exc.content_findings = str(exc) or "the files were refused"
+        if exc.unsettled is not None:  # a person is shown the notes with the files
+            exc.unsettled["anomalies"] = (payload or {}).get("anomalies") or []
         raise
 
 
@@ -182,8 +185,8 @@ def check(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) 
         _check_destination(admitted, name)
         if not isinstance(text, str):
             fail_output_rejected(f"Proposal {name} has no text")
-    anomalies = _check_content(stage, admitted, files)
     payload = candidate.result.output_payload
+    anomalies = _check_content(stage, admitted, files, payload)
     if anomalies and payload is not None:
         payload["anomalies"] = [*anomalies]
 
@@ -212,6 +215,7 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-31 [python-coder]: A refusal a person can settle keeps the notes. (#DK-900d-1-viii)
 # - 2026-12-24 21:00 [python-coder]: New module. The third role family. (#DK-700a-5-x)
 # - 2026-12-24 23:00 [python-coder]: Rechecks sources and time before publishing; optional
 #   inputs and reported anomalies. (#DK-700a-5-x)

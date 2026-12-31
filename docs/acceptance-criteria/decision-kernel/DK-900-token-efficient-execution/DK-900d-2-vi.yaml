@@ -156,6 +156,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-30'
+- reason: 'Narrowed by DK-900d-1-viii: a record named by its id alone is taken only when the stored record already names the files its change needs. The frame also explains the file proposals (DK-900d-1-vii) and the offline stand-in names a file. Its test of the id alone now uses a stored record with files.'
+  date: '2026-12-31'
+  by: smart-bug-resolver
 superseded_by: null
 covered_by: []
 implemented_by: []

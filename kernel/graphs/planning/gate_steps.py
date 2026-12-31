@@ -8,8 +8,11 @@ ARCHITECTURE: Asking and waiting are two nodes, because the waiting node runs ag
     is continued. The question is a HumanQuestion packet, which `status` shows as pending. Its
     ids follow from the run, the gate and how often the draft was handed back, so asking again
     writes the same packet. "edit" and "redraft" hand the stage back to its author (graph.py).
+    A draft that is still "unsettled" gets a question with the reason and without "approve".
 """
 
+# criterion: DK-900d-1-viii
+# criterion: DK-900d-2-vii
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -37,26 +40,66 @@ _CONSEQUENCES = {
 }
 
 
+#: The most characters of one note of a drafting role, and of all of them, in a question.
+_NOTE_CHARS, _NOTES_CHARS = 500, 3000
+
+
 def _effect(state: PlanningState, path: str) -> str:
     """Whether approving a listed file adds it or touches a stored record."""
     return "new" if state["base"][path] is None else "changes a stored record"
 
 
+def _notes(state: PlanningState, role: str) -> list[str]:
+    """The notes of the role that drafted, one line each; none when it had none."""
+    notes = [text for text in (" ".join(str(note).split()) for note in state.get("notes") or [])
+             if text]
+    if not notes:
+        return []
+    lines: list[str] = []
+    for number, text in enumerate(notes):
+        cut = text if len(text) <= _NOTE_CHARS else f"{text[:_NOTE_CHARS]} [shortened]"
+        if sum(map(len, lines)) + len(cut) > _NOTES_CHARS:
+            lines.append(f"({len(notes) - number} more notes are left out; the record of the "
+                         "step in the run folder holds them all)")
+            break
+        lines.append(f"- {cut}")
+    return [f"Notes of the {role}:", *lines]
+
+
+def _files(state: PlanningState) -> list[str]:
+    """Where the drafts lie and every file they are about."""
+    return [f"Drafts: {state['draft_dir']}", "Files:",
+            *(f"- {path} ({_effect(state, path)})" for path in sorted(state["files"]))]
+
+
+def _unsettled(state: PlanningState, stage: str) -> str:
+    """What the person is asked about drafts that lack what only a person can supply."""
+    label = routing.STAGES[stage].label
+    action = next(name for name in _offered(state, stage) if name in routing.HAND_BACK)
+    return "\n".join([
+        f"The {label} stage cannot be approved yet, for: {state['request']}",
+        "The author was asked twice and the drafts still have this fault:", state["unsettled"],
+        f"Answer '{action} -- <the files each requirement changes>' and the author drafts again "
+        "with them, or 'cancel'.",
+        *_files(state), *_notes(state, label)])
+
+
 def _question(state: PlanningState, stage: str) -> str:
     """What the person is asked, naming every file it is about."""
     if stage == routing.COVERED:
-        return ("Triage found the request covered by "
-                f"{', '.join(state.get('existing_acs', [])) or 'existing requirements'}. "
-                "Plan it anyway ('force'), or 'cancel'?")
-    files = state["files"]
-    lines = [f"Approve the {routing.STAGES[stage].label} stage of: {state['request']}",
-             f"Drafts: {state['draft_dir']}", "Files:",
-             *(f"- {path} ({_effect(state, path)})" for path in sorted(files))]
+        return "\n".join([
+            "Triage found the request covered by "
+            f"{', '.join(state.get('existing_acs', [])) or 'existing requirements'}. "
+            "Plan it anyway ('force'), or 'cancel'?", *_notes(state, "triage")])
+    if state.get("unsettled"):
+        return _unsettled(state, stage)
+    label = routing.STAGES[stage].label
+    lines = [f"Approve the {label} stage of: {state['request']}", *_files(state)]
     if stage == routing.FINAL_STAGE:
         lines.append(f"Approving sets readiness 'approved' and the priority you give "
                      f"({', '.join(routing.PRIORITIES)}) on: {', '.join(state['ac_ids'])}")
         lines.append("To approve, answer 'approve -- priority: high' (or another level).")
-    return "\n".join(lines)
+    return "\n".join([*lines, *_notes(state, label)])
 
 
 def _rounds(state: PlanningState, stage: str) -> int:
@@ -68,7 +111,10 @@ def _offered(state: PlanningState, stage: str) -> tuple[str, ...]:
     """What the gate of this stage offers now."""
     settings = state.get("settings_file")
     limit = load_edit_limit(Path(settings) if settings else None)
-    return routing.choices(stage, edits_used_up=_rounds(state, stage) >= limit)
+    found = routing.choices(stage, edits_used_up=_rounds(state, stage) >= limit)
+    if stage != routing.COVERED and state.get("unsettled"):
+        return tuple(name for name in found if name != "approve")
+    return found
 
 
 def open_gate(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
@@ -204,6 +250,8 @@ def record_decision(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-31 [python-coder]: A question shows the drafting role's notes. (#DK-900d-2-vii)
+# - 2026-12-31 [python-coder]: Drafts without files are asked about, not approved. (#DK-900d-1-viii)
 # - 2026-12-27 [python-coder]: A refused choice is answered with the stored question's choices. (#DK-900d-3)
 # - 2026-12-27 [python-coder]: A gate hands its stage back with feedback; one question per
 #   round. (#DK-900d-3)

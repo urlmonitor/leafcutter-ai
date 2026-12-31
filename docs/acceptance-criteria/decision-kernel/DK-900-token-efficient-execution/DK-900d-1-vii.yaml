@@ -1,0 +1,167 @@
+id: DK-900d-1-vii
+title: 'The technical planner of a planning run is sent the files a search proposes for each requirement'
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a planning run at the step of its technical planner (it-po),
+  When the planner is asked for its draft, or asked again after a hand-back,
+  Then it is sent for each handed requirement the files the file search proposes at the saved state of the workspace, best first, each with its path, why it was found and a short excerpt,
+  And all proposals together stay within a fixed size and say how many files were left out,
+  And the planner is told that the proposals are evidence and no order, that an existing file must stand in its evidence and that a file the change creates is declared as to be created,
+  And a requirement that is not stored is named as not searched while the others are searched,
+  And when the project cannot be searched the planner is told so with the reason, and the run goes on.
+depends_on:
+  - DK-900b-6-i
+  - DK-900d-2-vi
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-6-i.yaml
+    relationship: related
+    status: exists
+    relevance: 'The file search that is used here; no second one is written.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900d-2-vi.yaml
+    relationship: related
+    status: exists
+    relevance: 'How the planner answers, and the frame that explains its evidence.'
+  - path: docs/reference/technical-planner-role.md
+    relationship: related
+    status: exists
+    relevance: 'The role; its text is not changed.'
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/planning/evidence/__init__.py
+    state: to_be_created
+  - path: kernel/graphs/planning/evidence/file_proposals.py
+    state: to_be_created
+  - path: kernel/graphs/planning/author_steps.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/enrich_answer.py
+    state: existing
+  - path: kernel/graphs/build_run/file_choice/__init__.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: config/package_boundary.json
+    state: existing
+  - path: tests/kernel/integration/planning_run/planner_files/test_dk_900d_1_vii_file_proposals.py
+    state: to_be_created
+  - path: tests/kernel/integration/planning_run/answer/test_dk_900d_2_continuation.py
+    state: existing
+  - path: tests/kernel/integration/planning_run/test_dk_900d_1_cost.py
+    state: existing
+it_requirements:
+  - 'file_proposals.proposals(workspace, ac_ids) asks propose_at of kernel.graphs.build_run.file_choice.search at HEAD and returns text of at most 16,000 bytes, shared out over the records. One line per file: path, reason, excerpt of at most 110 characters (GOAL line, title, heading or docstring). A file is described once.'
+  - 'author_steps.author adds the section file_proposals to the context of the itpo step only, for the first draft and for each later one.'
+  - 'The files and records file_choice needs are installed with the graph runs (scripts/build_phases_graph_runs.py) and stand in config/package_boundary.json.'
+test_intent:
+  - clause: 'it is sent for each handed requirement the files the file search proposes at the saved state of the workspace, best first, each with its path, why it was found and a short excerpt'
+    needs_test: true
+    reason: 'Without any path the planner can only leave the files out or invent them.'
+  - clause: 'all proposals together stay within a fixed size and say how many files were left out'
+    needs_test: true
+    reason: 'The step has an allowance, and a list cut in silence looks complete.'
+  - clause: 'the planner is told that the proposals are evidence and no order, that an existing file must stand in its evidence and that a file the change creates is declared as to be created'
+    needs_test: true
+    reason: 'A list without a meaning would be copied whole.'
+  - clause: 'a requirement that is not stored is named as not searched while the others are searched'
+    needs_test: true
+    reason: 'One missing record must not take the files from the others.'
+  - clause: 'when the project cannot be searched the planner is told so with the reason, and the run goes on'
+    needs_test: true
+    reason: 'The proposals help; they are no condition of the step.'
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-31'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Proven on three planning runs (gr-plan-98801153, gr-plan-44367959, gr-plan-37006868): the planner was sent the
+  records and the list of agents and no path, and its first answer named no files in all three. In two of them a person
+  typed the paths at the gate. The third went on without and failed at the test designer.
+  The search is code only and took about 20 seconds on this repository.
+test_spec:
+  - name: test_the_planner_is_sent_the_files_found_for_each_record
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'A run is driven to the planner; only the claude process is replaced. The sent context names under each record the file that holds its words, with reason and excerpt.'
+    proves_clause: 'it is sent for each handed requirement the files the file search proposes at the saved state of the workspace, best first, each with its path, why it was found and a short excerpt'
+    code_file: kernel/graphs/planning/evidence/file_proposals.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'send the planner no proposals'
+      - 'leave out why a file was found'
+  - name: test_one_record_gets_every_file_the_search_proposes
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'The paths shown for a record are those of the search, in its order.'
+    proves_clause: 'it is sent for each handed requirement the files the file search proposes at the saved state of the workspace, best first, each with its path, why it was found and a short excerpt'
+    code_file: kernel/graphs/planning/evidence/file_proposals.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'show the proposals in the order of their paths'
+  - name: test_the_proposals_keep_their_size_and_say_what_is_left_out
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Many files with long names for two records: the text is at most MOST_BYTES long and shown plus left out is the number found.'
+    proves_clause: 'all proposals together stay within a fixed size and say how many files were left out'
+    code_file: kernel/graphs/planning/evidence/file_proposals.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'cut the list without saying how many files are left out'
+      - 'give every record the whole size'
+  - name: test_the_planner_is_told_what_the_proposals_are
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'The system text of the call says that the proposals are evidence and no order, and what existing and to_be_created mean.'
+    proves_clause: 'the planner is told that the proposals are evidence and no order, that an existing file must stand in its evidence and that a file the change creates is declared as to be created'
+    code_file: kernel/standalone_agent/families/planning/enrich_answer.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'do not say that the proposals are no order'
+  - name: test_a_record_that_is_not_stored_is_named_and_the_others_are_searched
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'One id without a record beside a stored one.'
+    proves_clause: 'a requirement that is not stored is named as not searched while the others are searched'
+    code_file: kernel/graphs/planning/evidence/file_proposals.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'let a record that is not stored end the search'
+  - name: test_a_search_that_fails_is_said_and_the_run_goes_on
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Reading the repository fails: the planner is told the reason and the run reaches the planner gate.'
+    proves_clause: 'when the project cannot be searched the planner is told so with the reason, and the run goes on'
+    code_file: kernel/graphs/planning/evidence/file_proposals.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'let a failed search end the step'

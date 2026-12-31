@@ -109,7 +109,7 @@ def test_it_po_context_comes_from_saved_records_and_references_not_the_ba_conver
 
     (step,) = [s for s in run.project.steps(run.run_id) if s.node_id == "author_itpo"]
     keys = set(step.state_keys_read)
-    assert {"request", "classification", "saved_artifacts"} == keys
+    assert {"request", "classification", "saved_artifacts", "file_proposals"} == keys
     handoff = run.worker_calls()[0]["assignment"]["handoff"]
     assert handoff["from_role"] == "business-analyst"
     assert {record["id"] for record in handoff["records"]} == {"UXP-1000a-1", "UXP-1000a-1-i"}

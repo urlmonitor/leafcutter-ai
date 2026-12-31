@@ -120,6 +120,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-28'
+- reason: 'The search is now used: a planning run sends its technical planner the proposals (DK-900d-1-vii). Criteria unchanged.'
+  date: '2026-12-31'
+  by: smart-bug-resolver
 superseded_by: null
 covered_by: []
 implemented_by: []

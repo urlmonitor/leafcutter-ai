@@ -130,6 +130,9 @@ amended_by:
   date: '2026-12-30'
   reason: 'After the second review: truth_checks.py added to declared_files (store check findings are refused one per line).
     Criteria unchanged.'
+- reason: 'Exception by DK-900d-1-viii: a second refusal of the technical planner that lacks only the files does not stop the step; the run waits for a person at the planner gate. Still no third call.'
+  date: '2026-12-31'
+  by: smart-bug-resolver
 superseded_by: null
 covered_by: []
 implemented_by: []

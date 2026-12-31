@@ -10,7 +10,7 @@ ARCHITECTURE: kernel.standalone_agent.cli.main catches exactly these three types
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any, NoReturn
 
@@ -39,12 +39,15 @@ class OutputRejectedError(StandaloneAgentError):
     JSON object but could not be read; it is None for every other refusal. ``content_findings``
     holds the reasons when a role's own check refused the proposed files for what they hold, or
     a build step's answer because it is incomplete; it is None for every other refusal, and ""
-    where such a check could not be completed.
+    where such a check could not be completed. ``unsettled`` holds the checked files and the
+    anomalies of an answer that lacks only what a person can supply; it is None for every other
+    refusal.
     """
 
     usage: Sequence[Any] = ()
     damaged_json: str | None = None
     content_findings: str | None = None
+    unsettled: dict[str, Any] | None = None
 
 
 @contextmanager
@@ -123,9 +126,23 @@ def fail_answer_incomplete(message: str, findings: str | None = None) -> NoRetur
     raise error
 
 
+def fail_unsettled(message: str, files: Mapping[str, str]) -> NoReturn:
+    """Refuse an answer that lacks only what a person can supply, keeping its files.
+
+    Args:
+        message: Human-readable reason, with the way out.
+        files: The proposed files, checked in every other respect.
+    """
+    error = OutputRejectedError(message)
+    error.unsettled = {"files": dict(files)}
+    raise error
+
+
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-31 [python-coder]: fail_unsettled() keeps the files of an answer only a person can
+#   complete. (#DK-900d-1-viii)
 # - 2026-12-31 [python-coder]: fail_answer_incomplete(), the refusal of an incomplete answer of
 #   a build step, which is asked for once more. (#DK-900b-2-ix)
 # - 2026-12-29 [python-coder]: OutputRejectedError keeps content_findings, the reasons a
