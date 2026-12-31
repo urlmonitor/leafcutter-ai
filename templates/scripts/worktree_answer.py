@@ -14,7 +14,9 @@ ARCHITECTURE: Stdlib-only, no sibling imports (so ``worktree_git``,
     ``status_for_code`` / ``exit_code_for_answer`` / ``finalize_answer`` are
     the only place a code becomes a status, an exit code, or an ``OK``
     marker. ``forward_child_output`` is the one place a captured child
-    process's output is relayed to stderr. ``MakerParser`` turns argparse's
+    process's output is relayed to stderr. ``note_time_limit`` remembers each step
+    the maker had to stop at a time limit; ``finalize_answer`` names them in the
+    message of a non-ok answer (BO-4300c-2-iii). ``MakerParser`` turns argparse's
     own exit-2 usage failure into a :class:`UsageError` so ``main()`` can
     still print one JSON object (status error, code USAGE, exit 64).
 """
@@ -55,6 +57,9 @@ EXIT_USAGE = 64
 # worth relaying; query commands' stdout is data the caller already consumed.
 _CHATTY_STDOUT = frozenset({"clone", "fetch", "checkout", "reset", "commit", "push", "add"})
 
+# The steps this process stopped at a time limit, as they are named in the answer.
+_cut_steps: list[str] = []
+
 
 class UsageError(Exception):
     """The caller's arguments were unusable (answered as code USAGE, exit 64)."""
@@ -93,11 +98,35 @@ def error_answer(code: str, message: str, **extra: Any) -> dict[str, Any]:
     return {"status": status_for_code(code), "code": code, "message": message, **extra}
 
 
+def note_time_limit(step: str, seconds: float) -> None:
+    """Remember that *step* was stopped at its time limit, for the message of a non-ok answer."""
+    named = f"{step} (limit {seconds:g} s)"
+    if named not in _cut_steps:
+        _cut_steps.append(named)
+
+
+def note_git_time_limit(args: list[str], seconds: float) -> None:
+    """:func:`note_time_limit` for ``git <args>``, named by its subcommand without git's own options."""
+    words = iter(args)
+    for word in words:
+        if word == "-c":
+            next(words, None)
+        elif not word.startswith("-"):
+            note_time_limit(f"git {word}", seconds)
+            return
+    note_time_limit("git", seconds)
+
+
+def forget_time_limits() -> None:
+    """Drop the noted steps: the request went on without them, or it failed for a reason of its own."""
+    _cut_steps.clear()
+
+
 def finalize_answer(verb: str, answer: dict[str, Any]) -> dict[str, Any]:
     """Attach ``schema_version``, ``verb`` and (for an ok answer) ``code: OK``.
 
-    Never overwrites a field the verb handler already set. Mutates and
-    returns *answer*.
+    Never overwrites a field the verb handler already set; a non-ok answer's message
+    also names each step stopped at a time limit. Mutates and returns *answer*.
     """
     answer.setdefault("schema_version", ANSWER_SCHEMA_VERSION)
     answer.setdefault("verb", verb)
@@ -105,6 +134,9 @@ def finalize_answer(verb: str, answer: dict[str, Any]) -> dict[str, Any]:
         answer.setdefault("code", "OK")
     elif "code" not in answer:
         answer["code"] = "INTERNAL_ERROR"
+    if answer.get("status") != "ok" and _cut_steps:
+        answer["message"] = (f"{answer.get('message', '')} Stopped at a time limit: {', '.join(_cut_steps)}. "
+                             "Trying again when the machine is less busy can help.").strip()
     return answer
 
 
@@ -146,4 +178,7 @@ def forward_git_output(args: list[str], proc: subprocess.CompletedProcess) -> No
 #   contract code and nothing emits it (M9d). (ADR-018)
 # - 2026-11-03 [python-coder/fast-lane bo-4300e-2, BO-4300e-2-x/-xi]: Declared the refused code HALF_CLEARED (ensure/locate over a stopped clearing).
 #   (#fast-lane/BO-4300e-2) (ADR-018)
+# - 2026-12-31 [smart-bug-resolver/quick-fix, BO-4300c-2-iii]: a step stopped at a time limit is noted and named in
+#   the message of a non-ok answer. Before, an install build cut at 300 s and a fetch cut at 60 s on a busy machine
+#   read like a broken build and an unreachable hub. (#BO-4300c-2-iii) (ADR-018)
 # ===========================================================================

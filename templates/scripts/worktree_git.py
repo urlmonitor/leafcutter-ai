@@ -99,6 +99,10 @@ def read_only_verb(func):
     return wrapper
 
 
+class StoppedGit(subprocess.CompletedProcess):
+    """The stand-in result of a git call that was stopped at its time limit."""
+
+
 def run_git(args: list[str], cwd: Path, timeout: int = _GIT_TIMEOUT_SECONDS,
             encoding: str | None = None, probe: bool = False) -> subprocess.CompletedProcess:
     """Run ``git <args>`` with the working directory set to *cwd*.
@@ -109,7 +113,8 @@ def run_git(args: list[str], cwd: Path, timeout: int = _GIT_TIMEOUT_SECONDS,
     delegation-hook-misses-git-dash-c). A launch failure (missing git binary,
     OS-level error) is converted into a synthetic non-zero
     ``CompletedProcess`` rather than raising, so every caller can uniformly
-    branch on ``.returncode``.
+    branch on ``.returncode``. So is a call stopped at its time limit
+    (:class:`StoppedGit`), which is also noted for the answer (BO-4300c-2-iii).
 
     Args:
         args: The git subcommand and its arguments, without the leading "git".
@@ -138,6 +143,10 @@ def run_git(args: list[str], cwd: Path, timeout: int = _GIT_TIMEOUT_SECONDS,
             timeout=timeout,
             check=False,
         )
+    except subprocess.TimeoutExpired as exc:
+        _log.warning("run_git: 'git %s' was stopped in %s: %s", " ".join(args), cwd, exc)
+        worktree_answer.note_git_time_limit(args, exc.timeout)
+        return StoppedGit(args=["git", *args], returncode=1, stdout="", stderr=str(exc))
     except (OSError, subprocess.SubprocessError) as exc:
         _log.warning("run_git: 'git %s' failed to launch in %s: %s", " ".join(args), cwd, exc)
         return subprocess.CompletedProcess(args=["git", *args], returncode=1, stdout="", stderr=str(exc))

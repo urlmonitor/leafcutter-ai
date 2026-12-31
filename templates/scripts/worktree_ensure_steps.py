@@ -176,8 +176,9 @@ def _fetch(fetch_args: list[str], workspace: Path, allow_stale_base: bool) -> tu
     if proc.returncode == 0:
         return FETCH_OK, None
     if not allow_stale_base:
-        return FETCH_FAILED, step_error("FETCH_FAILED", "fetch-hub",
-                                        "Could not fetch from the hub; check that it is reachable.")
+        advice = "" if isinstance(proc, wg.StoppedGit) else "; check that it is reachable"
+        return FETCH_FAILED, step_error("FETCH_FAILED", "fetch-hub", f"Could not fetch from the hub{advice}.")
+    wa.forget_time_limits()  # the caller accepts a stale base: a cut fetch is no cause of a later refusal
     return FETCH_FAILED, None
 
 

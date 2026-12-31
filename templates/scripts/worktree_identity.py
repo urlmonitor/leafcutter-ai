@@ -294,6 +294,8 @@ def _show_bytes(workspace: Path, ref: str, rel: Path) -> bytes | None:
                               stdin=subprocess.DEVNULL, env=wg.git_env())
     except (OSError, subprocess.SubprocessError) as exc:
         _log.warning("_show_bytes: git show failed in %s: %s", workspace, exc)
+        if isinstance(exc, subprocess.TimeoutExpired):
+            wa.note_git_time_limit(["show"], exc.timeout)
         return None
     return proc.stdout if proc.returncode == 0 else None
 

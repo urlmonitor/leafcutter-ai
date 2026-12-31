@@ -95,6 +95,8 @@ def install_shims(workspace: Path) -> None:
                               stdin=subprocess.DEVNULL, env=wg.git_env())
     except (OSError, subprocess.SubprocessError) as exc:
         _log.warning("install_shims: could not run %s: %s", script, exc)
+        if isinstance(exc, subprocess.TimeoutExpired):
+            wa.note_time_limit("the hook set-up", exc.timeout)
         return
     wa.forward_child_output(proc)
     if proc.returncode != 0:
