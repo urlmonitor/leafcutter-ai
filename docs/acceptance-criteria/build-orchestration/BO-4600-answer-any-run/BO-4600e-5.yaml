@@ -8,10 +8,30 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
+  Scenario: A commit refused by a check opens the failure gate instead of stopping the run
+    Given build run gr-build-0311 for UXP-920a-1 reaches its commit step,
+    And the commit is refused because the check check-ac-schema fails on the requirement record
+      the run changed,
+    When the run handles the refusal,
+    Then the run waits at the failure gate with an open failure naming the step commit, the check
+      check-ac-schema and the files the commit held,
+    And the gate offers exactly retry, redraft and cancel,
+    And the run is not stopped in the state failed.
+
+  Scenario: Output rejected after its one automatic redraft opens the failure gate
+    Given build run gr-build-0311's review step reports findings that block the change on
+      attempt 1,
+    And the coder's one automatic redraft is again reported with blocking findings,
+    When the run handles the second rejection,
+    Then the run waits at the failure gate with an open failure naming the step review and the
+      findings,
+    And the gate offers exactly retry, redraft and cancel,
+    And the run is not stopped in the state failed.
+
   Scenario: A partial result offers accept partial
     Given planning run pf-20261222-4d1a's step author-ba returns a partial result that wrote
       ACD-3200a-1 and could not write ACD-3200a-2,
@@ -29,14 +49,6 @@ criteria: |
     Then the run waits at the failure gate with an open failure naming the step author-ba and the
       cause waiting with no addressee,
     And the gate offers exactly redraft and cancel.
-
-  Scenario: An output rejected for its content gets one automatic redraft first
-    Given the output of planning run pf-20261222-4d1a's step author-ba is rejected for its content
-      on attempt 1,
-    When the run handles the rejection,
-    Then author-ba drafts once more without asking the person,
-    And when that redraft is rejected for its content too, the run waits at the failure gate with
-      an open failure naming the rejection.
 
   Scenario: A missing prerequisite goes to the failure gate
     Given admission refuses planning run pf-20261222-4d1a's step author-ba because its prerequisite
@@ -248,12 +260,34 @@ amended_by:
     date: '2026-12-25'
     by: it-po
     directed_by: user
+  - reason: 'Reworded to the gap against main (user decision 2026-12-31: the failure gate of ADR-084 section 9.3 wins over the built restartable stops). Built: the failure gate with retry, redraft and cancel at the build route''s red gate and code gates (DK-900b-1-ii, DK-900b-1-iii). Added: a commit refused by a check and an output rejected after its one redraft now open that gate instead of stopping the run, and the open failure names its files. Removed: the planning author-ba redraft scenario, now covered by DK-900d-1-i and ACD-2600. Kept: partial result, waiting with no addressee, missing prerequisite. Readiness back to draft; test_intent and test_spec must be re-derived.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
 notes: |
+  RE-PLAN AGAINST MAIN (business-analyst, 2026-12-31; user decision 2026-12-31: keep the failure
+  gate).
+  - BASELINE BUILT (do not rebuild): build_run/gate_steps.py ask() opens the failure gate with
+    retry, redraft and cancel at the red gate and the code gates (DK-900b-1-ii, DK-900b-1-iii;
+    test_dk_900b_1_ii_red_gate_failure.py). It writes NodeFailure handling M2 but never fills
+    artifact_paths.
+  - THE GAP, verified on main @ 07bdb8da8: a commit refused by a hook (delivery_steps commit(),
+    kind step_answer) and output rejected (author_steps review_findings, proposal_missing,
+    proposal_not_permitted; finish_steps wrong_version_gate_failed) raise StageStop, which the
+    route drive writes as handling M3, so the run stops instead of asking. No PARTIAL result, no
+    accept_partial, no unroutable WAITING and no prerequisite_missing reach a route today.
+  - The planning route's own exhausted repair rounds going to the failure gate are DK-900d-1-i
+    (todo) and ACD-2600's, not restated here.
+  - PREREQUISITE: DK-1100 (in progress in the migration session, not on main yet): the typed
+    partial, waiting and failed results and the fine admission codes (DK-1100a) for the last
+    three scenarios. It replaces the earlier DK-1100c note below. No depends_on is set until its
+    ids are on main.
+
   FOR IT-PO (business-analyst, 2026-12-22; general M2 rules moved here from ACD-2600c-2 under
   decision 39).
   - The NodeFailure record (BO-4600e-1) carries node, kind, code, attempt and artifact_paths;

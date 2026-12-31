@@ -1,5 +1,5 @@
 id: ACD-2600g-2-i
-title: "The business analyst answers one planned unit per run, writes only under that unit's parent and names exactly what it wrote"
+title: "Given a planned unit, the business analyst answers that unit only, writes only under its parent and names exactly what it wrote; without a unit it answers as today"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,16 +8,16 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Scenario: The reply names the unit and the ids it wrote
-    Given an analyst assignment for unit u2 of planning run pf-20261223-1a2b with parent ACD-3200b, planned count 3 and the flow slice leafcutter/plan-a-feature-langgraph nodes gateBa, finalGate and approveAcs
+    Given an analyst assignment for unit u2 of planning run pf-20261223-1a2b with parent ACD-3200b, planned count 3 and the flow steps gateBa, finalGate and approveAcs of leafcutter/plan-a-feature-langgraph
     When the business analyst replies
     Then the reply names unit u2, the status done and the written ids ACD-3200b-1, ACD-3200b-2 and ACD-3200b-3
     And every record it wrote has the parent ACD-3200b
-    And no record it wrote is derived from a flow node outside its slice
+    And no record it wrote is derived from a flow step outside its unit
 
   Scenario: Behaviours beyond the planned count are reported, not written
     Given the same assignment, where ACD-3200b already holds 2 behaviour criteria in the store
@@ -25,6 +25,12 @@ criteria: |
     When the business analyst replies
     Then it writes 3 records under ACD-3200b
     And the reply lists the fourth behaviour by title as not placed
+
+  Scenario: An assignment without a unit is answered as today
+    Given an analyst assignment that names the parent ACD-2500a, a flow and its selected steps, and no unit
+    When the business analyst replies
+    Then it decomposes the selected steps under ACD-2500a as it does without units
+    And its reply carries no unit id
 depends_on:
   - ACD-2600g-2
 doc_links:
@@ -39,26 +45,15 @@ doc_links:
   - path: templates/agents/business-analyst.md
     relationship: describes
     status: exists
-    relevance: "Sections 5 and 8 assume one run decomposes a whole L1 with checkpoint batches of 5; that changes to one planned unit per run."
+    relevance: "Sections 5 and 8 assume one run decomposes a whole L1 with checkpoint batches of 5; that changes to one planned unit per run when a unit is named."
 assigned_agent: llm-expert
 estimated_complexity: M
-declared_files:
-  - path: templates/agents/business-analyst.md
-    state: existing
-  - path: docs/product-truth/schemas/plan-feature-unit.schema.json
-    state: existing
-it_requirements:
-  - "The per-unit reply must use the field names of the delivers_to contract (unit_id, status, written_ids, not_placed) that the graph validates (ACD-2600g-2); the prompt defines no status other than done, because a lost or unreadable reply is the graph's concern (ACD-2600g-3)."
-  - "ONE STATUS VOCABULARY: unit statuses are those of docs/product-truth/schemas/plan-feature-unit.schema.json (planned, done, lost, failed), which the flow's own unit examples already use; ACD-2600g-2 and ACD-2600g-3 use the same words. The schema's status enum does not change. The schema gains one optional property, not_placed: array of {title: string}, so the unit record keeps the behaviours that did not fit and the business-analyst gate can list them; not_placed is a list on the unit, never a status."
-  - "The number of records written per unit must be capped by both the unit's planned_count and the 5-per-feature-level limit counted with the parent's existing children read from the store; behaviours beyond the cap go to not_placed by title and are never written, also not as a sixth child."
-  - "The analyst must write only under the unit's parent_id and derive only from the flow nodes in the unit's slice; written_ids must list exactly the records it wrote, no more and no fewer."
-  - "The section 5 checkpoint batches are replaced by the per-unit reply only when the assignment names a planned unit; an assignment without a unit (the legacy JS route) keeps today's behaviour."
 test_required: false
 test_rationale: "Prompt-only deliverable for the analyst's one-unit-per-run reply: which behaviours a live model finds and places for a unit is LLM behaviour no unit test can reproduce, and the graph validates each unit's reply and records its ids in ACD-2600g-2, where the executable tests live."
 delivers_to:
   - agent: python-coder
     ac_id: ACD-2600g-2
-    contract: "Analyst reply per unit: {unit_id: str, status: 'done', written_ids: [str] (each a record whose parent is the unit's parent_id), not_placed: [{title: str}]}; the analyst writes at most the unit's planned_count records and never more than the 5-per-L1 limit counting existing children."
+    contract: "Analyst reply per unit: {unit_id: str, status: 'done', written_ids: [str] (each a record whose parent is the unit's parent_id), not_placed: [{title: str}]}; the analyst writes at most the unit's planned_count records and never more than the 5-per-L1 limit counting existing children. Without a unit in the assignment the reply is unchanged."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
@@ -69,6 +64,9 @@ amended_by:
   - reason: unit status vocabulary aligned to plan-feature-unit.schema.json (done, not completed)
     date: '2026-12-23'
     by: business-analyst
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): today the analyst gets one assignment per stage (parent, flow, selected steps) and no unit; the user kept the units plan (2026-12-31). Added the scenario that a unit-less assignment, the built route's, is answered as before; flow slice wording follows the built assignment's steps."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -77,26 +75,30 @@ risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
-  GAP CLOSED. Prompt side of G4 (decision 24). ACD-2600g-2 (graph side: once-per-unit
-  fan-out, recording, id lists) names "the analyst's per-unit reply shape" as a companion
-  surface; this is the prompt half of it (the reply envelope is the DK-700a result
-  contract, another session). L3 under ACD-2600g-2 because ACD-2600g is at 5 L2s.
+  BASELINE (built, main 07bdb8da8). The analyst assignment carries {parent, flow, nodes,
+  mock_data}, or the parent alone without a flow (kernel/graphs/planning/assignments.py:68-82;
+  DK-900d-1-ii, done); there is no unit, and the analyst runs once per stage. No unit reply
+  exists in templates/agents/business-analyst.md (sections 5 and 8 still describe checkpoint
+  batches of 5). Tests: no_flow/test_dk_900d_1_iii_no_flow.py::
+  test_a_behavioral_request_without_a_flow_asks_the_analyst_with_the_parent_and_its_room.
 
-  WORK. templates/agents/business-analyst.md: when the assignment names a planned unit,
-  decompose only that unit (its parent and its flow slice), write at most its planned count,
-  return unit id, status and written ids, and report behaviours that do not fit as not
-  placed instead of writing them or a sixth child. The section 5 checkpoint batches
-  (business-analyst.md:667-680, "assumes a checkpointing orchestrator that does not exist")
-  are replaced by this per-unit reply on the graph route.
+  GAP. Prompt half of the per-unit fan-out (ACD-2600g-2): decompose only the named unit,
+  cap at its planned count, return unit id, status and written ids, report the rest as not
+  placed; keep today's answer when no unit is named.
+
+  USER DECISION (2026-12-31, large requests): keep the split/units plan.
 
   A lost or unreadable reply is the graph's concern (ACD-2600g-3), not the prompt's: the
   prompt has no status lost.
 
   ASSUMPTION (logged, for the user): an extra behaviour is reported as not placed rather
   than written, so nothing the person approved at the product-owner gate is turned away at
-  commit (ACD-2600g L1: "nothing you approved is turned away afterwards"). Where a
-  not-placed behaviour goes next (re-plan, or the person decides at the BA gate) is not
-  specified by the decisions; ACD-2600g-2's gate lists it with the unit.
+  commit. Where a not-placed behaviour goes next is not decided; ACD-2600g-2's gate lists
+  it with the unit.
+
+  IT-PO re-enrichment required: it_requirements and declared_files were removed with the
+  old criteria (declared surfaces were templates/agents/business-analyst.md and
+  docs/product-truth/schemas/plan-feature-unit.schema.json).
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: authorBa

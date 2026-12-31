@@ -1,5 +1,5 @@
 id: ACD-2600d-1
-title: "Before requirements are written, the planning settles how the request relates to existing flows, and the analyst gets exactly that flow"
+title: "A run whose request names no flow looks up candidate flows, records one flow relation, and the analyst gets exactly the flow that relation calls for"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,37 +8,44 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Scenario: Candidate flows are collected before classification
-    Given a triaged request whose parent criterion ACD-3200a has a sibling ACD-3200b linked to node finalGate of flow leafcutter/plan-a-feature-langgraph
+    Given a triaged request that names no flow, whose parent criterion ACD-3200a has a sibling ACD-3200b linked to node finalGate of flow leafcutter/plan-a-feature-langgraph
     And flow leafcutter/ac-lifecycle shares the entity Request with the request
     When the run looks up candidate flows before classifying the request
     Then the candidates are plan-a-feature-langgraph with node finalGate and basis "sibling link", and ac-lifecycle with basis "entity overlap"
     And no file in the workspace changes
 
   Scenario: No candidate is an empty list, not an error
-    Given a triaged request whose parent and siblings are linked to no flow and whose entities no flow shares
+    Given a triaged request that names no flow, whose parent and siblings are linked to no flow and whose entities no flow shares
     When the run looks up candidate flows
     Then the candidate list is empty and the run goes on to classification
 
-  Scenario: The classifier answers exactly one flow relation
+  Scenario: The run records exactly one flow relation
     Given the candidates of the first scenario
-    When the classifier runs
-    Then it answers exactly one flow relation of none, cite, extend or create, and the run records it
-    And an answer of cite names a reference flow and at least one of that flow's nodes
+    When the classifier answers cite with reference flow leafcutter/plan-a-feature-langgraph and node finalGate
+    Then the run records the flow relation cite, the reference flow and the node finalGate
+    And a classifier answer whose relation is not one of none, cite, extend or create, or a cite without a reference flow or without a node, is refused naming the missing or unknown value, and no author starts
 
   Scenario: The analyst gets the flow the relation calls for
-    Given the classifier answered a flow relation
-    When the business analyst runs
-    Then on none the analyst gets no flow, no product-truth author and no product-truth gate runs, and the run records the outcome none
-    And on cite the analyst gets the reference flow and the cited nodes
-    And on extend or create the analyst gets the flow drafted and approved in this run
+    Given the run recorded a flow relation and planned a business-analyst stage
+    When the business analyst is started
+    Then on none the analyst gets the parent alone, and no mock-data, mockup or flow author runs
+    And on cite the analyst gets leafcutter/plan-a-feature-langgraph with exactly the node finalGate and that flow's dataset
+    And on extend or create the analyst gets the flow saved by the flow stage of this run
+
+  Scenario: A flow named in the request is still taken as today
+    Given a request that names flow leafcutter/plan-a-feature-langgraph and the nodes finalGate and approveAcs
+    When the run starts and reaches the business analyst
+    Then no candidate lookup and no cite gate run
+    And the analyst gets leafcutter/plan-a-feature-langgraph with exactly the nodes finalGate and approveAcs
 depends_on:
   - ACD-2600d
   - DK-700a
+  - DK-900d-1
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
     relationship: implements
@@ -47,157 +54,22 @@ doc_links:
   - path: docs/architecture/adrs/ADR-023-product-truth-flow-first-upstream-layer.md
     relationship: related
     status: exists
+  - path: docs/product-truth/schemas/plan-feature-flow-candidates.schema.json
+    relationship: describes
+    status: exists
+    relevance: "The candidate list shape {flow_id, node_ids, basis}."
 assigned_agent: python-coder
 estimated_complexity: L
-declared_files:
-  - path: kernel/graphs/plan_feature_flows.py
-    state: to_be_created
-  - path: kernel/graphs/plan_feature.py
-    state: to_be_created
-it_requirements:
-  - "The candidate lookup must be deterministic and read-only: it reads flow step and branch implements lists (and entity lists) from the product-truth store in the workspace, writes no file, makes no model call, and returns the same candidates for the same store."
-  - "The lookup must not rely only on index.json by_component, which lacks ac-store and build-orchestration; each candidate carries its basis (parent link, sibling link or entity overlap) and the linked node ids."
-  - "An empty candidate list is a normal result that routes on to classification, never an error or a NodeFailure."
-  - "The graph must accept exactly one flow_relation of none, cite, extend or create from the classifier result, reject any other value as an output rejected for its content (ADR-084 section 9.3), and require reference_flow plus at least one node on cite."
-  - "What the analyst receives must be derived from the recorded relation in one place: none gives no flow and skips every product-truth author and gate, cite gives the reference flow and cited nodes, extend or create gives the flow drafted and approved in this run."
-  - "Companion surface, not in this record's files: the pt-classifier prompt contract (templates/agents/pt-classifier.md: flow_relation, reference_flow, nodes, a needs_flow definition and eval cases that cover data flows) and the runner's relation-dependent assignment fields (DK-700a) are prerequisites owned elsewhere; this record is tested with the scripted provider returning those fields."
-  - "The lookup must finish within 2 seconds on the current product-truth store (about 33 flows)."
-test_intent:
-  - clause: the candidates are plan-a-feature-langgraph with node finalGate and basis "sibling link", and ac-lifecycle with basis "entity overlap"
-    needs_test: true
-    reason: Candidate collection and basis assignment are computed from links and entities, and a lookup keyed only on component would miss both.
-  - clause: no file in the workspace changes
-    needs_test: true
-    reason: The lookup must be read-only, which a workspace snapshot before and after proves.
-  - clause: the candidate list is empty and the run goes on to classification
-    needs_test: true
-    reason: An empty result treated as an error would stop runs that need no flow, about half of real requests.
-  - clause: it answers exactly one flow relation of none, cite, extend or create, and the run records it
-    needs_test: true
-    reason: Validating and recording the relation is graph logic that a missing check would let an unknown value through.
-  - clause: an answer of cite names a reference flow and at least one of that flow's nodes
-    needs_test: true
-    reason: A cite without nodes would leave the analyst unable to link, so the graph must reject it.
-  - clause: on none the analyst gets no flow, no product-truth author and no product-truth gate runs, and the run records the outcome none
-    needs_test: true
-    reason: Routing past every design stage on none is branch logic the JS route got wrong by keying on the flow stage.
-  - clause: on cite the analyst gets the reference flow and the cited nodes
-    needs_test: true
-    reason: plan-feature.js ignored the classifier's decision, so passing the cited flow to the analyst is the defect fix to prove.
-  - clause: on extend or create the analyst gets the flow drafted and approved in this run
-    needs_test: true
-    reason: The assignment must carry the run's own drafted flow, which a lookup of an older flow file would replace.
 delivers_to:
   agent: python-coder
-  contract: "Run state after classification: {flow_relation: 'none'|'cite'|'extend'|'create', reference_flow: str|null (product-truth flow id, e.g. leafcutter/plan-a-feature-langgraph), cited_nodes: [str], flow_ids: [str] (every flow cited or written in the run, de-duplicated, in the order they entered the run)}; ACD-2600d-2 reads flow_ids to write back-links."
+  contract: "Run state after classification: {flow_relation: 'none'|'cite'|'extend'|'create', reference_flow: str|null (product-truth flow id), cited_nodes: [str], flow_ids: [str] (every flow named in the request, cited or saved in the run, de-duplicated, in the order they entered the run)}; ACD-2600d-2 reads flow_ids to write back-links."
 expects_from: null
-test_spec:
-  - name: test_flow_lookup_collects_candidates_with_node_and_basis
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "Against a temporary product-truth store the lookup returns plan-a-feature-langgraph with node finalGate and basis sibling link, and ac-lifecycle with basis entity overlap."
-    proves_clause: "the candidates are plan-a-feature-langgraph with node finalGate and basis \"sibling link\", and ac-lifecycle with basis \"entity overlap\""
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_flow_lookup_changes_no_file_in_the_workspace
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "A snapshot of every workspace file taken before and after the lookup is identical."
-    proves_clause: "no file in the workspace changes"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_empty_candidate_list_goes_on_to_classification
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "With no candidate the lookup returns an empty list without error and the next node reached is classification."
-    proves_clause: "the candidate list is empty and the run goes on to classification"
-    code_file: kernel/graphs/plan_feature.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_classifier_answer_is_one_of_four_relations_and_is_recorded
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "A scripted answer of cite is recorded as flow_relation in run state; an answer outside none, cite, extend and create is rejected by the graph."
-    proves_clause: "it answers exactly one flow relation of none, cite, extend or create, and the run records it"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_cite_without_a_reference_flow_and_node_is_rejected
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "A cite answer naming a flow and one node is accepted; a cite with no flow or with an empty node list is rejected: cite is valid only when both are present."
-    proves_clause: "an answer of cite names a reference flow and at least one of that flow's nodes"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "drop the reference-flow condition"
-      - "drop the at-least-one-node condition"
-      - "the gate always allows"
-  - name: test_none_relation_skips_every_design_stage_and_records_outcome_none
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "On none the analyst assignment has no flow, the step log has no product-truth author and no product-truth gate, and the run records outcome none."
-    proves_clause: "on none the analyst gets no flow, no product-truth author and no product-truth gate runs, and the run records the outcome none"
-    code_file: kernel/graphs/plan_feature.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_cite_relation_gives_the_analyst_the_reference_flow_and_cited_nodes
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "On cite the business-analyst assignment carries the reference flow id and the cited nodes."
-    proves_clause: "on cite the analyst gets the reference flow and the cited nodes"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_extend_or_create_gives_the_analyst_the_flow_drafted_in_this_run
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "On extend and on create the assignment carries the flow drafted and approved in this run, not an older flow file of the same id."
-    proves_clause: "on extend or create the analyst gets the flow drafted and approved in this run"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_flow_relation_is_reachable_through_a_real_graph_run_with_the_scripted_provider
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Drive the plan-feature graph as a subprocess with the scripted classifier answering cite and read the recorded flow_relation in the run status JSON with exit code 0."
-    proves_clause: "it answers exactly one flow relation of none, cite, extend or create, and the run records it"
-    code_file: kernel/graphs/plan_feature.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/plan_feature.py
-  - kernel/graphs/plan_feature_flows.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): criteria now state only the gap (candidate lookup, recorded flow relation, relation-driven hand-over) on top of the built hand-over of a named or saved flow; added the scenario that a flow named in the request stays possible as today (user decision 2026-12-31: keep flow choice as a gap). Stale IT-PO and test-design fields removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by:
   - ACD-2600d-1-i
@@ -215,32 +87,43 @@ risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
-  FLOW: step lookupFlows ("it answers every linked flow with the linked node ids and its
-  basis (parent link, sibling link or entity overlap), answers an empty candidate list
-  when nothing matches, and changes no file"); step classifyPt (one flow relation, a
-  cite names a reference flow and at least one node); branch noProductTruth; step
-  authorBa ("gets no flow for relation none, the reference flow and at least one node
-  for cite and the drafted flow for extend or create").
+  BASELINE (built, main 07bdb8da8). The person may name a flow and its nodes in the
+  request (kernel/graphs/planning/request.py:39-58); the named flow is checked at the
+  start and again before the analyst (start_steps.py:71-73, :110-118;
+  preflight.py:79-114: flow stored, names a dataset, steps fit the room under the
+  parent). The analyst gets the first flow the run saved, else the named flow, else the
+  parent alone when no product-truth stage is planned (assignments.py:68-82). The
+  classifier answers only needs flags, outcome, decision and extends
+  (start_steps.py:101-107; templates/agents/pt-classifier.md S4); there is no candidate
+  lookup and no flow relation. Tests:
+  no_flow/test_dk_900d_1_iii_no_flow.py::test_a_behavioral_request_without_a_flow_asks_the_analyst_with_the_parent_and_its_room,
+  ::test_a_named_flow_still_reaches_the_analyst_with_its_nodes_and_dataset,
+  ::test_a_newly_planned_flow_reaches_the_analyst_with_its_nodes_and_dataset,
+  ::test_strategic_and_behavioral_runs_without_a_flow_reach_their_end.
 
-  SOURCE: ACD-2600d notes item 1 (decision 15). The lookup must NOT rely only on
-  index.json by_component (it lacks ac-store and build-orchestration). The classifier's
-  needs_flow definition and its eval set must cover data flows (prompt change).
+  GAP. When the request names no flow: a read-only candidate lookup before
+  classification (basis parent link, sibling link or entity overlap; not only
+  index.json by_component, which lacks ac-store and build-orchestration), one recorded
+  flow relation, a refusal of an unusable relation, and the hand-over driven by that
+  relation. The last scenario pins today's named-flow path so the gap does not remove
+  it. Cite gate ACD-2600d-1-i; screenless flow ACD-2600d-1-ii; draft flows
+  ACD-2600d-1-iii; several flows per run ACD-2600d-1-iv; classifier prompt
+  ACD-2600d-1-v and ACD-2600d-1-vi; analyst prompt ACD-2600d-1-vii.
+
+  USER DECISION (2026-12-31): keep flow choice (lookup, relation, cite, write-back of
+  ids, contradictions) as a gap; naming the flow in the request stays possible as today.
+
+  OPEN (for the user, not resolved here): the built check refuses a flow without
+  mock_data_ref (preflight.py:67-74, flow_without_dataset), and 19 of 33 flows have
+  none. Whether a cited flow without a dataset is refused as today or handed over
+  without a dataset is undecided; the criteria assume the cited flow has a dataset.
+
+  IT-PO re-enrichment required: declared_files, it_requirements, test_intent and the
+  test design were removed because they targeted kernel/graphs/plan_feature_flows.py,
+  which was never created; the built code lives in kernel/graphs/planning/.
 
   DK-700a (another session): the runner and assignment schema make flow fields depend
-  on flow_relation and check mock_data only when the flow declares a mock_data_ref.
-  Closes the flow's authorBa missing binding "Business-analyst assignment on the
-  no-product-truth path".
-
-  JS defect not carried (KI-ACD-20261222-plan-feature-leaves-acs-unlinked-to-their-flow):
-  plan-feature.js:2141 ignores classifier.decision / extends; the BA gets a flow only
-  when the flow stage ran (:2478-2492).
-
-  EDGE CASES: cite gate ACD-2600d-1-i; screenless flow ACD-2600d-1-ii; draft flows
-  ACD-2600d-1-iii; order of the design artifacts ACD-2600d-1-iv. Example ids
-  ACD-3200a/b are illustrative (mock dataset run pf-20261025-7c1e committed ACD-3200*).
-
-  Flow back-links: lookupFlows, classifyPt, noProductTruth and authorBa list ACD-2600d-1
-  in their implements.
+  on flow_relation. Example ids ACD-3200a/b are illustrative.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: authorBa

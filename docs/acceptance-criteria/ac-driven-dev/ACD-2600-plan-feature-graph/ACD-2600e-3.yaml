@@ -157,7 +157,10 @@ file_findings: []
 file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: 'Checked against the built planning graph (main 07bdb8da8, 2026-12-31): not built, every clause is still a gap; criteria unchanged, readiness kept. BASELINE note added naming the runner pieces the typed hand-back needs (user decision 2026-12-31: we write them, DK-1100 was never written).'
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by:
   - ACD-2600e-3-i
@@ -187,6 +190,16 @@ notes: |
   The example requests are illustrative; the three parts share the parent's run id and
   workspace (decision 3), each on its own checkpoint namespace inside the parent's
   thread.
+
+  BASELINE (built, main 07bdb8da8; 2026-12-31). No embedded mode exists (see ACD-2600e-2).
+  A standalone planning run that fails today raises StageStop / ModelStepStopped inside
+  its own drive (kernel/graphs/planning/drive.py) and is recorded as a restartable
+  failure on its own run record; there is no typed failed/partial/waiting result a parent
+  could branch on. Those runner pieces (stable error codes, typed non-COMPLETED results
+  instead of exceptions, a retry limit from configuration, the attempt number and
+  continuation) were to come from DK-1100, which was never written; the user decided on
+  2026-12-31 that this planning work writes them. Until a record for them exists, this
+  record's typed hand-back has no producer; the depends_on gains it once it is authored.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: embeddedRun

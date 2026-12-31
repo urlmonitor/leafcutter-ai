@@ -36,8 +36,9 @@ criteria: |
     Then that check is listed as replaced by the check that the gate stays open, and is not counted as a failure
 depends_on:
   - ACD-2600f
-  - ACD-2600a-3-i
-  - ACD-2600b-1
+  - DK-900d-3
+  - DK-900d-2
+  - DK-900f-2
 doc_links:
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: specifies
@@ -183,7 +184,10 @@ file_findings: []
 file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Checked against the built planning graph (main 07bdb8da8): criteria unchanged (no parity check exists yet). depends_on now names the built DK records instead of ACD-2600a-3-i and ACD-2600b-1, which the build covers and the re-plan supersedes; notes gain the built baseline."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -193,6 +197,17 @@ change_target:
 risk_surface: contract_boundary
 notes: |
   FOR IT-PO
+
+  BASELINE (built, main 07bdb8da8). No switch-over readiness check and no KI inventory
+  exist. The behaviours several KIs are about are now built on the graph, so their checks
+  can run graph nodes: resume at the same gate without a second triage (DK-900f-2 done,
+  DK-900d-2; kernel/graphs/plan_feature.py:101-182; test
+  answer/test_dk_900d_2_continuation.py), and the used-up edit budget keeping the gate open
+  with approve / redraft / cancel (DK-900d-3 done; test edit/test_dk_900d_3_edit_at_gate.py::
+  test_used_up_edit_budget_keeps_the_gate_open_with_approve_redraft_and_cancel), which is
+  the replacing check the fourth scenario names. KI-ACD-20261009-resume-reads-own-drafts-as-orphans
+  is moot in the built design (drafts stay in the run until approval) but its check still
+  runs against the graph.
 
   SOURCE: ACD-2600f notes, PARITY (ADR-086 section 5). The KI inventory is part of this
   AC; the notes' starting set, NOT complete: KI-ACD-20261009-resume-reclassifies,

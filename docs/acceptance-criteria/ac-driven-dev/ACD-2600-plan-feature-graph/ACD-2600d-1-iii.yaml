@@ -8,20 +8,25 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Scenario: A cited flow that is still a draft is marked as one
-    Given the classifier answered cite with reference flow leafcutter/standalone-build-pair, whose readiness is draft and which was not approved at a gate in this run
-    When the cite gate is shown and, after approval, the business analyst runs
+  Scenario: A flow named in the request that is still a draft is marked as one
+    Given a request that names flow leafcutter/standalone-build-pair, whose readiness is draft and which no gate of this run approved
+    When the business analyst is started
+    Then the analyst's assignment marks leafcutter/standalone-build-pair as a draft, not as an approved flow
+
+  Scenario: A cited flow that is still a draft is marked at the cite gate and in the assignment
+    Given the classifier answered cite with reference flow leafcutter/standalone-build-pair, whose readiness is draft and which no gate of this run approved
+    When the cite gate is shown and, after approval, the business analyst is started
     Then the cite gate marks leafcutter/standalone-build-pair as a draft
-    And the business analyst's assignment marks leafcutter/standalone-build-pair as a draft, not as an approved flow
+    And the analyst's assignment marks leafcutter/standalone-build-pair as a draft
 
   Scenario: A flow approved at its gate in this run is handed on as approved
-    Given the flow author drafted a flow in this run and the person approved it at its gate
-    When the business analyst runs
-    Then the business analyst's assignment marks that flow as approved in this run
+    Given the flow stage of this run drafted a flow whose file says readiness draft, and the person approved it at the flow gate
+    When the business analyst is started
+    Then the analyst's assignment marks that flow as approved in this run
 depends_on:
   - ACD-2600d-1
   - ACD-2600d-1-i
@@ -32,80 +37,14 @@ doc_links:
     relevance: "Draft-flow rule applied at branch citeGate and step authorBa."
 assigned_agent: python-coder
 estimated_complexity: S
-declared_files:
-  - path: kernel/graphs/plan_feature_flows.py
-    state: to_be_created
-it_requirements:
-  - "A flow's approval state must be computed in one place from two facts only: the flow file's readiness field and whether the person approved that flow at a gate in this run (recorded in run state); the cite gate payload and the analyst's assignment must both read that one value."
-  - "The marking must be a typed field in the gate payload and in the assignment (for example flow_approval: draft or approved_in_run), not wording inside free text."
-  - "Companion surface, not in this record's files: business-analyst.md (templates/agents/business-analyst.md:277-283) calls flows approved; that prompt wording, and what 'cite it as draft' changes in the analyst's output (open, see notes), belong to an llm-expert-owned record."
-test_intent:
-  - clause: the cite gate marks leafcutter/standalone-build-pair as a draft
-    needs_test: true
-    reason: The marking is computed from readiness and run state, and a missing check would show a draft flow as approved.
-  - clause: the business analyst's assignment marks leafcutter/standalone-build-pair as a draft, not as an approved flow
-    needs_test: true
-    reason: The assignment field is what the analyst acts on, so the wrong value would let it derive criteria from an unapproved flow.
-  - clause: the business analyst's assignment marks that flow as approved in this run
-    needs_test: true
-    reason: A flow approved at its gate in this run must flip to approved even though its file still says draft, which a readiness-only check would miss.
 delivers_to: null
 expects_from: null
-test_spec:
-  - name: test_cite_gate_marks_a_draft_flow_as_draft
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The cite gate payload marks leafcutter/standalone-build-pair as draft, computed from its readiness."
-    proves_clause: "the cite gate marks leafcutter/standalone-build-pair as a draft"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_analyst_assignment_marks_a_draft_flow_as_draft_not_approved
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The assignment field for leafcutter/standalone-build-pair reads draft and not approved."
-    proves_clause: "the business analyst's assignment marks leafcutter/standalone-build-pair as a draft, not as an approved flow"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_flow_approved_in_this_run_is_marked_approved_although_its_file_says_draft
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "A flow whose file says draft but that was approved at its gate in this run is marked approved in the assignment: approved means either readiness approved or approved in this run."
-    proves_clause: "the business analyst's assignment marks that flow as approved in this run"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "drop the approved-in-this-run condition"
-      - "drop the file-readiness condition"
-  - name: test_draft_marking_is_reachable_through_a_real_graph_run_with_the_scripted_provider
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Drive the plan-feature graph as a subprocess against a store holding the draft flow and read the draft mark in the cite gate's pending question, exit code 0."
-    proves_clause: "the cite gate marks leafcutter/standalone-build-pair as a draft"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/plan_feature_flows.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the built hand-over passes a named or saved flow with no draft or approved marking, so the gap now also covers a flow named in the request (user decision 2026-12-31: naming the flow stays possible). Stale IT-PO and test-design fields removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -116,21 +55,28 @@ risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
-  SOURCE: ACD-2600d notes item 3, "Draft flows are not approved" (decision 27): the BA
-  may derive from a draft flow only after it was approved at its gate in this run, or
-  cite it as draft. Evidence: flows are readiness draft, but business-analyst.md:277-283
-  calls them approved (prompt change on business-analyst). No flow scenario states this
-  rule; it is an L1-notes input.
+  BASELINE (built, main 07bdb8da8). The analyst's assignment carries parent, flow, nodes
+  and mock_data only (kernel/graphs/planning/assignments.py:68-82); the flow's readiness
+  is not read and nothing says whether a gate of this run approved it. Test:
+  no_flow/test_dk_900d_1_iii_no_flow.py::test_a_named_flow_still_reaches_the_analyst_with_its_nodes_and_dataset
+  (no marking asserted).
 
-  OPEN (reported, not resolved): what "cite it as draft" changes in the analyst's output
-  (may it still take the draft flow's acceptance scenarios into criteria, or only link
-  to it?) is not defined. The criteria assert only the marking.
+  GAP. One marking (draft or approved in this run), computed from the flow file's
+  readiness and from whether the person approved that flow at a gate of this run, shown
+  at the cite gate (ACD-2600d-1-i) and carried in the analyst's assignment for every way
+  a flow reaches the analyst: named, cited or saved in the run. What the analyst does with
+  the marking is ACD-2600d-1-vii (prompt).
+
+  SOURCE: ACD-2600d notes item 3, "Draft flows are not approved" (decision 27).
+
+  USER DECISION (2026-12-31): keep flow choice as a gap; naming the flow stays possible.
 
   Note that the flow this tree is derived from (plan-a-feature-langgraph) is itself
   readiness draft on this branch.
 
-  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow nodes citeGate and
-  authorBa.
+  IT-PO re-enrichment required: declared_files, it_requirements, test_intent and the
+  test design were removed because they targeted kernel/graphs/plan_feature_flows.py,
+  which was never created.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: authorBa

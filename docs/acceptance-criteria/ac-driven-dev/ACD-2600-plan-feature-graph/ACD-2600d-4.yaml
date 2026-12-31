@@ -1,5 +1,5 @@
 id: ACD-2600d-4
-title: "Sequence diagram: from the flow lookup to the links written back into every flow of the run"
+title: "Sequence diagram: how a planning run chooses its flow, hands it to the analyst and saves the links, built steps and planned steps told apart"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,16 +8,16 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given the flow handling of ACD-2600d-1, ACD-2600d-2 and ACD-2600d-3 and their edge cases
+  Given the built planning graph and the flow handling still planned in ACD-2600d-1, ACD-2600d-2 and ACD-2600d-3 and their edge cases
   When the sequence diagram is produced
-  Then it shows, in order: the candidate-flow lookup; the classifier answering one flow relation; the cite gate on relation cite; the design authors on relation extend or create; the business analyst receiving the flow the relation calls for; the business-analyst gate showing the new criteria and the contradiction proposals; the stage commit; the links written back into each flow of the run
-  And it shows the relation none skipping every design author and gate
-  And it shows the links being written when the flow was cited or written by a stage other than the flow stage
-  And it shows the approved contradiction changes going into the same stage commit as the new criteria
+  Then it shows the built path in order: the run start checking a flow named in the request; triage; classification of the needs flags; the product-truth stages mock data, mockup and flow, each as author, check in a trial copy, gate and save; the business analyst receiving the named or saved flow, or the parent alone when no flow is planned; the analyst check, gate and the one save of the approved bytes
+  And it shows the planned steps, each visibly marked as planned: the candidate-flow lookup when no flow is named; the recorded flow relation none, cite, extend or create; the cite gate on cite; the links written into each flow of the run during the analyst check; the contradiction proposals at the analyst gate
+  And it shows that a flow named in the request skips the lookup and the cite gate
+  And it shows that no file in the workspace changes before an approval, and that the approved links and contradiction changes are written by the analyst stage's one save
 depends_on:
   - ACD-2600d-1
   - ACD-2600d-2
@@ -28,20 +28,16 @@ doc_links:
     status: exists
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
-declared_files:
-  - path: docs/architecture/diagrams/c3-plan-feature-flow-relation-sequence.md
-    state: to_be_created
-it_requirements:
-  - "Load the write-c4-diagram skill before writing; no sequence number in the file name, and re-check the diagrams folder for a clash before publishing."
-  - "Participant names must match the built pieces: the candidate lookup node, pt-classifier, the cite gate, the design authors, the business analyst, the ACS-1800 record writer, the shared commit step, apply_flow_backlinks.py and generate_product_truth.py."
-  - "Label the back-link step as keyed by (flow id, node id) and run once per flow in the run's flow list."
 test_required: false
-test_rationale: "This record produces a Mermaid sequence diagram from the candidate-flow lookup to the back-links written into each flow of the run; it has no executable content, so no test applies, and review against ACD-2600d-1 to ACD-2600d-3 confirms the order and the alternatives it draws."
+test_rationale: "This record produces a Mermaid sequence diagram of flow choice, analyst hand-over and saved links in the planning graph; it has no executable content, so no test applies, and review against the built graph and ACD-2600d-1 to ACD-2600d-3 confirms the order, the planned markings and the alternatives it draws."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the diagram now draws the built steps (named flow, product-truth stages, trial-copy check, one save of approved bytes) and marks the still-planned steps (lookup, relation, cite gate, write-back, contradictions) apart, instead of the old plan with a separate landing and reconciliation step. Stale IT-PO fields removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -52,3 +48,15 @@ notes: |
 
   Documentation AC for ACD-2600d's documentation_triggers entry "sequence-diagram" (BA
   section 7b). Carries no product_truth (derived from the documentation trigger).
+
+  BASELINE to draw (built, main 07bdb8da8): kernel/graphs/planning/graph.py (nodes and
+  edges), start_steps.py (start_run, triage, classify, choose_stages), assignments.py
+  (analyst hand-over), checks/step.py (trial copy), save_steps.py (one save per stage).
+  PLANNED steps come from ACD-2600d-1, -1-i, -2, -2-i and -3.
+
+  USER DECISION (2026-12-31): docs records stay and describe the built graph plus the
+  gaps.
+
+  IT-PO re-enrichment required: declared_files and it_requirements were removed (they
+  named the ACS-1800 writer and apply_flow_backlinks.py as participants of a separate
+  reconciliation step that the built design does not have).

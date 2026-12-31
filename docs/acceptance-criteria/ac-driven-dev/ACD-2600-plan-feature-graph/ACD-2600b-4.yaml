@@ -7,19 +7,19 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given the resume behaviour of ACD-2600b-1, ACD-2600b-2 and ACD-2600b-3
+  Given the built resume of a planning run and the gaps ACD-2600b-2 and ACD-2600b-3
   When the how-to guide is written
-  Then it shows a reader how to leave a planning run waiting at a gate, read its status later, answer, and resume it with its run id
-  And it states that a resumed run does not ask triage or the classifier again and does not redo an approved stage
-  And it shows what the reader sees when the run's workspace was deleted: the workspace made again and the run carrying on
-  And it shows the stop the reader gets when the run's branch moved, the message naming the branch and both commits, and how to put the branch back and resume
-  And every command and message shown is copied from a run of the new planning
+  Then it shows a reader how to leave a planning run waiting at a gate, read its status later, answer at the terminal, and continue a run whose process stopped, each by its run id
+  And it states that a continued run does not ask triage or the classifier again and does not redo an approved stage
+  And it shows the refusal the reader gets when the workspace was switched to another branch, and how to switch back and continue
+  And it shows what the reader sees when the run's workspace was deleted: the workspace made again by the workspace maker and the run asking about the same drafts
+  And it shows the refusal the reader gets when the run's branch was moved, naming the branch and both commits, and how to put the branch back and continue
+  And every command and message shown is copied from a run of the built planning route, and the deleted-workspace and moved-branch cases are described only once a run shows them
 depends_on:
-  - ACD-2600b-1
   - ACD-2600b-2
   - ACD-2600b-3
 doc_links:
@@ -28,21 +28,16 @@ doc_links:
     status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
-declared_files:
-  - path: docs/how-to/leave-and-resume-a-plan-feature-graph-run.md
-    state: to_be_created
-it_requirements:
-  - "Run the route-knowledge pre-flight before writing."
-  - "Topic overlap to settle before writing: DK-900f-3 declares docs/how-to/resume-a-paused-plan-feature-run.md. If that page exists when this record is built, add the planning-specific resume cases (deleted workspace, moved branch, no re-triage) as a section of it only after its owner agrees, and otherwise write this page and link to it; never write two pages that both explain the generic resume steps."
-  - "Every command and message is copied from a recorded run of the graph route; the commands are leafcutter status, answer and resume as installed, not the JS route's."
-  - "The page carries the project's how-to frontmatter and is registered in the docs index by the project's usual route."
 test_required: false
-test_rationale: "This record is a how-to page on leaving a planning run at a gate and resuming it after its workspace or branch changed; it holds instructions and copied output only, so no executable test applies, and review against a recorded resume of the graph route verifies it."
+test_rationale: "This record is a how-to page on leaving a planning run at a gate and continuing it after its workspace or branch changed; it holds instructions and copied output only, so no executable test applies, and review against a recorded continuation of the built planning route verifies it."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the guide covers the built continue-by-run-id path (DK-900d-2, DK-900f-2) and the built switched-branch refusal, and adds the gaps ACD-2600b-2 (remake a deleted workspace, user decision 2026-12-31) and ACD-2600b-3 (moved branch) once built. Dependency on ACD-2600b-1 replaced: b-1 is superseded by DK-900d-2. Stale declared_files and it_requirements removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -51,7 +46,15 @@ risk_surface: internal
 notes: |
   FOR IT-PO
 
+  BASELINE (built, main 07bdb8da8). Continue and answer by run id:
+  kernel/graphs/plan_feature.py:101-182; refusals of a gone or switched workspace:
+  kernel/graphs/resuming/workspace.py:65-79. Answering from Atlas is BO-4600b (kept,
+  approved later); the guide covers the terminal.
+
   Documentation AC for ACD-2600b's documentation_triggers entry "how-to" (BA section
-  7b). Generic start / follow / answer / continue steps are DK-900f-3's guide; link to
-  it rather than repeat it. Carries no product_truth (derived from the documentation
-  trigger).
+  7b). Generic start / follow / answer / continue steps are DK-900f-3's guide (todo);
+  link to it rather than repeat it, and settle with its owner whether the
+  planning-specific cases become a section of that page or a page of their own. Carries
+  no product_truth (derived from the documentation trigger).
+
+  IT-PO re-enrichment required (declared_files, it_requirements removed).

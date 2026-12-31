@@ -5,8 +5,8 @@ components:
   - build_orchestration
   - decision_kernel
 level: L3
-status: active
-req_status: draft
+status: superseded_by
+req_status: superseded
 work_status: todo
 readiness: reviewed
 priority: medium
@@ -156,7 +156,11 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
-superseded_by: null
+  - reason: 'Superseded by DK-900f-2 (user decision 2026-12-31): the route-change refusal is built on main. Resume compares the recorded and the installed route fingerprint first and refuses by name, changing nothing (test_dk_900f_2_saved_and_route.py::test_a_changed_route_refuses_continue_and_changes_nothing, covers DK-900f-2). The conflict noted below stays open with its owner: DK-900a-3 (todo) still writes a stale refusal into the store and sets the run to blocked, while ADR-084 section 9.5 and the built resume change nothing.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
+superseded_by: DK-900f-2
 covered_by: []
 implemented_by: []
 change_target:

@@ -62,6 +62,9 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-23'
     by: it-po
+  - reason: "Notes only: the ACS-1900 landing reference replaced by the built design (approved changes saved with the stage's approved bytes); ACS-1900 retired by the user 2026-12-31. Criteria unchanged, readiness kept."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -70,8 +73,13 @@ risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
+  RE-PLAN 2026-12-31 (main 07bdb8da8): criteria unchanged; still needed, the built graph
+  has no contradiction list. ACS-1900 is retired: approved changes are written by the
+  business-analyst stage's one save with the approved bytes (ACD-2600d-3), not landed
+  from the workspace.
+
   GAP CLOSED. Prompt side of G6 (decision 25). ACD-2600d-3 (graph side: gate payload,
-  approve or reject per proposal, applying through ACS-1800 and ACS-1900) names the
+  approve or reject per proposal, saving the approved changes with the stage) names the
   analyst's prompt and result contract as a companion surface; this is that record. L3
   under ACD-2600d-3 because ACD-2600d is at 5 L2s.
 

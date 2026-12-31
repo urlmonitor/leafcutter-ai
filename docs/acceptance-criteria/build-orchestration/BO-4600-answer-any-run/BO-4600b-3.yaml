@@ -135,6 +135,10 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Marked Stage 3 (user decision 2026-12-31): kept, criteria and readiness unchanged, not approved this round. Not built on main: middleware.ts has no Host or Origin check and there is no pairing.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600b-3-ii
@@ -144,6 +148,11 @@ change_target:
   - infrastructure
 risk_surface: auth
 notes: |
+  STAGE 3 (user decision 2026-12-31): not approved this round.
+  - BASELINE: Atlas on main is read-only, so no action exists to guard yet; the kernel side that
+    takes an Atlas answer with a proof is built (DK-900f-1, DK-900f-1-iv, DK-900f-5, DK-900e-1,
+    DK-900f-2). Overlaps UXP-1000 / UXP-1001 (unbuilt).
+
   FOR IT-PO (business-analyst, 2026-12-22).
   - The check guards all four write endpoints (start, answer, cancel, continue); the scenario uses
     the answer endpoint. Every GET route stays read-only (ADR-085 section 4.2).

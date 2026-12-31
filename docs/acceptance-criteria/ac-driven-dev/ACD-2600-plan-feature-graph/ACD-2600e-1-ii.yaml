@@ -1,5 +1,5 @@
 id: ACD-2600e-1-ii
-title: "When existing requirements already cover the request, the person chooses to cancel, amend them or plan anyway"
+title: "At the covered-route gate the person can also amend the covering requirements, and the gate shows their record paths"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -7,113 +7,41 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given triage found that the existing criterion ACD-2600a-1 already covers the request
-  When the run reaches the covered-route gate
-  Then the gate shows ACD-2600a-1 with the path of its record and offers cancel, amend and force
-  And cancel completes the run with no new criteria and no commit
-  And amend continues the run on the technical route with the covering id ACD-2600a-1
-  And force continues the run on the strategic route
+  Scenario: The covered gate shows the covering records with their paths and offers amend
+    Given triage found that the existing criterion ACD-2600a-1 already covers the request
+    When the run waits at the covered-route gate
+    Then the gate names ACD-2600a-1 with the repository path of its record
+    And the gate offers amend in addition to force and cancel
+
+  Scenario: Amend enriches the covering requirements on the technical route
+    Given the run waits at the covered-route gate for ACD-2600a-1
+    When the person answers amend
+    Then the run continues on the technical route
+    And the IT product owner is handed ACD-2600a-1 and no other criterion
+    And the product owner and the business analyst do not run
 depends_on:
   - ACD-2600e-1
+  - ACD-2600e-1-i
   - DK-900f-5
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
     relationship: implements
     status: exists
-    relevance: "Derived from branch coveredRoute and its acceptance scenario."
+    relevance: "Derived from branch coveredRoute (amend clause); force and cancel are built."
 assigned_agent: python-coder
 estimated_complexity: S
-declared_files:
-  - path: kernel/graphs/plan_feature.py
-    state: to_be_created
-  - path: kernel/graphs/plan_feature_gates.py
-    state: to_be_created
-it_requirements:
-  - "The covered-route gate offers exactly cancel, amend and force in its payload, so the shared interaction core refuses any other answer (DK-900f-5-iv); the covering ids and their record paths are carried in artifact_paths."
-  - "Cancel at this gate completes the run with no new records and no commit, as the flow states; this differs from cancelling at any other gate (state cancelled, ACD-2600a-2) and must stay a deliberate, separately tested edge."
-  - "The answer and the route it selects are written to checkpointed run state by the gate node before any later node starts (ACD-2600b-1-i relies on this)."
-test_intent:
-  - clause: the gate shows ACD-2600a-1 with the path of its record and offers cancel, amend and force
-    needs_test: true
-    reason: The payload is built from triage's covering ids and the store, and a wrong option set would let the person pick an unsupported answer.
-  - clause: cancel completes the run with no new criteria and no commit
-    needs_test: true
-    reason: This cancel ends in completed rather than cancelled, so it is easy to route through the shared cancel handler by mistake.
-  - clause: amend continues the run on the technical route with the covering id ACD-2600a-1
-    needs_test: true
-    reason: Amend must pass the covering ids into the technical route, which a dropped field would turn into an empty scope.
-  - clause: force continues the run on the strategic route
-    needs_test: true
-    reason: Force overrides triage's verdict and its edge could be wired to the wrong route.
 delivers_to: null
 expects_from: null
-test_spec:
-  - name: test_covered_gate_shows_the_covering_record_with_its_path_and_three_options
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The covered-route gate payload shows ACD-2600a-1 with its record path and offers exactly cancel, amend and force."
-    proves_clause: "the gate shows ACD-2600a-1 with the path of its record and offers cancel, amend and force"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_cancel_at_the_covered_gate_completes_the_run_with_no_criteria_and_no_commit
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "Cancel ends the run with status completed, not cancelled, no new criterion and no commit."
-    proves_clause: "cancel completes the run with no new criteria and no commit"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_amend_continues_on_the_technical_route_with_the_covering_id
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "Amend runs the technical route and its scope holds ACD-2600a-1."
-    proves_clause: "amend continues the run on the technical route with the covering id ACD-2600a-1"
-    code_file: kernel/graphs/plan_feature.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_force_continues_on_the_strategic_route
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "Force overrides triage and the step log shows the strategic route starting at the product owner."
-    proves_clause: "force continues the run on the strategic route"
-    code_file: kernel/graphs/plan_feature.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_covered_gate_is_reachable_through_a_real_graph_run_with_the_scripted_provider
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Drive the plan-feature graph as a subprocess with scripted triage answering covered and read the gate options in the status JSON, exit code 0."
-    proves_clause: "the gate shows ACD-2600a-1 with the path of its record and offers cancel, amend and force"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/plan_feature.py
-  - kernel/graphs/plan_feature_gates.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: 'Re-planned against the built planning graph (main 07bdb8da8, user decision 2026-12-31: PARTLY records state only the missing part). Built and dropped: the covered gate itself, force continuing on the strategic route and cancel ending the run with no commit (as status cancelled; the flow''s "completed" is overtaken by the built behaviour). Kept as the gap: the amend answer and the covering records'' paths in the gate. Stale IT-PO and test-design fields removed; readiness back to draft.'
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -122,18 +50,25 @@ risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
-  FLOW: branch coveredRoute ("cancel completes the run with no new criteria and no
-  commit, amend continues on the technical route with the covering ids, force continues
-  on the strategic route"). The resume clause of the same scenario is ACD-2600b-1-i.
+  BASELINE (built, main 07bdb8da8). kernel/graphs/planning/graph.py adds
+  open_gate_covered / gate_covered after route when triage answers covered.
+  routing.py choices("covered") = ("force", "cancel"). gate_steps.py `_question` names
+  the covering ids from triage's existing_acs but not their record paths. Force continues
+  as a strategic run; cancel ends the run with status cancelled and no commit. Tests:
+  test_dk_900d_1_routes.py::test_a_covered_request_waits_for_the_person_before_anything_else_runs,
+  ::test_forcing_a_covered_request_continues_as_a_strategic_one;
+  answer/test_dk_900d_2_findings.py::test_forcing_a_covered_request_at_the_terminal_continues_the_run.
 
-  PLACEMENT: ACD-2600a's notes name the covered-route gate under ACD-2600a, but ACD-2600a
-  is at its 5-L2 cap (3 behaviour + 2 documentation ACs). Placed here as an edge of the
-  route triage picks; reported to the user.
+  GAP. (1) The amend answer: continue on the technical route with the covering ids as the
+  IT PO's scope (the technical route itself is built, ACD-2600e-1-i). (2) The gate names
+  the record path of each covering id (ADR-085 §1.3: a gate payload names the repository
+  paths of the records it asks about).
 
-  NOTE: "cancel completes the run" (state completed) differs from cancelling at any other
-  gate (state cancelled, ACD-2600a-2); taken from the flow as written.
+  NOTE. Cancel at the covered gate is cancelled, like at every other gate; the flow's
+  coveredRoute scenario still says "completed" and should follow the built behaviour.
+  The resume of a covered gate answered amend is ACD-2600b-1-i's (another subtree).
 
-  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node coveredRoute.
+  IT-PO re-enrichment required.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: coveredRoute

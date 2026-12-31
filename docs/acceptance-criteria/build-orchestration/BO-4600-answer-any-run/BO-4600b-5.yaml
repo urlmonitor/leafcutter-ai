@@ -57,12 +57,22 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Marked Stage 3 (user decision 2026-12-31): kept, criteria and readiness unchanged, not approved this round. The diagram shows an Atlas action, which main does not have yet; notes name the built kernel half it ends in.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: docs
 risk_surface: internal
 notes: |
+  STAGE 3 (user decision 2026-12-31): not approved this round.
+  - BUILT on main @ 07bdb8da8 (the right-hand half of the diagram): the run command takes
+    `submit ... --channel atlas --proof HEX`, `cancel` with a proof, `run --started-via atlas` and
+    `resume <run-id>` (DK-900f-1, DK-900f-1-iv, DK-900e-1, DK-900f-2, DK-900f-5). NOT BUILT: the
+    browser, pairing and Atlas-handler half (BO-4600b-1..b-3).
+
   documentation_triggers: sequence-diagram on BO-4600a and on BO-4600b. One diagram serves both;
   BO-4600a has no diagram AC of its own (rationale reported to the caller). DK-900f-4 draws the
   run side (agent starts, Atlas reads, person answers in Atlas, run continues); this diagram draws

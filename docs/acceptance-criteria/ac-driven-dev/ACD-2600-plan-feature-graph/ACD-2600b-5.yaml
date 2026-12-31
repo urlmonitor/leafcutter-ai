@@ -1,5 +1,5 @@
 id: ACD-2600b-5
-title: "Sequence diagram: a planning run pauses at a gate, the process exits, the person answers and the run resumes"
+title: "Sequence diagram: a planning run pauses at a gate, the process exits, the person answers and the run continues"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -7,17 +7,17 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given the resume behaviour of ACD-2600b-1, ACD-2600b-2 and ACD-2600b-3
+  Given the built continuation of a planning run and the gaps ACD-2600b-2 and ACD-2600b-3
   When the sequence diagram is produced
-  Then it shows, in order: the run reaching a gate and saving its place; the run's process exiting; the person answering in Atlas or at the terminal; the answer being checked and recorded; the run being resumed with its run id; the workspace maker being asked for the workspace first; the run continuing at the same gate
-  And it shows that triage and the classifier are not called again on the resumed path
-  And it shows the two alternatives on resume: the workspace made again and the run continuing, and the moved branch stopping the run as failed and restartable with nothing committed
+  Then it shows, in order: the run reaching a gate, saving its place in the checkpoint and writing the question; the run's process exiting; the person answering at the terminal; the answer being checked and recorded; the run being continued by its run id; the workspace being checked; the run continuing after the same gate
+  And it shows that triage and the classifier are not called again on the continued path
+  And it shows the built alternative on resume, a workspace switched to another branch being refused with nothing changed
+  And it marks as planned, apart from the built path, the deleted workspace being made again by the workspace maker before any step, and the moved branch head being refused naming both commits
 depends_on:
-  - ACD-2600b-1
   - ACD-2600b-2
   - ACD-2600b-3
 doc_links:
@@ -27,21 +27,16 @@ doc_links:
     relevance: "Branches pauseResume, workspaceMissingOnResume, branchMovedOnResume."
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
-declared_files:
-  - path: docs/architecture/diagrams/c3-plan-feature-resume-sequence.md
-    state: to_be_created
-it_requirements:
-  - "Load the write-c4-diagram skill before writing; no sequence number in the file name, and re-check the diagrams folder for a clash before publishing."
-  - "Participants must be named as the built components are: the plan-feature graph, the checkpointer (open_checkpointer), the shared interaction core, the workspace maker (worktree.py ensure) and the person's channel (Atlas or terminal)."
-  - "The generic pause, answer and continue sequence of any run belongs to DK-900a-4 and DK-900f-4; link to those diagrams and draw only the planning-specific resume path."
-  - "Show the route-fingerprint refusal as happening before the workspace ensure, consistent with ADR-084 section 9.5."
 test_required: false
-test_rationale: "This record produces a Mermaid sequence diagram of a planning run pausing, its process exiting and the run resuming; a diagram has no runtime behaviour to execute, so correctness is established by review against ACD-2600b-1 to ACD-2600b-3 and ADR-084 sections 9.4 and 9.5."
+test_rationale: "This record produces a Mermaid sequence diagram of a planning run pausing, its process exiting and the run continuing; a diagram has no runtime behaviour to execute, so correctness is established by review against the built continuation, ACD-2600b-2, ACD-2600b-3 and ADR-084 sections 9.4 and 9.5."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the diagram draws the built continuation (DK-900d-2, DK-900f-2) and the built switched-branch refusal, and marks the gaps ACD-2600b-2 and ACD-2600b-3 as planned. The moved branch is now a refused resume, not a failed restartable stop. Dependency on ACD-2600b-1 replaced: b-1 is superseded by DK-900d-2. Stale declared_files and it_requirements removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -50,7 +45,14 @@ risk_surface: internal
 notes: |
   FOR IT-PO
 
+  BASELINE (built, main 07bdb8da8). kernel/graphs/plan_feature.py:101-182 (resume and
+  continue), kernel/graphs/resuming/ (workspace check, liveness, continuation),
+  kernel/graphs/planning/gate_steps.py:74-88 (question written before the wait).
+
   Documentation AC for ACD-2600b's documentation_triggers entry "sequence-diagram" (BA
-  section 7b). The generic pause/answer/continue sequence of any run is DK-900a-4 and
-  DK-900f-4; this diagram shows only the planning-specific resume path. Carries no
+  section 7b). DK-900d-4 (todo) is the sequence of one whole planning run; the generic
+  pause/answer/continue sequence of any run is DK-900a-4 and DK-900f-4. This diagram
+  shows only the planning-specific resume path and links to those. Carries no
   product_truth (derived from the documentation trigger).
+
+  IT-PO re-enrichment required (declared_files, it_requirements removed).

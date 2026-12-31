@@ -154,7 +154,10 @@ file_findings: []
 file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Checked against the built planning graph (main 07bdb8da8): units do not exist yet, so the criteria are unchanged and still a gap; notes gain the built baseline (one ask-again for a refused stage reply, then a restartable stop, no failure gate) and the user's decisions to keep the units plan and the failure gate (2026-12-31)."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -162,6 +165,20 @@ change_target: code
 risk_surface: contract_boundary
 notes: |
   FOR IT-PO
+
+  BASELINE (built, main 07bdb8da8). There are no units: one author step per stage. A stage
+  author whose drafts its check refuses is told why and asked once more
+  (DK-900b-2-vii, done; asked_again/test_dk_900b_2_vii_content_asked_again.py::
+  test_a_refused_draft_is_asked_for_once_more_with_the_reason, ::
+  test_a_second_refusal_stops_without_a_third_call), and refused drafts go back to their
+  author at most GIVE_BACKS = 2 times (kernel/graphs/planning/drive.py:39; DK-900d-2-iv,
+  done), after which the run stops restartably; no failure gate exists. A refused reply is
+  never taken as an empty result today, but only at stage level. The criteria below stay
+  as written: they add the unit-level lost status, the failure gate (user decision
+  2026-12-31: keep the ADR-084 section 9.3 failure gate) and the retry of only the lost
+  unit (user decision 2026-12-31: keep the units plan). The typed failure kinds and the
+  failure gate come from the runner pieces the user decided ACD-2600 writes itself
+  (2026-12-31), through BO-4600e-5.
 
   FLOW: branch unitReplyLost ("the first unit's written ids stay recorded, the second
   unit is marked lost with no written ids, the run waits at the failure gate with a

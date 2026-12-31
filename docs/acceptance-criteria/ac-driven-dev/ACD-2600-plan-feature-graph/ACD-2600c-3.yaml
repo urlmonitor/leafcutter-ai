@@ -5,7 +5,7 @@ components:
   - ac_driven_dev
   - build_orchestration
 level: L2
-status: active
+status: superseded_by
 req_status: draft
 work_status: todo
 readiness: reviewed
@@ -139,8 +139,13 @@ file_findings: []
 file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
-superseded_by: null
+amended_by:
+  - reason: 'Superseded: fully built on main 07bdb8da8. A rule check that crashes or cannot give an answer stops the run failed and restartable with code rule_check_unanswered, is never handed to the author as a verdict and starts no give-back round (kernel/graphs/planning/drive.py:39-67 _VERDICTS / _refuses_the_draft, checks/scripts.py:76-95); resume repeats the check alone without paying the author. Covered by DK-900d-2-iv (done: "a check that broke or could not give an answer is not [given to the author]", test gives_back/test_dk_900d_2_iv_verdicts.py::test_a_rule_source_that_cannot_be_read_costs_no_author_call) and DK-900f-2 (done: a stopped run continues from its last saved step, test review/test_review_redraft.py::test_a_rule_check_that_crashes_is_repeated_without_paying_the_author). Drafts now stay in the run''s draft folder, so the old "drafts still in the workspace" clause is moot.'
+    date: '2026-12-31'
+    by: business-analyst
+superseded_by:
+  - DK-900d-2-iv
+  - DK-900f-2
 covered_by: []
 implemented_by: []
 change_target: code
@@ -167,14 +172,3 @@ notes: |
   (ACD-2600c-2), moved branch (ACD-2600b-3). Plan-feature M2 points: commit hook_failed
   (ACD-2600c-1), rule check still failing after its repair rounds (ACD-2600a-3-ii), unit
   reply lost (ACD-2600g-3).
-product_truth:
-  - flow: leafcutter/plan-a-feature-langgraph
-    node: ruleCheck
-    node_kind: step
-    flow_kind: user
-    screen: null
-    mock_data: leafcutter/plan-feature-runs
-    entities:
-      - PlanningStage
-    source: real
-    asof: '2026-12-22'

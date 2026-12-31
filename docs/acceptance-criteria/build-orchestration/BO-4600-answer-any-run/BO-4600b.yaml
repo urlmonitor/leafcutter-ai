@@ -40,6 +40,10 @@ amended_by:
   date: '2026-12-22'
   by: product-owner
   directed_by: user
+- reason: 'Re-planned against main (user decision 2026-12-31): notes only, title and criteria unchanged. The whole L1 waits for Stage 3: b-1..b-5 kept but not approved this round; b-1 gained the answer-controls clause from BO-4600a-3; b-2 uses the verb resume. Kernel half named as the built baseline.'
+  date: '2026-12-31'
+  by: business-analyst
+  directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600b-1
@@ -56,6 +60,16 @@ change_target:
   - ui
 risk_surface: contract_boundary
 notes: |
+  STAGE 3 (user decision 2026-12-31): not approved this round. Atlas on main is read-only (Stage 1,
+  user decision 2026-12-23); main's records push answering, starting, cancelling and resuming from
+  the screen to a later Stage 3. All five children (b-1..b-5) carry the same note and keep their
+  place in the tree.
+    BASELINE BUILT on main @ 07bdb8da8 (the kernel half): DK-900f-1 (answer with the atlas channel
+    and proof), DK-900f-1-iv (cancel is the person's), DK-900f-5 (interaction core), DK-900e-1 (the
+    one run command, `run --started-via atlas`), DK-900f-2 (`leafcutter resume <run-id>`).
+    NOT BUILT (the Atlas half): answer, start, cancel and resume endpoints, the answer card,
+    channel_proof_cli.py, pairing and the loopback guard.
+
   FOR BA/IT-PO
 
   SOURCE: decision 4 (Atlas run control), decision 32 (narrowed to Atlas), ADR-085

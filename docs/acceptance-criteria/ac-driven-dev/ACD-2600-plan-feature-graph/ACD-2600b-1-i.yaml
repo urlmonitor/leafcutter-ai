@@ -4,7 +4,7 @@ component: ac-driven-dev
 components:
   - ac_driven_dev
 level: L3
-status: active
+status: superseded_by
 req_status: draft
 work_status: todo
 readiness: reviewed
@@ -101,8 +101,13 @@ file_findings: []
 file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
-superseded_by: null
+amended_by:
+  - reason: "Superseded by DK-900d-2 and ACD-2600e-1-ii. Built on main 07bdb8da8: the covered-route gate writes the chosen route into checkpointed state (gate_steps.py:100-117), a resume continues from that checkpoint and never re-enters triage (kernel/graphs/plan_feature.py:101-182, DK-900d-2), and an answer typed in a later process continues the run (answer/test_dk_900d_2_findings.py::test_forcing_a_covered_request_at_the_terminal_continues_the_run). The JS re-triage defect (KI-ACD-20261104) has no path in the graph. The only missing part is the amend answer itself, which ACD-2600e-1-ii specifies; once built it is checkpointed like force."
+    date: '2026-12-31'
+    by: business-analyst
+superseded_by:
+  - DK-900d-2
+  - ACD-2600e-1-ii
 covered_by: []
 implemented_by: []
 change_target: code
@@ -121,27 +126,3 @@ notes: |
 
   PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow nodes coveredRoute
   and pauseResume.
-product_truth:
-  - flow: leafcutter/plan-a-feature-langgraph
-    node: coveredRoute
-    node_kind: branch
-    flow_kind: user
-    screen: plan-feature-gate-review
-    mock_data: leafcutter/plan-feature-runs
-    entities:
-      - Ac
-      - GateDecision
-      - PlanningRun
-    source: real
-    asof: '2026-12-21'
-  - flow: leafcutter/plan-a-feature-langgraph
-    node: pauseResume
-    node_kind: branch
-    flow_kind: user
-    screen: null
-    mock_data: leafcutter/plan-feature-runs
-    entities:
-      - PlanningRun
-      - PlanningStage
-    source: real
-    asof: '2026-12-22'

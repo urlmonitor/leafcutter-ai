@@ -5,8 +5,8 @@ components:
   - ac_store
   - build_orchestration
 level: L1
-status: active
-req_status: draft
+status: superseded_by
+req_status: superseded
 work_status: todo
 readiness: draft
 priority: medium
@@ -26,8 +26,12 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-12-22
-amended_by: []
-superseded_by: null
+amended_by:
+- reason: 'Retired (user decision 2026-12-31): superseded by DK-900d-1, the built planning save step. Drafts stay inside the run until the person approves, then exactly the approved bytes are written and committed in one save, so nothing is copied into the workspace before review and no manifest, validation file or separate apply step is needed. The surviving idea (the final save writes all files or none) is placed in ACD-2600 by the other analyst, not here.'
+  date: '2026-12-31'
+  by: business-analyst
+  directed_by: user
+superseded_by: DK-900d-1
 covered_by:
   - ACS-1900c-1
   - ACS-1900c-2

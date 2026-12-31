@@ -1,5 +1,5 @@
 id: BO-4600e-1
-title: "A failure you must fix stops the run as restartable, naming the step, the cause and the remedy, and resuming after the fix continues at that step"
+title: "A failure you must fix records its real attempt and the handling its kind gets, and no failure ends a run for good: each such stop can be resumed after the fix"
 component: build-orchestration
 components:
   - build_orchestration
@@ -8,25 +8,34 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given planning run pf-20261222-7e20 has finished its steps ensure-workspace, triage-request and
-    author-po,
-  And its step author-ba fails on attempt 1 because the configured provider codex is unavailable,
-  When the run handles that failure,
-  Then the run stops in the state failed, marked restartable,
-  And the run's status names the step author-ba, the cause "provider unavailable", the provider
-    codex, attempt 1 and the remedy "The codex provider is unavailable; switch the
-    business-analyst provider in config or restore it, then run leafcutter resume.",
-  And no automatic retry runs and no other provider is tried,
-  And after the person switches the business-analyst provider to claude in configuration and
-    resumes pf-20261222-7e20 by its run id, the run continues under the same run id at author-ba,
-  And ensure-workspace, triage-request and author-po do not run again and none of their model
-    usage is counted again,
-  And once author-ba completes, the run's status shows the state running and names no open
-    failure.
+  Scenario: The stop records the attempt that failed, not always the first
+    Given planning run pf-20261222-7e20's step author-ba was asked again once after a rejected
+      draft, so author-ba is on attempt 2,
+    And attempt 2 fails because the configured provider codex is unavailable,
+    When the run handles that failure,
+    Then the run stops in the state failed, marked restartable,
+    And the run's status names the step author-ba, the cause "provider unavailable", the provider
+      codex, attempt 2, the handling "restartable stop" and the remedy "The codex provider is
+      unavailable; switch the business-analyst provider in config or restore it, then run
+      leafcutter resume.",
+    And no automatic retry runs and no other provider is tried.
+
+  Scenario: A failure that today ends a build run for good can be resumed after the fix
+    Given build run gr-build-0311 for UXP-920a-1 stops at its commit step because someone else
+      committed on the run's branch just before the run's own commit,
+    When the run's status is read,
+    Then it shows the state failed, marked restartable, naming the step commit, the cause and a
+      remedy that says what to fix,
+    And after the person moves the branch back to the run's last commit and resumes gr-build-0311
+      by its run id, the run continues under the same run id at its commit step,
+    And the same holds, each with its own step and cause, when the run stops because its commit
+      held other files than it reviewed, because the done mark is refused, because its pull
+      request was closed without a merge, or because admission refused its assignment: none of
+      these leaves the run failed and not restartable.
 depends_on:
   - BO-4600e
   - DK-900f-2
@@ -217,6 +226,10 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Reworded to the gap against main (user decision 2026-12-31). Built under DK-900f-2: the restartable stop, its status, resume under the same run id with configuration changes taking effect, finished steps not run again, the route-change refusal. Still missing: every route drive writes handling M3 and attempt 1 whatever failed; head_moved, commit_not_exact, not_done, pull_request_closed and admission refusals are written restartable=False, so they end a run for good against ADR-084 section 9. Criteria, title and readiness (back to draft) changed; test_intent and test_spec must be re-derived by the IT-PO and the test designer.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600e-1-i
@@ -228,6 +241,28 @@ change_target:
   - schema
 risk_surface: contract_boundary
 notes: |
+  RE-PLAN AGAINST MAIN (business-analyst, 2026-12-31; user decision 2026-12-31).
+  - BASELINE BUILT (do not rebuild): DK-900f-2 built the NodeFailure record on the run record,
+    the restartable stop, status naming the open failure, resume (`leafcutter resume <run-id>`,
+    the only restart verb) with configuration changes taking effect, no re-run of saved steps,
+    and the route-fingerprint refusal (BO-4600e-1-i is superseded by it).
+  - THE GAP THIS RECORD NOW CARRIES, verified in code on main @ 07bdb8da8:
+      kernel/graphs/planning/drive.py and build_run/drive.py write every stop with handling="M3"
+      and attempt=1; build_run delivery_steps (head_moved, commit_not_exact), done_mark rehearsal
+      (not_done), watch_merge (pull_request_closed), preflight and pages/admission raise their
+      stops with restartable=False. ADR-084 section 9 opening: no node failure ends a run for
+      good. Which of these kinds is M2 instead of M3 (hook_failed, output rejected) is
+      BO-4600e-5's; this record makes the rest restartable M3 with the real attempt.
+  - DESIGN NOTE: done_mark/rehearsal.py keeps not_done non-restartable on purpose ("a repeat only
+    fails again and would keep the claim"). Making it restartable must release or keep the claim
+    deliberately; flagged to the user as an open question.
+  - PREREQUISITE: DK-1100 (in progress in the migration session, not on main yet). Its fine
+    reason codes (DK-1100a) replace the three coarse codes the routes map today (_REFUSALS in
+    build_run/models.py and planning/models.py), and its typed results carry the attempt and the
+    continuation. No depends_on is set until its ids are on main.
+  - CONFLICT KEPT OPEN (owner DK-900): DK-900a-3 (todo) writes a stale refusal into the store and
+    sets the run blocked; ADR-084 section 9.5 and the built resume change nothing.
+
   FOR IT-PO (business-analyst, 2026-12-22).
   - Section 9.2: one typed NodeFailure per failure (node, kind, code, attempt, input_fingerprint,
     handling, restartable, remedy, artifact_paths, step_answer, provider); edges branch on its

@@ -8,14 +8,17 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given planning run pf-20261025-b402 waits at gate-ba and the person's browser is paired with
     Atlas,
+  And gate-ba's question offers the answers approve, edit with feedback and cancel, in that order,
   When the person chooses "Approve" for gate-ba on the Atlas run screen,
-  Then the screen confirms, in answer to that same request, that the answer was taken for gate-ba,
+  Then the screen had offered exactly approve, edit with feedback and cancel for gate-ba, in that
+    order, and no other answer,
+  And the screen confirms, in answer to that same request, that the answer was taken for gate-ba,
     showing the run command's answer, before the run has finished its next step,
   And the run's answer record for gate-ba shows the channel "atlas" and the person as the one who
     answered,
@@ -160,6 +163,10 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Marked Stage 3 (user decision 2026-12-31): kept, not approved this round. The clause on answer controls moved here from BO-4600a-3 (Atlas offers exactly the answers the question offers); it was added to the criteria, so readiness goes back to draft. Notes name the kernel half that main already built.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -168,6 +175,15 @@ change_target:
   - ui
 risk_surface: auth
 notes: |
+  STAGE 3 (user decision 2026-12-31): not approved this round.
+  - BASELINE BUILT on main @ 07bdb8da8 (kernel half, cite, do not rebuild): DK-900f-1 (the person
+    answers from the terminal or Atlas, recorded with its channel; `leafcutter submit ... --channel
+    atlas --proof HEX`, test_dk_900f_1_atlas.py), DK-900f-1-iv (an agent's cancel refused),
+    DK-900f-5 (answers checked and recorded through the kernel's interaction core), DK-900e-1 (the
+    one run command), DK-900f-2 (resume). atlas_can_answer() still answers False.
+  - NOT BUILT (the Atlas half): an Atlas answer route, channel_proof_cli.py, the answer card. Atlas
+    is read-only today (run-command.ts allows only list and status).
+
   FOR IT-PO (business-analyst, 2026-12-22).
   - Scope (BO-4600b notes): only the Atlas server handler. The answer operation, the channel
     proof, the person-only rule, late and duplicate answers and the resume after an answer are

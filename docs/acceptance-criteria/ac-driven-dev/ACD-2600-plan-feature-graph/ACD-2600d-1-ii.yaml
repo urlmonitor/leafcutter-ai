@@ -1,5 +1,5 @@
 id: ACD-2600d-1-ii
-title: "A request that needs a flow but no screen gets its flow drafted with no mockup step, and its requirements come from that flow"
+title: "A run classified as needing a flow and mock data but no screen drafts mock data and the flow with no mockup stage, and the analyst gets that flow"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,15 +8,16 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given a request for a new command-line verb whose classification needs a flow and mock data but no screen
-  When the run routes its design stages
-  Then the mock-data author and the flow author run, each followed by its own gate
-  And no mockup author and no mockup gate run
-  And the business analyst gets the drafted flow and derives the criteria from its steps
+  Given a planning run for the request "add a workspace repair command that checks the workspace, rebuilds its install and reports each of the three steps"
+  And the classifier answers needs_flow true, needs_mock_data true and needs_mockup false
+  When the run goes through its design stages and reaches the business analyst
+  Then the mock-data stage and then the flow stage run, each with its own gate and its own save
+  And no mockup author runs and no mockup gate opens
+  And the business analyst gets the flow saved by the flow stage of this run, with that flow's nodes and its dataset
 depends_on:
   - ACD-2600d-1
 doc_links:
@@ -26,104 +27,42 @@ doc_links:
     relevance: "Derived from branch screenlessFlow and its acceptance scenario."
 assigned_agent: python-coder
 estimated_complexity: S
-declared_files:
-  - path: kernel/graphs/plan_feature_flows.py
-    state: to_be_created
-it_requirements:
-  - "The design-stage route must be derived from the classifier's needs flags (needs mock data, needs mockup, needs flow) as independent inputs, never from a fixed outcome-to-stages table in which a flow implies a mockup (the JS OUTCOME_TO_STAGES defect, plan-feature.js:950-956)."
-  - "The mock-data author runs only when the classification asks for a dataset, as the flow branch states ('its mock data when the flow declares a dataset')."
-  - "Companion surface, not in this record's files: the pt-classifier prompt must offer a flow without a mockup and define a flow so it covers data flows and command-line journeys (templates/agents/pt-classifier.md); tested here with the scripted provider returning those flags."
-test_intent:
-  - clause: the mock-data author and the flow author run, each followed by its own gate
-    needs_test: true
-    reason: The route is computed from the needs flags, and a flow-implies-mockup table would change which authors run.
-  - clause: no mockup author and no mockup gate run
-    needs_test: true
-    reason: Forcing a mockup on a screenless request is the G1 defect this record fixes.
-  - clause: the business analyst gets the drafted flow and derives the criteria from its steps
-    needs_test: true
-    reason: The analyst's assignment must carry the flow drafted in this run even when no mockup stage ran, which the JS route failed to do.
 delivers_to: null
 expects_from: null
-test_spec:
-  - name: test_mock_data_and_flow_authors_run_each_followed_by_its_gate
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "With needs_mock_data and needs_flow set and needs_mockup unset, the step log holds the mock-data author, its gate, the flow author and its gate in that order."
-    proves_clause: "the mock-data author and the flow author run, each followed by its own gate"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_no_mockup_author_or_gate_runs_when_mockup_is_not_needed
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "With needs_flow true and needs_mockup false the step log has no mockup author and no mockup gate: the mockup stage runs only when needs_mockup is set, not because a flow is needed."
-    proves_clause: "no mockup author and no mockup gate run"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "drop the needs-mockup condition"
-      - "the gate always allows"
-  - name: test_analyst_gets_the_drafted_flow_even_without_a_mockup_stage
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The business-analyst assignment carries the flow drafted in this run although no mockup stage ran."
-    proves_clause: "the business analyst gets the drafted flow and derives the criteria from its steps"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_screenless_route_is_reachable_through_a_real_graph_run_with_the_scripted_provider
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Drive the plan-feature graph as a subprocess with a screenless request and the scripted provider and read from the step log that no mockup author ran, exit code 0."
-    proves_clause: "no mockup author and no mockup gate run"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/plan_feature_flows.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the graph already derives the product-truth stages from the three needs flags independently, so the remaining gap is a whole-run proof for the flow-and-data-without-mockup combination, which the classifier cannot answer yet (ACD-2600d-1-vi). Criteria narrowed to that combination; stale IT-PO and test-design fields removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
-change_target:
-  - code
-  - prompt
+change_target: code
 risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
-  FLOW: branch screenlessFlow ("the mock-data and flow authors run, no mockup author or
-  mockup gate runs, and the business analyst derives the criteria from that flow").
-  ACD-2600d notes item 3, gap G1 (decision 26).
+  BASELINE (built, main 07bdb8da8). planning_stages derives the product-truth stages from
+  the needs flags one by one, in the fixed order mock data, mockup, flow
+  (kernel/graphs/planning/routing.py:31-39, :61-89), so a flow never forces a mockup in
+  graph code. The analyst gets the flow the run saved (assignments.py:70-82). Test:
+  test_dk_900d_1_routes.py::test_the_stages_follow_the_route_and_the_classification
+  covers (flow, data, mockup) combinations (T,T,T), (T,F,F), (F,T,T), (F,F,T), (F,T,F)
+  and (F,F,F) at function level; (T,T,F) is not among them, and no run test drives it.
 
-  JS evidence not carried: OUTCOME_TO_STAGES (plan-feature.js:950-956) has the flow
-  only in "full-set", which forces a mockup; pt-classifier.md:91-104 defines a flow as a
-  journey "across more than one screen". The classifier's stage set must offer flow
-  without mockup (prompt change on pt-classifier).
+  GAP. A whole planning run with (T,T,F): mock-data stage, flow stage, no mockup stage,
+  and the analyst handed the saved flow. The classifier's outcome table
+  (OUTCOME_BY_COMBO in docs/product-truth/scripts/product_truth_checks.py:469-475 and
+  scripts/evals/label_scoring.py:11-17) does not hold (T,T,F) today; ACD-2600d-1-vi adds
+  it for the real classifier. The graph side here runs and is tested with a scripted
+  classifier answer, so ACD-2600d-1-vi is not a build prerequisite of this record.
 
-  The branch description adds "its mock data when the flow declares a dataset"; the
-  scenario example assumes it does.
+  USER DECISION (2026-12-31): keep flow choice as a gap.
 
-  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node
-  screenlessFlow.
+  IT-PO re-enrichment required: declared_files, it_requirements, test_intent and the
+  test design were removed because they targeted kernel/graphs/plan_feature_flows.py,
+  which was never created.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: screenlessFlow

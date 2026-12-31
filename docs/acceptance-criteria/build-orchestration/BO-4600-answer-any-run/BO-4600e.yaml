@@ -41,6 +41,10 @@ amended_by:
   date: '2026-12-22'
   by: product-owner
   directed_by: user
+- reason: 'Re-planned against main (user decisions 2026-12-31): notes only, title and criteria unchanged. BO-4600e-2 and BO-4600e-1-i superseded by DK-900f-2; e-1, e-1-iii, e-2-i, e-3 and e-5 reworded to the changes the built code needs; runner prerequisites moved from DK-700 to DK-1100 (not on main yet).'
+  date: '2026-12-31'
+  by: business-analyst
+  directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600e-1
@@ -57,6 +61,27 @@ change_target:
   - schema
 risk_surface: contract_boundary
 notes: |
+  RE-PLAN AGAINST MAIN (business-analyst, 2026-12-31; user decisions 2026-12-31).
+    Main @ 07bdb8da8 built the restart mechanics under DK-900f-2: the NodeFailure record on the
+    run record, the restartable stop, `leafcutter resume <run-id>`, the route-fingerprint refusal
+    and crash adoption. BO-4600e-2 and BO-4600e-1-i are superseded by DK-900f-2. The children now
+    carry only the changes to built code:
+      e-1      real attempt and handling instead of a hard-coded M3 and attempt 1; no stop written
+               restartable=False (ADR-084 section 9: no failure ends a run for good)
+      e-1-ii   the test that an instruction-only edit keeps a run resumable (behaviour built)
+      e-1-iii  the three admission causes told apart, and the BLOCKED result
+      e-2-i    attempt numbers taken from disk on resume
+      e-3      automatic retry, and one key for every automatic re-ask instead of the fixed counts
+               2, 1 and 3
+      e-3-i    a waiting question is not a failure
+      e-4      diagram and reference of the built system plus these gaps
+      e-5      the failure gate also for a refused commit and rejected output (user decision: the
+               failure gate of section 9.3 wins over the built restartable stops)
+    PREREQUISITE: DK-1100 (in progress in the migration session, not on main yet) owns the runner
+    pieces: fine reason codes, typed failed / partial / waiting / blocked results, the try number
+    and continuation, and limits.max_node_retries (DK-1100e-1). It replaces the "Runner
+    prerequisites stay with DK-700" line below. No depends_on to DK-1100 until its ids are on main.
+
   FOR BA/IT-PO
 
   SOURCE: decision 13 (route-neutral half), decision 32 (narrowed to the §9 restart

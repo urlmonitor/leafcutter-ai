@@ -5,7 +5,7 @@ components:
   - ac_driven_dev
   - build_orchestration
 level: L2
-status: active
+status: superseded_by
 req_status: draft
 work_status: todo
 readiness: reviewed
@@ -197,8 +197,11 @@ file_findings: []
 file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
-superseded_by: null
+amended_by:
+  - reason: "Superseded by DK-900d-2 (approved; behaviour built on main 07bdb8da8, record still todo): a planning run waiting at a gate is answered and continued from its checkpoint by its run id; triage, the classifier and approved stages do not run again (kernel/graphs/plan_feature.py:101-182; answer/test_dk_900d_2_continuation.py::test_no_step_before_the_gate_runs_again_after_approval, answer/test_dk_900d_2_recovery.py::test_a_continued_run_picks_up_the_answer_recorded_before_its_process_died; a run stopped with no question pending is DK-900f-2, done). The orphan scenario is moot: drafts stay in the run's draft folder and checkpointed state until approval and never reach the stores unsaved (user decision 2026-12-31, ACS-1900 retired)."
+    date: '2026-12-31'
+    by: business-analyst
+superseded_by: DK-900d-2
 covered_by:
   - ACD-2600b-1-i
 implemented_by: []
@@ -234,27 +237,3 @@ notes: |
   "waiting for a person". The criteria use the user-visible "waiting for a person".
 
   Flow back-links: pauseResume and classifyPt list ACD-2600b-1 in their implements.
-product_truth:
-  - flow: leafcutter/plan-a-feature-langgraph
-    node: classifyPt
-    node_kind: step
-    flow_kind: user
-    screen: null
-    mock_data: leafcutter/plan-feature-runs
-    entities:
-      - PlanningRun
-      - PlanningStage
-      - Request
-    source: real
-    asof: '2026-12-21'
-  - flow: leafcutter/plan-a-feature-langgraph
-    node: pauseResume
-    node_kind: branch
-    flow_kind: user
-    screen: null
-    mock_data: leafcutter/plan-feature-runs
-    entities:
-      - PlanningRun
-      - PlanningStage
-    source: real
-    asof: '2026-12-21'

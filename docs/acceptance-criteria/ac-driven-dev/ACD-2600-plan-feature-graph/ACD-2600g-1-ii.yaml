@@ -1,5 +1,5 @@
 id: ACD-2600g-1-ii
-title: "The product owner's answer carries a tree plan that fits the limits, and it writes no behaviour requirement"
+title: "The product owner's answer carries a tree plan that fits the limits and names every feature-level criterion it adds, and it writes no behaviour requirement"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,16 +8,17 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Scenario: Eight expected behaviours are planned under two feature-level parents
     Given a strategic request for which the product owner frames the top-level criterion ACD-3200 with the feature-level criterion ACD-3200a
-    And it expects 8 behaviours, derived from the flow slice leafcutter/plan-a-feature-langgraph nodes triage to approveAcs
+    And the request names a flow whose 8 selected steps are expected to become 8 behaviour criteria
     When the product owner answers
-    Then its answer carries a tree plan whose units each give a parent, whether that parent is new, the parent's existing count, a planned count and a flow slice
+    Then its answer carries a tree plan whose units each give a parent, whether that parent is new, the parent's existing count, a planned count and the flow steps of the unit
     And the plan holds ACD-3200a with planned count 5 and the new feature-level criterion ACD-3200b with planned count 3
+    And every feature-level criterion in the product owner's drafts is a parent named in the plan, and every new parent in the plan is among its drafts
     And no unit's existing plus planned count exceeds 5, no top-level criterion is planned with more than 7 feature-level criteria, and the plan carries no limit override
     And the product owner writes no behaviour-level record
 
@@ -46,21 +47,12 @@ doc_links:
     relevance: "Patterns A (sibling L0) and C (intermediate L1 split) the product owner applies up front."
 assigned_agent: llm-expert
 estimated_complexity: M
-declared_files:
-  - path: templates/agents/product-owner.md
-    state: existing
-it_requirements:
-  - "The tree plan's limits must be the store's own child limits (5 behaviour criteria per feature-level criterion, 7 feature-level per top-level, as check_ac_limits enforces them); the prompt must not introduce a different number, and the plan must never carry child_limit_override."
-  - "existing_count must come from reading the store's current children of each parent, never from an estimate; a new parent has existing_count 0."
-  - "The tree plan's unit fields must use the names of the delivers_to contract, which the graph re-validates (ACD-2600g-1); a field the graph does not read must not be required of the agent."
-  - "On the graph route the product owner writes only L0 and L1 records; it must not write an L2 or L3 record, and leaves them to the analyst units."
-  - "The ac-tree-split skill is applied before writing on the graph route; its use after a limit is exceeded on the legacy JS route is unchanged."
 test_required: false
 test_rationale: "Prompt-only deliverable for the product owner's tree plan: how a live model splits a strategic request into units is LLM behaviour no unit test can run, and the graph re-checks every plan deterministically against the limits in ACD-2600g-1, which carries the executable tests."
 delivers_to:
   - agent: python-coder
     ac_id: ACD-2600g-1
-    contract: "Product-owner answer gains tree_plan: {units: [{unit_id: str, parent_id: str, new_parent: bool, existing_count: int, planned_count: int, flow_slice: {flow_id: str, nodes: [str]}|null}]} (the unit shape ACD-2600g-1 reads; flow_slice is null when the flow relation is none); existing_count + planned_count <= 5 per unit, <= 7 feature-level per top-level, no child_limit_override. The graph re-validates the plan (ACD-2600g-1) and does not trust it."
+    contract: "Product-owner answer gains tree_plan: {units: [{unit_id: str, parent_id: str, new_parent: bool, existing_count: int, planned_count: int, flow_slice: {flow_id: str, nodes: [str]}|null}]} (the unit shape ACD-2600g-1 reads; flow_slice is null when the run has no flow); existing_count + planned_count <= 5 per unit, <= 7 feature-level per top-level, no child_limit_override; every L1 among the drafts is a unit parent. The graph re-validates the plan (ACD-2600g-1) and does not trust it."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
@@ -68,6 +60,9 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-23'
     by: it-po
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the built product-owner answer has no tree plan and a second new L1 is refused at the product-owner check; the user kept the split plan (2026-12-31). Added the clause that the plan names every feature-level criterion the drafts add, so the check can accept the plan's L1s; the flow slice now refers to the flow named in the request, as the built route takes it."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -76,28 +71,28 @@ risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
-  GAP CLOSED. Prompt side of G3 (decision 24). ACD-2600g-1 (graph side: validating the plan,
-  gate payload, pre-gate limit checks) names "the product owner's answer needs a tree-plan
-  section" as a companion surface; this is that record. L3 under ACD-2600g-1 because
-  ACD-2600g is at 5 L2s.
+  BASELINE (built, main 07bdb8da8). No tree plan exists in the built code or in
+  templates/agents/product-owner.md (searched for "tree plan" / "tree_plan": none). The
+  product owner's drafts are checked as files only; kernel/graphs/planning/checks/step.py:39-44
+  refuses a strategic draft with more than one new L1 (analyst_takes_one_parent, "Plan one
+  feature per run"); test review/test_review_flow.py::
+  test_a_second_new_feature_is_refused_at_the_product_owners_check. The flow and its steps
+  come from the request (kernel/graphs/planning/request.py:39-58, fields flow and nodes).
 
-  SETTLES the flow's open binding at authorPo ("no rule says whether the plan comes from
-  the agent or from a deterministic split of its answer") in favour of the agent: the brief
-  of 2026-12-23 states "the product-owner must return a tree plan, meaning the split into
-  units fitting the size limits before writing". The graph still re-checks the plan
-  deterministically (ACD-2600g-1 it_requirements).
+  GAP. Prompt side of the split (ACD-2600g-1): the product owner returns the tree plan with
+  its answer, counts existing children, applies the ac-tree-split patterns before writing,
+  and writes only L0/L1. Shape per docs/product-truth/schemas/plan-feature-unit.schema.json;
+  the answer envelope is the DK-700a result contract (another session).
 
-  WORK. templates/agents/product-owner.md: before writing, count existing children in the
-  store, apply the ac-tree-split patterns (A sibling L0, C intermediate L1 split) up front
-  instead of only after a limit is exceeded, return the tree plan in the answer, and leave
-  L2/L3 writing to the analyst units. Shape per
-  docs/product-truth/schemas/plan-feature-unit.schema.json; the answer envelope is the
-  DK-700a result contract (another session).
+  USER DECISION (2026-12-31, large requests): keep the split plan.
 
   OPEN, unchanged (from ACD-2600g-1-i): on the behavioral route the product owner does not
   run, so this record does not cover who plans units there.
 
   ACD-2500a is an illustrative existing L1; its real child count is not asserted.
+
+  IT-PO re-enrichment required: it_requirements and declared_files were removed with the
+  old criteria (declared surface was templates/agents/product-owner.md).
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: authorPo

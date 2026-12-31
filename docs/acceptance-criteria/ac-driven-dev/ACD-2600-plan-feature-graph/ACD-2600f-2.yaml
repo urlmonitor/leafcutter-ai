@@ -1,5 +1,5 @@
 id: ACD-2600f-2
-title: "Until the switch-over, the old planning stays the default and the new planning runs only when asked for by name"
+title: "Until the switch-over, a check proves that /plan-feature still runs the old planning unchanged and starts no run of the new one"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -18,17 +18,13 @@ criteria: |
     Then the old planning runs the request, exactly as before the new planning was installed
     And no run of the new planning is started
 
-  Scenario: The new planning runs only when started by name
-    Given the same install
-    When the person starts the new planning with "leafcutter run plan-feature" and the same request
-    Then a run of the new planning starts and the old planning does not run
-
   Scenario: The installed /plan-feature instructions are unchanged
     Given the install before and after the new planning was added
     When the installed /plan-feature instructions are compared
     Then they are byte-for-byte identical
 depends_on:
   - ACD-2600f
+  - DK-900e-1
 doc_links:
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: specifies
@@ -36,94 +32,14 @@ doc_links:
     relevance: "Coexistence until retirement: the graph route is opt-in, the JS route stays canonical."
 assigned_agent: python-coder
 estimated_complexity: S
-declared_files:
-  - path: kernel/graphs/routes.py
-    state: to_be_created
-it_requirements:
-  - "The graph route is registered under the name plan-feature in the shared route registry so `leafcutter run plan-feature` starts it; registration is the only coexistence change and must not alter any template, skill, command or workflow file of the JS route."
-  - "templates/skills/plan-feature/SKILL.md, templates/commands/plan-feature.md and templates/workflows-js/plan-feature.js must stay byte-identical until retirement (ACD-2600f-4); switching the session-side entry is DK-1000b-1's, landing with the cutover."
-  - "kernel/graphs/routes.py is also declared by DK-900a-1, DK-900a-3, DK-900e-1, DK-900e-1-i, DK-900g-2-ii, DK-900g-3-i and DK-1000c-1; this record adds one registry entry only and must be built after that file exists."
-  - "The byte-identity check must compare the deployed install before and after adding the graph route, built through the shared reference layout fixture rather than a test-owned build.py run where possible."
-test_intent:
-  - clause: the old planning runs the request, exactly as before the new planning was installed
-    needs_test: true
-    reason: Installing the graph route must not change what /plan-feature does, which a build-and-dispatch check of the installed entry shows.
-  - clause: no run of the new planning is started
-    needs_test: true
-    reason: An accidental default route would start a graph run, visible as a new run record.
-  - clause: a run of the new planning starts and the old planning does not run
-    needs_test: true
-    reason: The route name must resolve to the graph, which a missing registry entry would break.
-  - clause: they are byte-for-byte identical
-    needs_test: true
-    reason: Any edit to the installed /plan-feature instructions before retirement breaks coexistence, and a byte comparison catches it.
 delivers_to: null
 expects_from: null
-test_spec:
-  - name: test_default_plan_feature_dispatch_runs_the_old_planning_as_before
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "With the graph route installed but not selected, dispatching the installed /plan-feature entry reaches the old planning with the same arguments as before."
-    proves_clause: "the old planning runs the request, exactly as before the new planning was installed"
-    code_file: kernel/graphs/routes.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_default_dispatch_starts_no_run_of_the_new_planning
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "After a default dispatch the run store holds no new graph run record."
-    proves_clause: "no run of the new planning is started"
-    code_file: kernel/graphs/routes.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_naming_the_new_route_starts_a_graph_run_and_not_the_old_planning
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "Naming the new planning route starts a graph run and the old planning is not called: the route name resolves only through the registry entry."
-    proves_clause: "a run of the new planning starts and the old planning does not run"
-    code_file: kernel/graphs/routes.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "drop the registry entry for the new route"
-      - "the gate always allows"
-  - name: test_installed_plan_feature_instructions_are_byte_identical_before_retirement
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: real_artifact
-    description: "The installed /plan-feature instructions are read back from disk and compared byte for byte with the pre-change copy."
-    proves_clause: "they are byte-for-byte identical"
-    code_file: kernel/graphs/routes.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_route_registry_is_reachable_through_the_run_command_as_a_subprocess
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Start a run through the run command as a subprocess naming the new planning route and see a graph run record created, exit code 0."
-    proves_clause: "a run of the new planning starts and the old planning does not run"
-    code_file: kernel/graphs/routes.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/routes.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): starting the new planning by name (leafcutter run plan-feature) is built, so that scenario was dropped; what remains is the guard that the default /plan-feature entry is unchanged and starts no graph run."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -134,14 +50,24 @@ risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
-  SOURCE: ACD-2600f notes, COEXISTENCE ("Until retirement `leafcutter run plan-feature`
-  is opt-in, the JS route stays canonical, and the /plan-feature skill is untouched");
-  ACD-2600 notes ARCHITECTURE (graph code never calls pause_store.py, ADR-086 section 3).
+  BASELINE (built, main 07bdb8da8). The graph route is registered by name:
+  kernel/graphs/routes.py:146-156 (Route("plan-feature", ...) in ROUTES), started through
+  the one run command. Test: planning_run/test_dk_900d_1_entry.py::
+  test_planning_graph_is_driven_through_its_public_entry_with_the_scripted_provider. The
+  start command itself is DK-900e-1 (todo, overlapping; "A planning or build run is started
+  through the one run command"). templates/skills/plan-feature/SKILL.md,
+  templates/commands/plan-feature.md and templates/workflows-js/plan-feature.js have no
+  commit since 2026-12-22 (git log on this branch, 2026-12-31), but no test guards that.
+
+  GAP. A test-backed guard that the default /plan-feature entry still reaches the old
+  planning, starts no graph run, and that its installed instructions stay byte-identical
+  until retirement (ACD-2600f-4).
+
+  SOURCE: ACD-2600f notes, COEXISTENCE.
 
   NO FLOW NODE: the switch-over is not part of the planning journey, so this AC has no
-  product_truth and no flow doc_link (reported).
+  product_truth and no flow doc_link.
 
-  TECHNICAL READING. "installed /plan-feature instructions" = the deployed
-  templates/skills/plan-feature/SKILL.md and the plan-feature workflow script. After
-  retirement the session-side entry is DK-1000b-1 (the installed planning instructions
-  start a graph run), which is out of scope until ACD-2600f-4.
+  IT-PO re-enrichment required: it_requirements, declared_files, test_intent and the test
+  design were removed with the old criteria (declared kernel/graphs/routes.py as
+  to_be_created, which now exists).

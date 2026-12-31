@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -20,12 +20,14 @@ criteria: |
       step author-ba and the prerequisite "DK-700a-2",
     And no automatic retry runs and the failure gate is not opened.
 
-  Scenario: An admission refusal about the role or its limits stops the run
-    Given admission refuses planning run pf-20261222-7e20's step author-ba because the role is
-      unavailable, or because the assignment is invalid, or because a limit is exceeded,
-    When the run handles the refusal,
+  Scenario: Each admission refusal about the role or its limits is told apart
+    Given admission refuses planning run pf-20261222-7e20's step author-ba, once because the role
+      is unavailable, once because the assignment is invalid and once because a limit is exceeded,
+    When the run handles each refusal,
     Then in each case the run stops in the state failed, marked restartable, with an open failure
-      naming the step author-ba and the reason,
+      naming the step author-ba,
+    And the three open failures name three different causes, "role unavailable", "assignment
+      invalid" and "limit exceeded", and none of them only a shared "assignment refused",
     And no automatic retry runs and the failure gate is not opened.
 depends_on:
   - BO-4600e-1
@@ -125,12 +127,25 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Reworded to the gap against main (user decision 2026-12-31): main maps every admission refusal to one code, assignment_refused (_REFUSALS in build_run/models.py and planning/models.py), and the runner has no blocked result. The second scenario now requires the three causes to be told apart. Readiness back to draft; test_intent and test_spec must be re-derived.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
 notes: |
+  RE-PLAN AGAINST MAIN (business-analyst, 2026-12-31).
+  - BASELINE BUILT: an admission refusal already stops a run, as code assignment_refused, with no
+    retry. Not built: telling role_unavailable, assignment_invalid and limit_exceeded apart, the
+    prerequisite_missing split to the failure gate (BO-4600e-5), and a BLOCKED result (the runner
+    returns COMPLETED or raises).
+  - PREREQUISITE: DK-1100 (in progress in the migration session, not on main yet). DK-1100a's fine
+    reason codes and its typed blocked result are what this record reads. No depends_on is set
+    until its ids are on main.
+
   FOR IT-PO (business-analyst, 2026-12-22; moved here from ACD-2600c-3 under decision 39,
   because section 9.3 fixes these modes for every route).
   - Admission codes role_unavailable, assignment_invalid, limit_exceeded (stable codes on

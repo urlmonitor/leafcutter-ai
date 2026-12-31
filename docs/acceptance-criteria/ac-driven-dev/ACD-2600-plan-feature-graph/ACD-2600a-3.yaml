@@ -1,5 +1,5 @@
 id: ACD-2600a-3
-title: "The person's edits and the rule-check repairs are counted separately, and neither uses up the other"
+title: "A planning gate shows the person's edits used of the limit and lists the run's own repair rounds apart from them"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -7,31 +7,26 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Scenario: An edit at a gate counts against the person's edit budget
-    Given planning run pf-20261025-b402 waits at its business-analyst gate with an edit budget of 1 and 0 edits used
-    When the person answers edit with the feedback "put the hand-back count in a criterion of its own"
-    Then the business analyst drafts the stage again with that feedback
-    And the stage shows 1 edit used of 1
-    And the business-analyst gate asks the person again
+  Scenario: A repair round is listed at the gate and costs no edit
+    Given the business analyst's draft of planning run pf-20261025-b402 failed the rule check with the finding "ACD-3200a-3 has no Then clause" and the run gave it back to the analyst once by itself, and the redraft passed
+    And the edit limit of the business-analyst gate is 1
+    When the business-analyst gate is shown
+    Then the question lists 1 repair round, naming the finding "ACD-3200a-3 has no Then clause"
+    And the question shows 0 of 1 edits used
+    And edit is offered at the gate
 
-  Scenario: A rule-check repair never uses the person's edit
-    Given the business analyst's draft of run pf-20261025-b402 fails the rule check with one finding and is repaired in one round, within the configured repair rounds
-    When the run reaches the business-analyst gate
-    Then the gate lists 1 repair round, naming the finding and what was changed
-    And the stage shows 0 edits used of 1
-    And edit is still offered at the gate
-
-  Scenario: An edit never uses a rule-check repair
-    Given the person has used the 1 edit at the business-analyst gate of run pf-20261025-b402
-    When the redrafted criteria fail the rule check
-    Then a repair round still runs for those findings
-    And the gate lists that repair round separately from the person's edit
+  Scenario: An edit is shown as used and is not listed as a repair
+    Given the person answered edit with the feedback "put the hand-back count in a criterion of its own" at the business-analyst gate of run pf-20261025-b402, and the redraft passed the rule check without a repair
+    When the business-analyst gate is shown again
+    Then the question shows 1 of 1 edits used
+    And the question lists 0 repair rounds
 depends_on:
   - ACD-2600a
+  - DK-900d-2-iv
   - DK-900d-3
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
@@ -39,145 +34,15 @@ doc_links:
     status: exists
     relevance: "Derived from branch gateEdit and step ruleCheck, with the budget rule of branch ruleCheckFails."
 assigned_agent: python-coder
-estimated_complexity: M
-declared_files:
-  - path: kernel/graphs/plan_feature_gates.py
-    state: to_be_created
-it_requirements:
-  - "The person's edit count and the rule-check repair rounds must be two separate counters on the stage's run state; no code path may increment one when the other's event happens."
-  - "The edit budget must be read from configuration, never from a constant in graph code; the repair-round limit is limits.max_rule_check_repairs (ACD-2600a-3-ii)."
-  - "Each repair round must be recorded with the rule-check finding it answered and what was changed, and that list must be part of the gate payload the person sees."
-  - "An edit must re-run the authoring step fresh from the recorded state plus the feedback (DK-900d-3); this AC adds only the two counters and must not change how the redraft is produced."
-  - "Counters must survive a pause and resume because they live in the checkpointed run state, never in process memory."
-test_intent:
-  - clause: the business analyst drafts the stage again with that feedback
-    needs_test: true
-    reason: The feedback must reach the redraft invocation, which a dropped field in the assignment would lose.
-  - clause: the stage shows 1 edit used of 1
-    needs_test: true
-    reason: The edit counter is computed state that a missing increment would leave at zero.
-  - clause: the business-analyst gate asks the person again
-    needs_test: true
-    reason: The edge after a redraft must return to the same gate, which wrong routing would skip.
-  - clause: the gate lists 1 repair round, naming the finding and what was changed
-    needs_test: true
-    reason: The repair list is built from the rule-check report and the redraft, and a missing mapping would show an empty list.
-  - clause: the stage shows 0 edits used of 1
-    needs_test: true
-    reason: A repair that bumps the edit counter is the JS defect (approve converted into edit) this clause guards against.
-  - clause: edit is still offered at the gate
-    needs_test: true
-    reason: The gate's offered options depend on the edit counter and would drop edit if a repair were miscounted.
-  - clause: a repair round still runs for those findings
-    needs_test: true
-    reason: A used-up edit must not block the repair loop, which a shared counter would do.
-  - clause: the gate lists that repair round separately from the person's edit
-    needs_test: true
-    reason: The payload must keep the two lists apart, which a merged list would break.
+estimated_complexity: S
 delivers_to: null
 expects_from: null
-test_spec:
-  - name: test_redraft_reaches_the_business_analyst_with_the_feedback
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The edit feedback typed at the gate appears in the redraft invocation given to the business-analyst step."
-    proves_clause: "the business analyst drafts the stage again with that feedback"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_edit_counter_shows_one_used_of_one_after_an_edit
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "After one edit answer the stage state reports edits used 1 of 1."
-    proves_clause: "the stage shows 1 edit used of 1"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_gate_asks_again_after_the_redraft
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "After the redraft the run waits at the same business-analyst gate again."
-    proves_clause: "the business-analyst gate asks the person again"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_gate_lists_one_repair_round_with_finding_and_change
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "With one failed rule check repaired before the gate, the gate payload lists 1 repair round naming the finding and what the redraft changed."
-    proves_clause: "the gate lists 1 repair round, naming the finding and what was changed"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_repair_round_leaves_the_edit_counter_at_zero_of_one
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "A repair round alone leaves the stage showing 0 edits used of 1."
-    proves_clause: "the stage shows 0 edits used of 1"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_edit_is_still_offered_after_a_repair_round
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The gate option list after a repair round still contains edit."
-    proves_clause: "edit is still offered at the gate"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_repair_round_runs_even_when_the_edit_is_used_up
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "With the one edit already used, a failed rule check on the redraft still triggers a repair round."
-    proves_clause: "a repair round still runs for those findings"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_repair_round_is_listed_apart_from_the_persons_edit
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The gate payload carries the repair rounds and the person's edits as two separate lists."
-    proves_clause: "the gate lists that repair round separately from the person's edit"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_redraft_loop_is_reachable_through_a_real_graph_run_with_the_scripted_provider
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Drive the plan-feature graph as a subprocess with the scripted provider to the business-analyst gate, answer edit with feedback, and see the gate asked again with edits used 1 of 1 and exit code 0."
-    proves_clause: "the business-analyst gate asks the person again"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/plan_feature_gates.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): edits and the run's own give-backs are already two separate per-stage counters, an edit redrafts with the feedback and returns to the same gate (DK-900d-3, DK-900d-2-iv). Criteria now state only the gap: the gate shows edits used of the limit and lists the repair rounds with their findings. IT-PO fields derived from the old criteria removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by:
   - ACD-2600a-3-i
@@ -188,27 +53,28 @@ risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
-  FLOW: branch gateEdit (scenario "the author's attempt count and the stage's edits
-  used each go up by one, the same gate asks again, and no rule-check repair is counted
-  against that budget"), step ruleCheck (the run continues only on a passed verdict),
-  branch ruleCheckFails (repairs listed on the stage without touching the edit budget).
+  BASELINE (built, main 07bdb8da8). The person's edits are counted per stage in
+  hand_backs (gate_steps.py:62-64, 91-97) against the configured edit limit
+  (gate_steps.py:67-71, load_edit_limit); an edit redrafts fresh with the feedback and
+  the run waits at the same gate again
+  (edit/test_dk_900d_3_edit_at_gate.py::test_run_waits_at_the_same_ba_gate_with_the_revised_draft).
+  The run's own give-backs after a refused check are counted per stage in given_back,
+  a separate counter (drive.py:133-151), and every refused attempt is recorded with its
+  findings (gives_back/test_dk_900d_2_iv_gives_back.py::test_every_refused_attempt_is_recorded_with_its_findings).
+  So "neither uses up the other" is built.
 
-  SOURCE: ACD-2600a notes, decision 11 item 3 and G5 (decision 26): separate one-time
-  budgets. JS evidence: MAX_EDIT_RETRIES = 1 (plan-feature.js:54); a failed rule check
-  converts approve into edit (:2570).
+  GAP. The gate question lists the stage, the draft folder and the files only
+  (gate_steps.py:45-59): it shows neither how many edits are used of the limit nor the
+  repair rounds the run made before the gate and the findings they answered.
 
-  DK-900d-3 (cited): an edit runs the authoring step again fresh from the recorded
-  state plus the feedback. This AC adds only the two counters.
+  DECISION. User, 2026-12-31: keep the failure gate (ADR-084 §9.3). How many repair
+  rounds run and what happens when they run out is DK-900d-1-i (see ACD-2600a-3-ii);
+  this record only makes the rounds visible at the gate. The finding text and ids are
+  illustrative.
 
-  TECHNICAL READING. Counters on the stage: edits_used and repairs (each repair round
-  with finding + change). The edit budget comes from configuration, not a graph
-  constant. The number of repair rounds is configurable too, default 1 (decision 40;
-  proposed key limits.max_rule_check_repairs beside limits.max_retries in
-  config/kernel_config.default.json, see ACD-2600a-3-ii). "attempt count goes up by
-  one" in the flow scenario is the author node's attempt (BO-4600e attempt folders);
-  not restated here.
-
-  EDGE CASES: budget used up = ACD-2600a-3-i; repair rounds used up = ACD-2600a-3-ii.
+  IT-PO re-enrichment required: it_requirements, declared_files, test_intent and the
+  test design of the 2026-12-23 version targeted kernel/graphs/plan_feature_gates.py,
+  which was never created; the built code is kernel/graphs/planning/.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: gateEdit
@@ -222,12 +88,13 @@ product_truth:
     source: real
     asof: '2026-12-21'
   - flow: leafcutter/plan-a-feature-langgraph
-    node: ruleCheck
-    node_kind: step
+    node: ruleCheckFails
+    node_kind: branch
     flow_kind: user
     screen: null
     mock_data: leafcutter/plan-feature-runs
     entities:
+      - PlanningRun
       - PlanningStage
     source: real
-    asof: '2026-12-21'
+    asof: '2026-12-31'

@@ -1,5 +1,5 @@
 id: ACD-2600a-1
-title: "Nothing is approved at the final gate until the person approves the whole set with a valid priority"
+title: "The final gate names a refused priority, offers defer, and shows held criteria before the person approves"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -7,47 +7,33 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Scenario: Approving with a valid priority releases the set
-    Given planning run pf-20261025-7c1e waits at the final gate with the drafted criteria ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2 and a preview of what approval will release
-    When the person answers approve with priority high
-    Then the answer is accepted
-    And ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2 become approved with priority high
-    And every approved criterion is read back and shows approved with priority high
-    And the run goes on to delivery
-
-  Scenario: Approving without a priority keeps the gate open
-    Given planning run pf-20261025-7c1e waits at the final gate
-    When the person answers approve without a priority
-    Then no criterion becomes approved
-    And the final gate asks again, offering the priorities critical, high, medium and low
-    And the run is still waiting for a person at the final gate
-
   Scenario: An invalid priority is refused by name
-    Given planning run pf-20261025-7c1e waits at the final gate
+    Given planning run pf-20261025-7c1e waits at its final gate with the drafted criteria ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2
     When the person answers approve with priority "urgent"
-    Then the answer is refused with a reason naming "urgent" and the allowed priorities critical, high, medium and low
+    Then the answer is refused with a reason that names "urgent" and the allowed priorities critical, high, medium and low
     And no criterion becomes approved and no commit is made
     And the run is still waiting for a person at the final gate
 
   Scenario: Deferring keeps the run waiting, never completed
-    Given planning run pf-20261025-7c1e waits at the final gate
+    Given planning run pf-20261025-7c1e waits at its final gate
     When the person answers defer
-    Then the run's state is waiting for a person at the final gate, not completed
-    And no criterion becomes approved
+    Then the answer is accepted and recorded as defer
+    And the run's state is waiting for a person at the final gate, not completed and not cancelled
+    And no criterion becomes approved and no commit is made
     And a later answer approve with priority medium at the same gate is accepted
 
-  Scenario: Held criteria are shown apart and cannot be approved
-    Given ACD-3200a-2 is held back by an approval rule with the reason "reference file pending"
-    When the final gate is shown
-    Then ACD-3200a-2 is listed separately with the reason "reference file pending" and with no approve choice of its own
-    And when the person answers approve with priority high, only ACD-3200, ACD-3200a and ACD-3200a-1 become approved
-    And ACD-3200a-2 is listed in the approval's result as held with the reason "reference file pending"
+  Scenario: Held criteria are shown apart before the person approves
+    Given the approval rule holds ACD-3200a-2 back with the reason "reference file pending"
+    When the final gate of planning run pf-20261025-7c1e is shown, before any answer
+    Then the question lists ACD-3200, ACD-3200a and ACD-3200a-1 as the criteria approval releases
+    And it lists ACD-3200a-2 separately as held, with the reason "reference file pending"
 depends_on:
   - ACD-2600a
+  - DK-900d-2
   - DK-900f-1
   - DK-900f-5
 doc_links:
@@ -60,236 +46,15 @@ doc_links:
     status: exists
     relevance: "Section 5.2: every gate behaviour of the JS route is carried over; the final-gate parity rules come from it."
 assigned_agent: python-coder
-estimated_complexity: M
-declared_files:
-  - path: kernel/graphs/plan_feature_gates.py
-    state: to_be_created
-  - path: kernel/graphs/plan_feature_steps.py
-    state: to_be_created
-it_requirements:
-  - "The preview and the approval must both come from the approve_acs.py step (dry run for the preview, a real run on the released ids for the approval), run as an argv subprocess; the graph never writes readiness or priority into a record itself."
-  - "The graph must branch on the approve step's typed JSON report (approved list, held list with id, file and reason, failed list), never on its message text (ADR-084 section 9.2)."
-  - "The allowed priorities must be read from the AC-store vocabulary (the same set approve_acs.py accepts), not from a list kept in graph code."
-  - "Held records and their reasons must come from the approval rule's hold_reason vocabulary as reported by the preview; the graph must not compute its own hold rules."
-  - "Every gate answer, including defer and an approve without or with an invalid priority, must pass the shared interaction core (kernel/interaction/core.py, DK-900f-5); the gate node only maps an accepted answer to the next edge."
-  - "A deferred or re-asked final gate must leave the run in the kernel's existing RunStatus.WAITING_HUMAN; no new RunStatus value is added (ADR-084 section 9.7)."
-  - "A refused or incomplete answer must write nothing: no record, no commit and no checkpoint change other than the ledger entry the interaction core records."
-  - "Every scenario must be testable with the scripted provider and a temporary AC store, with no live model and no network."
-test_intent:
-  - clause: the answer is accepted
-    needs_test: true
-    reason: Acceptance depends on the priority check passing, which a wrong validation would silently refuse.
-  - clause: ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2 become approved with priority high
-    needs_test: true
-    reason: The release writes readiness and priority to exactly the drafted records, and a wrong id set would approve too much or too little.
-  - clause: every approved criterion is read back and shows approved with priority high
-    needs_test: true
-    reason: The read-back is the proof the write landed, and skipping it would let a lost write pass unnoticed.
-  - clause: the run goes on to delivery
-    needs_test: true
-    reason: The edge after a successful approval is routing logic that could point at the wrong node.
-  - clause: no criterion becomes approved
-    needs_test: true
-    reason: An approve without a priority or a defer must write nothing, and only reading the records after the answer shows that.
-  - clause: the final gate asks again, offering the priorities critical, high, medium and low
-    needs_test: true
-    reason: Re-asking with the allowed priorities is computed gate behaviour that the JS route had and parity requires.
-  - clause: the run is still waiting for a person at the final gate
-    needs_test: true
-    reason: The run status after a refused answer is state a wrong edge would change to completed or failed.
-  - clause: the answer is refused with a reason naming "urgent" and the allowed priorities critical, high, medium and low
-    needs_test: true
-    reason: The refusal text is built from the rejected value and the vocabulary, so a wrong vocabulary source shows in the message.
-  - clause: no criterion becomes approved and no commit is made
-    needs_test: true
-    reason: A refused priority must leave both the store and the branch untouched, which only an after-state check proves.
-  - clause: the run's state is waiting for a person at the final gate, not completed
-    needs_test: true
-    reason: The JS route once treated defer as completion, so the state after defer is the regression to guard.
-  - clause: a later answer approve with priority medium at the same gate is accepted
-    needs_test: true
-    reason: A deferred gate must still be answerable, which a closed interrupt would break.
-  - clause: ACD-3200a-2 is listed separately with the reason "reference file pending" and with no approve choice of its own
-    needs_test: true
-    reason: Splitting released from held records in the gate payload is computed from the preview and could merge them.
-  - clause: when the person answers approve with priority high, only ACD-3200, ACD-3200a and ACD-3200a-1 become approved
-    needs_test: true
-    reason: Approving a held record is the defect this clause forbids, and only the after-state of the store shows it.
-  - clause: ACD-3200a-2 is listed in the approval's result as held with the reason "reference file pending"
-    needs_test: true
-    reason: The held list in the result is read from the approve report and a wrong mapping would drop it.
-delivers_to:
-  agent: python-coder
-  contract: "Approval outcome kept in run state for the approveAcs node: {approved: [ac_id], held: [{id: str, file: str (repo-relative path), reason: str (HOLD_REASONS member)}], failed: [{id: str, file: str, reason: str}], priority: str}, taken verbatim from approve_acs.py --json; ACD-2600c-2 branches on failed being non-empty."
+estimated_complexity: S
+delivers_to: null
 expects_from: null
-test_spec:
-  - name: test_approve_with_valid_priority_is_accepted
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "At the final gate the answer approve with priority high passes the interaction core and is accepted."
-    proves_clause: "the answer is accepted"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_released_set_becomes_approved_with_the_priority
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "After approve with priority high the four drafted records in a temporary AC store read readiness approved and priority high, and no other record changes."
-    proves_clause: "ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2 become approved with priority high"
-    code_file: kernel/graphs/plan_feature_steps.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_every_approved_record_is_read_back_as_approved
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The read-back reports each released id approved with priority high; a write that is lost between approve_acs.py and the read-back is reported, not passed."
-    proves_clause: "every approved criterion is read back and shows approved with priority high"
-    code_file: kernel/graphs/plan_feature_steps.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_run_goes_on_to_delivery_after_a_successful_approval
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "After the accepted approval the next node reached is the delivery node of the route."
-    proves_clause: "the run goes on to delivery"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_approve_without_priority_leaves_every_record_unapproved
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "Approve with no priority, or with an invalid one, writes nothing: every drafted record is read after the answer and none is approved. The gate allows the release only when a priority is present, it is in the vocabulary and the record is not held."
-    proves_clause: "no criterion becomes approved"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "drop the priority-present condition"
-      - "drop the priority-in-vocabulary condition"
-      - "drop the not-held condition"
-      - "the gate always allows"
-  - name: test_missing_priority_asks_again_with_the_four_priorities
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The re-asked final gate offers critical, high, medium and low, read from the AC-store vocabulary."
-    proves_clause: "the final gate asks again, offering the priorities critical, high, medium and low"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_run_still_waits_at_the_final_gate_after_a_refused_answer
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "After approve without a priority the run status is WAITING_HUMAN at the final gate, not completed or failed."
-    proves_clause: "the run is still waiting for a person at the final gate"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_invalid_priority_is_refused_naming_it_and_the_vocabulary
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "Approve with priority urgent is refused with a reason that names urgent and lists critical, high, medium and low."
-    proves_clause: "the answer is refused with a reason naming \"urgent\" and the allowed priorities critical, high, medium and low"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_refused_priority_changes_neither_store_nor_branch
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "After the refusal of urgent the AC records are byte-identical to before and the git branch has no new commit."
-    proves_clause: "no criterion becomes approved and no commit is made"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_defer_keeps_the_run_waiting_not_completed
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "After the answer defer the run status is WAITING_HUMAN at the final gate and not completed."
-    proves_clause: "the run's state is waiting for a person at the final gate, not completed"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_deferred_gate_still_accepts_a_later_approve
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "After defer, approve with priority medium at the same gate is accepted and releases the set."
-    proves_clause: "a later answer approve with priority medium at the same gate is accepted"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_held_record_is_listed_apart_with_its_reason_and_no_approve_choice
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "With ACD-3200a-2 held for reference file pending, the gate payload lists it in a separate held list with that reason and offers no approve choice for it."
-    proves_clause: "ACD-3200a-2 is listed separately with the reason \"reference file pending\" and with no approve choice of its own"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_only_the_released_records_become_approved_when_one_is_held
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "After approve with priority high, the store shows ACD-3200, ACD-3200a and ACD-3200a-1 approved and ACD-3200a-2 unchanged."
-    proves_clause: "when the person answers approve with priority high, only ACD-3200, ACD-3200a and ACD-3200a-1 become approved"
-    code_file: kernel/graphs/plan_feature_steps.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_held_record_is_listed_in_the_approval_result_with_its_reason
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The approval outcome in run state lists ACD-3200a-2 under held with the reason reference file pending, taken from the approve_acs.py JSON report."
-    proves_clause: "ACD-3200a-2 is listed in the approval's result as held with the reason \"reference file pending\""
-    code_file: kernel/graphs/plan_feature_steps.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_final_gate_is_reachable_through_a_real_graph_run_with_the_scripted_provider
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Start a real compiled plan-feature graph through the run command as a subprocess with the scripted provider to the final gate, answer approve with priority high through the answer command, and see the records approved and the exit code 0."
-    proves_clause: "the answer is accepted"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/plan_feature_gates.py
-  - kernel/graphs/plan_feature_steps.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): approve with a valid priority, approve without a priority, and held records in the outcome are built (DK-900d-2); criteria now state only the gaps (refusal naming the rejected priority, defer, held shown before approval). Delivery after approval moved out (ACD-2600e-1). IT-PO fields derived from the old criteria removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -298,26 +63,31 @@ risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
-  FLOW: step finalGate (scenario "held criteria ... approve with a valid priority ...
-  defer keeps the run waiting ..."), step approveAcs (scenario "released records become
-  approved with that priority, held records are listed with their reason, and every
-  written record is read back"). The read-back FAILURE path is ACD-2600c-2.
+  BASELINE (built, main 07bdb8da8). The final gate is gate_test_design
+  (kernel/graphs/planning/graph.py:61-79; approve_acs runs after the gate,
+  save_steps.py:118-131). Built and tested, not restated: approve with a valid priority
+  completes the run with that priority
+  (answer/test_dk_900d_2_continuation.py::test_approving_the_final_gate_with_a_priority_completes_the_run_with_that_priority);
+  approve without a priority is refused and the gate stays open
+  (answer/test_dk_900d_2_refusals.py::test_the_final_gate_refuses_an_answer_it_cannot_apply_and_says_how_to_answer);
+  held records are named in the run's outcome after approval
+  (review/test_review_reporting.py::test_held_records_are_named_in_the_outcome_and_the_runs_reason;
+  PlanningOutcome.held, request.py:99-107). Covered by DK-900d-2.
 
-  SOURCE: ACD-2600a notes, decision 11 items 1 and 2 (JS parity). Edit and cancel at the
-  final gate are not restated here: edit is ACD-2600a-3, cancel is ACD-2600a-2.
+  GAP. (1) The refusal text is the same for a missing and for an invalid priority and
+  does not name the rejected value (gate_steps.py:161-166). (2) The gates offer only
+  approve / edit-or-redraft / cancel (routing.py:94-104); there is no defer answer.
+  (3) Held records are known only after approve_acs runs, behind the gate; the question
+  lists the ids approval touches but not which are held (gate_steps.py:45-59).
 
-  TECHNICAL READING. The preview is approve_acs.py --dry-run; approval runs
-  approve_acs.py on the released ids (readiness approved + priority). "Held" = the
-  approval rule's hold_reason (closed HOLD_REASONS vocabulary); "reference file
-  pending" is one real value. Defer = the gate's interrupt() stays open, run status
-  waiting for a person (not completed). Answers pass the shared interaction core
-  (DK-900f-5): an answer naming a choice the gate does not offer is DK-900f-5-iv's,
-  not restated. Example run id and criteria ids come from mock dataset
-  leafcutter/plan-feature-runs (record pf-20261025-7c1e).
+  DECISION. User, 2026-12-31: PARTLY records state only the missing part. Defer is
+  JS parity decision 11 item 1 (ACD-2600a notes). The read-back of approved records is
+  ACD-2600c-2; delivery after approval is ACD-2600e-1.
 
-  PRODUCT_TRUTH is generated (2026-12-22) by generate_product_truth.py from the
-  implements of flow nodes finalGate and approveAcs
-  (KI-ACD-20261222-plan-feature-leaves-acs-unlinked-to-their-flow).
+  IT-PO re-enrichment required: it_requirements, declared_files, test_intent and the
+  test design of the 2026-12-23 version targeted kernel/graphs/plan_feature_gates.py and
+  plan_feature_steps.py, which were never created; the built code is
+  kernel/graphs/planning/.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: approveAcs

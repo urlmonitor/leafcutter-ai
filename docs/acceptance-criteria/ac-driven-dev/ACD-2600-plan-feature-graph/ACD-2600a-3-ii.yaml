@@ -4,7 +4,7 @@ component: ac-driven-dev
 components:
   - ac_driven_dev
 level: L3
-status: active
+status: superseded_by
 req_status: draft
 work_status: todo
 readiness: reviewed
@@ -236,8 +236,11 @@ file_findings_opened_files:
   - config/kernel_config.schema.json
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
-superseded_by: null
+amended_by:
+  - reason: "Superseded by DK-900d-1-i (approved, todo), which states the same behaviour: a configured number of repair rounds (default 1, 0 = none) with the check result as feedback, then a failure gate that keeps and shows the drafts and offers retry, redraft and cancel but not approve (ADR-084 §9.3). User decision 2026-12-31: keep the failure gate; where ours equals the DK record, keep the DK record. The change to the built behaviour it implies: today the run gives refused drafts back at most GIVE_BACKS = 2 times per stage (kernel/graphs/planning/drive.py:39, DK-900d-2-iv done) and then stops restartably; DK-900d-1-i replaces that fixed count and stop. Built already, not carried over: the check refuses a report that checked zero records (checks/scripts.py:85-93) and repairs never touch the person's edit counter (drive.py:133-151 vs gate_steps.py:91-97). Listing the repair rounds at the gate stays in ACD-2600a-3."
+    date: '2026-12-31'
+    by: business-analyst
+superseded_by: DK-900d-1-i
 covered_by: []
 implemented_by: []
 change_target:
@@ -275,25 +278,3 @@ notes: |
   that no model step repairs the draft. This AC (flow + ADR-084 9.3 + decision 40) has
   configurable model repair rounds and then the failure gate. The DK-900d-1-i change is
   listed in the decisions file as still needing an owner.
-product_truth:
-  - flow: leafcutter/plan-a-feature-langgraph
-    node: ruleCheck
-    node_kind: step
-    flow_kind: user
-    screen: null
-    mock_data: leafcutter/plan-feature-runs
-    entities:
-      - PlanningStage
-    source: real
-    asof: '2026-12-22'
-  - flow: leafcutter/plan-a-feature-langgraph
-    node: ruleCheckFails
-    node_kind: branch
-    flow_kind: user
-    screen: null
-    mock_data: leafcutter/plan-feature-runs
-    entities:
-      - PlanningRun
-      - PlanningStage
-    source: real
-    asof: '2026-12-22'

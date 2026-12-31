@@ -103,7 +103,10 @@ file_findings: []
 file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: 'Checked against the built planning graph (main 07bdb8da8, user decision 2026-12-31 item 5). The behaviour is built (routing.py ROUTES technical = itpo, test_design; planning_stages adds the business analyst when the classification calls for a flow; assignments.py handed_ids gives the IT PO only the leaf ids triage named), tested by test_dk_900d_1_routes.py::test_the_stages_follow_the_route_and_the_classification, which covers DK-900d-1. Not superseded: no DK record''s criteria state the technical route, so no single successor covers it. Kept unchanged; criteria not changed, readiness kept. See notes.'
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -122,6 +125,21 @@ notes: |
 
   PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node
   technicalRoute.
+
+  BASELINE (built, main 07bdb8da8; 2026-12-31). Both scenarios are built:
+  kernel/graphs/planning/routing.py ROUTES["technical"] = ("itpo", "test_design") and
+  planning_stages() puts "ba" before them when the classification calls for a flow (the
+  flow stage then runs and is approved earlier in the same run, which answers the OPEN
+  point above); assignments.py handed_ids() hands the IT PO only the leaf records of
+  triage's existing_acs. Test: tests/kernel/integration/planning_run/test_dk_900d_1_routes.py
+  ::test_the_stages_follow_the_route_and_the_classification (covers DK-900d-1) proves the
+  stage order; the IT PO's scope being exactly the named ids is read from the code, and no
+  test was found that asserts it.
+  No DK record states the technical route in its criteria, so this record is kept rather
+  than superseded. What is left is proof bookkeeping, not behaviour: a test tagged for this
+  record (or a user decision to supersede it by DK-900d-1). The declared_files and
+  test_spec entries still point at kernel/graphs/plan_feature.py as to be created and at
+  test_cancel.py; IT-PO to re-point them at kernel/graphs/planning/ and the routes test.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: technicalRoute

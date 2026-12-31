@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -20,6 +20,8 @@ criteria: |
   When anyone reads the status of each run through the run command,
   Then the pending question of pf-20261025-b402 lists those two paths, in that order, exactly as
     the gate named them,
+  And the paths are a list of their own beside the question text, so a reader gets them without
+    reading them out of the text,
   And the pending question of pf-20261025-7a52 lists an empty set of paths,
   And the question text and the offered choices of both questions are the same as the gate
     recorded them.
@@ -150,6 +152,10 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Kept as the gap (user decision 2026-12-31). On main the planning gates name their files only inside the question text (planning/gate_steps.py _question(), sorted), and the shared question shape (kernel/contracts/interaction.py HumanQuestion) has no paths field, so status carries none. One clause added: the paths are a list of their own beside the text, which the built prose does not meet. Readiness back to draft; test_intent must gain that clause.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -158,6 +164,14 @@ change_target:
   - schema
 risk_surface: contract_boundary
 notes: |
+  RE-PLAN AGAINST MAIN (business-analyst, 2026-12-31).
+  - BASELINE BUILT: planning gates list their files in the question text; PlanningGate.paths
+    (planning/request.py) holds them inside the route; kernel/interaction/core.py and
+    kernel/graphs/run_control.py now exist (DK-900f-5, DK-900e-2), so two declared_files entries
+    marked to_be_created already exist (validator report; IT-PO to update).
+  - GAP: a typed artifact_paths on the shared question and in the status answer, in the gate's own
+    order (the text today sorts them).
+
   FOR IT-PO (business-analyst, 2026-12-22).
   - Decision 8: the question type gains artifact_paths (and per-gate options). DK-900 has no
     artifact_paths field; this AC adds it to the shared question shape in

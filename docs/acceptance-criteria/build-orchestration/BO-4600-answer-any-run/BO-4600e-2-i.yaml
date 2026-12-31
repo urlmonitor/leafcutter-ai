@@ -8,19 +8,23 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given planning run pf-20261222-c5b1's saved state says author-ba is on attempt 1,
-  And author-ba's attempt 1 and attempt 2 folders both exist on disk and neither holds a
+  Given build run gr-build-0311's saved state says its step implement is on attempt 1,
+  And the run's draft folders for implement hold attempt 1 and attempt 2 and neither holds a
     completion marker, because the process died a second time during attempt 2 before its state
     was saved,
   When the run is resumed by its run id,
-  Then the business-analyst agent runs as attempt 3, with its output in a new attempt 3 folder,
-  And the files in the attempt 1 and attempt 2 folders are left as they were.
+  Then the coder runs as attempt 3, with its drafts in a new attempt 3 folder,
+  And the run records attempt 3 for implement,
+  And the files in the attempt 1 and attempt 2 folders are left exactly as they were,
+  And for planning run pf-20261222-c5b1 in the same situation at author-ba, the attempt number
+    the run records for author-ba equals the number of the folder its output went into.
 depends_on:
   - BO-4600e-2
+  - DK-900f-2
 doc_links:
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
@@ -92,12 +96,26 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Reworded to the gap against main (2026-12-31). Its parent BO-4600e-2 is superseded by DK-900f-2, which built crash adoption; the attempt number on resume is not built. The build route takes the attempt from saved state and merges a new attempt into an existing attempt folder; the planning route picks the first free folder on disk but records the attempt from saved state, so the two can differ. Example moved to the build route, planning case added, DK-900f-2 added to depends_on, readiness back to draft.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
 notes: |
+  RE-PLAN AGAINST MAIN (business-analyst, 2026-12-31).
+  - Parent BO-4600e-2 is retired (superseded by DK-900f-2); this L3 stays under it because its id
+    fixes its parent, and now depends on DK-900f-2 directly.
+  - Verified in code on main @ 07bdb8da8: build_run/models.py draft_of() and _collect() use the
+    attempt passed from state and copy into drafts/<node>/attempt-<n> with dirs_exist_ok, so a
+    repeated number merges into an earlier attempt's folder; planning/models.py _output_dir()
+    picks the first free attempt-<n> on disk while the recorded attempt comes from state.
+  - PREREQUISITE: DK-1100 (in progress in the migration session, not on main yet): the try number
+    and continuation passed to the runner. No depends_on is set until its ids are on main.
+
   FOR IT-PO (business-analyst, 2026-12-22).
   - Own test: an implementation that takes the attempt number from the checkpoint passes
     BO-4600e-2 (state and disk agree there) and here writes into the existing attempt 2 folder,

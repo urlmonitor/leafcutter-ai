@@ -1,5 +1,5 @@
 id: ACD-2600d-2-i
-title: "Requirements from a cited flow, or from a flow another stage wrote, are linked even when the flow stage never ran"
+title: "Requirements from a flow named in the request, cited, or saved by another stage are linked even when the flow stage never ran"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,20 +8,25 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Scenario: A flow written by the mock-data stage
-    Given the mock-data stage of a planning run wrote flow leafcutter/standalone-build-pair and the flow stage did not run
-    When the business analyst runs and its criteria are committed
-    Then the business analyst was given leafcutter/standalone-build-pair
-    And each committed criterion derived from it is linked to the node it came from
+  Scenario: A flow saved by the mock-data stage
+    Given the mock-data stage of a planning run saved flow leafcutter/standalone-build-pair and the flow stage did not run
+    And the business analyst was given leafcutter/standalone-build-pair and drafted ACD-3200a-1 from its node build
+    When the business-analyst gate is shown
+    Then node build of leafcutter/standalone-build-pair lists ACD-3200a-1 in the gate's files
+
+  Scenario: A flow named in the request that no stage wrote
+    Given the request named flow leafcutter/generate-product-truth with node regenerate, no stage of the run wrote a flow, and the business analyst drafted ACD-3200a-2 from node regenerate
+    When the business-analyst gate is shown
+    Then node regenerate of leafcutter/generate-product-truth lists ACD-3200a-2 in the gate's files
 
   Scenario: A cited flow that no stage wrote
-    Given a planning run whose flow relation is cite with reference flow leafcutter/generate-product-truth, and no stage of the run wrote a flow
-    When the business analyst's criteria are committed
-    Then each committed criterion derived from it is linked to the cited node it came from
+    Given the run's flow relation is cite with reference flow leafcutter/generate-product-truth and node regenerate, and the business analyst drafted ACD-3200a-3 from node regenerate
+    When the business-analyst gate is shown
+    Then node regenerate of leafcutter/generate-product-truth lists ACD-3200a-3 in the gate's files
 depends_on:
   - ACD-2600d-2
 doc_links:
@@ -31,86 +36,14 @@ doc_links:
     relevance: "Derived from the trigger clause of branch reconcileFlowLinks."
 assigned_agent: python-coder
 estimated_complexity: S
-declared_files:
-  - path: kernel/graphs/plan_feature_flows.py
-    state: to_be_created
-it_requirements:
-  - "The reconciliation trigger must be 'flow_ids is non-empty', where flow_ids gains a flow whenever any stage writes a .flow.json or the relation is cite; it must never key on which design stage ran (the JS ptFlowProduced defect)."
-  - "A flow file written by a stage other than the flow stage must be detected from that stage's applied proposal batch (the paths ACS-1900's apply step reports), not by scanning the workspace."
-  - "The analyst's assignment must include every flow in flow_ids, so a flow written by the mock-data stage reaches the analyst."
-test_intent:
-  - clause: the business analyst was given leafcutter/standalone-build-pair
-    needs_test: true
-    reason: A flow written by the mock-data stage never reached the analyst in the DK-700a-5 run, which is the first symptom of the KI.
-  - clause: each committed criterion derived from it is linked to the node it came from
-    needs_test: true
-    reason: Links must be written although the flow stage never ran, which a trigger keyed on the flow stage would skip.
-  - clause: each committed criterion derived from it is linked to the cited node it came from
-    needs_test: true
-    reason: A cited flow that no stage wrote lost its back-links in the UXP-590 run, the second symptom of the KI.
 delivers_to: null
 expects_from: null
-test_spec:
-  - name: test_analyst_is_given_the_flow_written_by_the_mock_data_stage
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "A flow written by the mock-data stage reaches the business-analyst assignment although the flow stage never ran (guards the known issue seen in the DK-700a-5 run)."
-    proves_clause: "the business analyst was given leafcutter/standalone-build-pair"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "revert the fix"
-      - "key the flow hand-over on the flow stage only"
-  - name: test_criteria_are_linked_to_the_node_they_came_from_without_a_flow_stage
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "Each committed criterion derived from the flow written outside the flow stage carries a link to its node."
-    proves_clause: "each committed criterion derived from it is linked to the node it came from"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "revert the fix"
-      - "write links only when the flow stage ran"
-  - name: test_criteria_are_linked_to_the_cited_node_when_no_stage_wrote_the_flow
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "For a cited flow that no stage wrote, each committed criterion is linked to the cited node it came from (guards the back-links lost in the UXP-590 run)."
-    proves_clause: "each committed criterion derived from it is linked to the cited node it came from"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "revert the fix"
-      - "write links only for flows written in the run"
-  - name: test_flow_hand_over_is_reachable_through_a_real_graph_run_with_the_scripted_provider
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Drive the plan-feature graph as a subprocess with a mock-data-only flow write and read the analyst assignment and the links, exit code 0."
-    proves_clause: "the business analyst was given leafcutter/standalone-build-pair"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/plan_feature_flows.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the hand-over of a flow saved by any stage is built (the analyst takes any saved flow file), so it moved to a precondition; the gap is the link written for every way a flow reaches the analyst, now including a flow named in the request (user decision 2026-12-31). Detection through ACS-1900's apply step dropped (ACS-1900 retired). Stale IT-PO and test-design fields removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -119,16 +52,25 @@ risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
-  Regression for KI-ACD-20261222-plan-feature-leaves-acs-unlinked-to-their-flow, both
-  symptoms: (1) DK-700a-5 run, flow written in the MOCK-DATA stage
-  (standalone-build-pair.flow.json, 3ad070a2d) never reached the BA; (2) UXP-590 run,
-  existing flow generate-product-truth cited, back-links dropped. The JS trigger was
-  "the flow stage ran" (ptFlowProduced, plan-feature.js:2113, :2165, :2292, :2615); the
-  graph trigger is "any stage wrote a .flow.json or flow_relation is cite" (ACD-2600d
-  notes item 1). Own test because the obvious implementation keys on the flow stage.
+  BASELINE (built, main 07bdb8da8). The analyst gets the first flow file among the run's
+  saved artifacts, whichever stage saved it, else the flow named in the request
+  (kernel/graphs/planning/assignments.py:26-29, :70-71; save_steps.py:189-190 records
+  every saved path). No test drives a flow saved by the mock-data stage. No stage writes
+  links (see ACD-2600d-2).
 
-  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow node
-  reconcileFlowLinks.
+  GAP. The write-back of ACD-2600d-2 must fire whenever the analyst was given a flow,
+  however it entered the run, never keyed on which design stage ran (the JS
+  ptFlowProduced defect, plan-feature.js:2113, :2165, :2292, :2615). Regression for
+  KI-ACD-20261222-plan-feature-leaves-acs-unlinked-to-their-flow, both symptoms: flow
+  written in the MOCK-DATA stage of the DK-700a-5 run; cited flow generate-product-truth
+  of the UXP-590 run. Node ids "build" and "regenerate" are illustrative.
+
+  USER DECISIONS (2026-12-31): keep flow choice and write-back as a gap; naming the flow
+  in the request stays possible; ACS-1900 retired.
+
+  IT-PO re-enrichment required: declared_files, it_requirements, test_intent and the
+  test design were removed because they targeted kernel/graphs/plan_feature_flows.py and
+  ACS-1900's apply step.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: reconcileFlowLinks

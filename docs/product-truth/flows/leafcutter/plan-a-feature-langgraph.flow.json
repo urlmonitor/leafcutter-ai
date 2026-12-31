@@ -11,7 +11,7 @@
   "status": "active",
   "readiness": "draft",
   "superseded_by": null,
-  "version": 3,
+  "version": 4,
   "shape_version": 2,
   "tags": [
     "ac-driven-dev",
@@ -114,9 +114,7 @@
       ],
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
-      "implements": [
-        "ACD-2600e-1"
-      ]
+      "implements": []
     },
     {
       "id": "startRun",
@@ -750,9 +748,7 @@
       ],
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
-      "implements": [
-        "ACD-2600e-1"
-      ]
+      "implements": []
     },
     {
       "id": "lookupFlows",
@@ -1330,7 +1326,6 @@
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
       "implements": [
-        "ACD-2600b-1",
         "ACD-2600d-1",
         "ACD-2600d-1-v",
         "ACD-2600d-1-vi"
@@ -1511,60 +1506,12 @@
       ]
     },
     {
-      "id": "publishProposals",
-      "label": "Apply the agent's proposals to the workspace",
-      "description": "A shared writer step applies the files an agent proposed in its run output folder to the workspace, so the gate reviews and the commit stages exactly those files.",
-      "agent": "plan-feature graph node calling the one shared apply_proposals step script (decision 7; ACS-1900, not built) with a single JSON answer, for both AC records and product-truth files; the person-approved retire, supersede and amend changes of retireContradicted go through the same step; `runner.run_assignment` only writes the proposal batch to its output_dir through `output.write_batch` and never touches the store or the workspace tree",
-      "actor_kind": "deterministic",
-      "order": 7,
-      "reads": [
-        "PlanningStage"
-      ],
-      "writes": [
-        "PlanningStage"
-      ],
-      "io_contracts": {
-        "missing_bindings": [
-          {
-            "name": "Proposal batch to workspace write",
-            "direction": "both",
-            "reason": "The standalone runner writes an agent's proposals only to the output_dir it was given (output.write_batch) and never writes the AC store or the product-truth tree. Decision 7 of the 2026-12-22 planning round makes one shared apply_proposals step script (ACS-1900, an L0 only) copy a validated batch of AC records and product-truth files into the workspace and answer with one JSON document, but neither its arguments (batch location, target workspace) nor its answer shape (written paths, refusals) exist yet.",
-            "source": "docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md"
-          }
-        ]
-      },
-      "consumes": [],
-      "produces": [],
-      "impl_asof": "2026-12-21",
-      "impl_status": "not_started",
-      "implements": [
-        "ACS-1900a-1",
-        "ACS-1900a-2",
-        "ACS-1900a-3",
-        "ACS-1900b-1",
-        "ACS-1900b-1-i",
-        "ACS-1900b-1-ii",
-        "ACS-1900b-2",
-        "ACS-1900b-2-i",
-        "ACS-1900b-3",
-        "ACS-1900b-3-i",
-        "ACS-1900b-4",
-        "ACS-1900b-4-i",
-        "ACS-1900b-5",
-        "ACS-1900b-5-i",
-        "ACS-1900c-1",
-        "ACS-1900c-2",
-        "ACS-1900c-2-i",
-        "ACS-1900c-3"
-      ]
-    },
-    {
       "id": "ptGate",
       "label": "Review a design artifact",
       "description": "A person reviews the drafted design artifact in Atlas or the terminal and approves it, asks for an edit, or cancels the run.",
       "agent": "human, answering in Atlas or with `leafcutter answer`; the gate node pauses with `interrupt()`, its payload persisted in the run store naming repo paths, and the answer enters through the ledger's one submission entry point and passes `check_submission` before the node resumes",
       "actor_kind": "human",
-      "order": 8,
+      "order": 7,
       "screen": "plan-feature-gate-review",
       "reads": [
         "PlanningStage"
@@ -1765,7 +1712,7 @@
       "description": "After each approval, one shared commit step commits exactly the files that stage produced and nothing else, with a subject naming the stage and the component.",
       "agent": "plan-feature graph node running `templates/scripts/commit_changes.py --message-file F --workspace W --supervised --run <run-id> PATH…` directly as a subprocess (argument list, no shell; not through shell-runner or the commit agent) and branching on the status of its one JSON answer",
       "actor_kind": "deterministic",
-      "order": 9,
+      "order": 8,
       "reads": [
         "GateDecision"
       ],
@@ -1998,8 +1945,7 @@
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
       "implements": [
-        "ACD-2600e-1",
-        "ACS-1900c-1"
+        "ACD-2600c-6"
       ]
     },
     {
@@ -2008,7 +1954,7 @@
       "description": "The product owner agent writes the top-level and feature-level criteria and plans enough feature-level parents that every behaviour criterion to come fits the tree limits.",
       "agent": "product-owner, run in-process by the plan-feature graph through the one-node LangGraph wrapper (`kernel/standalone_agent/graph_node.py` run_via_graph_node, which calls `runner.run_assignment`); provider and model tier come from config; the equivalent manual entry is `leafcutter agent run product-owner --provider P --input FILE --output DIR`. Before anything is written it plans the tree (gap G3): the derived behaviours are placed in planned units under as many feature-level parents, and if needed a new top-level parent, as the ac-tree-split rules and check_ac_limits allow (at most 5 behaviour criteria per feature-level criterion, at most 7 feature-level criteria per top-level criterion), and gatePo shows that split",
       "actor_kind": "llm",
-      "order": 10,
+      "order": 9,
       "reads": [
         "Request",
         "PlanningRun"
@@ -2330,12 +2276,12 @@
       ]
     },
     {
-      "id": "ruleCheck",
-      "label": "Check the criteria against the rules",
-      "description": "After every authoring stage, a script checks the new or changed criteria against the requirement rules and lets the run go on only when the check passes.",
-      "agent": "plan-feature graph node running `scripts/ac_store/requirement_rule_check.py --stage <po|ba|itpo|test-design>` on the stage's records as a subprocess (argument list, no shell) and branching on the verdict of its JSON report; the script exits 0 only when the verdict is passed. It runs after the author node and before that stage's gate. A failed verdict starts the repair loop of ruleCheckFails, bounded by a configured number of rounds (default 1, decision 40), whose rounds are counted in the stage's repairs and never against the person's edit budget (gap G5); an unparseable or error report is an M3 restartable stop (ADR-084 §9.3)",
+      "id": "checkInTrialCopy",
+      "label": "Check the drafts in a trial copy",
+      "description": "After every authoring stage and before its gate, the drafts are checked in a throwaway copy of the project, so nothing in the project changes until the person approves.",
+      "agent": "plan-feature graph node check_<stage> (built, kernel/graphs/planning/checks/): the author's drafts stay in the run's draft folder; the node copies them into a trial copy of the workspace and there runs the record checks, `scripts/ac_store/requirement_rule_check.py --stage <po|ba|itpo|test-design>` for an AC stage, the tree-limit check and, for a design stage, the product-truth generator and validator, each as a subprocess (argument list, no shell), branching on their JSON answers. It replaces the planned shared proposal writer (publishProposals, ACS-1900, retired 2026-12-31): the save later writes exactly the approved bytes. A refused draft goes back to its author by itself (built: a fixed two times, then a restartable stop; planned, user decision 2026-12-31: a configured number of repair rounds, default 1, then the failure gate, see ruleCheckFails); a check that cannot answer is a restartable stop and resume repeats only the check (built)",
       "actor_kind": "deterministic",
-      "order": 11,
+      "order": 10,
       "reads": [
         "PlanningStage"
       ],
@@ -2545,9 +2491,8 @@
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
       "implements": [
-        "ACD-2600a-3",
-        "ACD-2600a-3-ii",
-        "ACD-2600c-3"
+        "ACD-2600d-2",
+        "ACD-2600d-3"
       ]
     },
     {
@@ -2556,7 +2501,7 @@
       "description": "A person reviews the top-level and feature-level criteria together with the planned split of the behaviour criteria under them, and approves, asks for an edit, or cancels.",
       "agent": "human, answering in Atlas or with `leafcutter answer`; the gate node pauses with `interrupt()`, its payload persisted in the run store naming repo paths, and the answer enters through the ledger's one submission entry point and passes `check_submission` before the node resumes",
       "actor_kind": "human",
-      "order": 12,
+      "order": 11,
       "screen": "plan-feature-gate-review",
       "reads": [
         "PlanningStage"
@@ -2786,7 +2731,7 @@
       "description": "The business analyst writes the behaviour criteria one planned unit at a time and names any existing criteria the new behaviour contradicts.",
       "agent": "business-analyst, run in-process by the plan-feature graph through the one-node LangGraph wrapper (`kernel/standalone_agent/graph_node.py` run_via_graph_node, which calls `runner.run_assignment`; the only role the runner admits today, and only a completed result is accepted); provider and model tier come from config; the equivalent manual entry is `leafcutter agent run business-analyst --provider P --input FILE --output DIR`. Fans out once per planned unit (one feature-level parent or one flow slice, gap G4), each unit's reply checked and its written ids recorded. Its input depends on flow_relation (decision 15): none gets no flow; cite gets the reference flow and at least one node; extend or create gets the flow flow-author wrote; with several flows each unit gets its own (flow id, node ids) slice. It treats draft flows as drafts, not as approved. It lists contradicted criteria with a retire, supersede or amend proposal each (gap G6). Failures follow agentRetry, failureGate, restartableStop and interruptedAttempt",
       "actor_kind": "llm",
-      "order": 13,
+      "order": 12,
       "reads": [
         "PlanningRun"
       ],
@@ -3264,7 +3209,7 @@
       "description": "A person reviews the behaviour criteria and each proposed change to a contradicted criterion, and approves, asks for an edit, or cancels the run.",
       "agent": "human, answering in Atlas or with `leafcutter answer`; the gate node pauses with `interrupt()`, its payload persisted in the run store naming repo paths (every unit's written files and each contradiction proposal), and the answer enters through the ledger's one submission entry point and passes `check_submission` before the node resumes; per-criterion answers on contradictions follow retireContradicted, a used-up edit budget follows editBudgetUsed",
       "actor_kind": "human",
-      "order": 14,
+      "order": 13,
       "screen": "plan-feature-gate-review",
       "reads": [
         "PlanningStage"
@@ -3441,6 +3386,7 @@
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
       "implements": [
+        "ACD-2600d-2",
         "ACD-2600d-3",
         "ACD-2600g-2"
       ]
@@ -3451,7 +3397,7 @@
       "description": "The IT product owner agent enriches each new criterion in place with technical detail and a build agent and marks it reviewed, splitting any that is too large.",
       "agent": "it-po, run in-process by the plan-feature graph through the one-node LangGraph wrapper (`kernel/standalone_agent/graph_node.py` run_via_graph_node, which calls `runner.run_assignment`); provider and model tier come from config; the equivalent manual entry is `leafcutter agent run it-po --provider P --input FILE --output DIR`",
       "actor_kind": "llm",
-      "order": 15,
+      "order": 14,
       "reads": [
         "PlanningStage"
       ],
@@ -3614,6 +3560,35 @@
         "planning_stage/output_ref: null|string (required)"
       ],
       "impl_asof": "2026-12-21",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "gateItpo",
+      "label": "Review the technical enrichment",
+      "description": "A person reviews the technically enriched criteria and approves them, asks for an edit, or cancels the run; approving saves that stage before test design starts.",
+      "agent": "human, answering with `leafcutter answer` from a terminal (built; Atlas answers are planned for a later stage); the graph pauses at the IT product owner's gate through the built node pair open_gate_itpo and gate_itpo after check_itpo, offering approve, edit (redraft once the edit limit is used up) and cancel, and approve leads to save_itpo, the stage save of exactly the approved files",
+      "actor_kind": "human",
+      "order": 15,
+      "screen": "plan-feature-gate-review",
+      "reads": [
+        "PlanningStage"
+      ],
+      "writes": [
+        "GateDecision"
+      ],
+      "io_contracts": {
+        "missing_bindings": [
+          {
+            "name": "IT product owner gate question and answer",
+            "direction": "both",
+            "reason": "The gate is built (open_gate_itpo and gate_itpo in kernel/graphs/planning/graph.py, the same two-node gate every stage has), but the shape of its question payload and of the accepted answer has not been transcribed into a contract of this flow yet; the illustrative planning_stage and gate_decision contracts of the other gates predate the build.",
+            "source": "docs/product-truth/schemas/plan-feature-gate-decision.schema.json"
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [],
+      "impl_asof": "2026-12-31",
       "impl_status": "not_started"
     },
     {
@@ -4839,8 +4814,7 @@
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
       "implements": [
-        "ACD-2600e-1-ii",
-        "ACD-2600b-1-i"
+        "ACD-2600e-1-ii"
       ]
     },
     {
@@ -5067,9 +5041,7 @@
       ],
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
-      "implements": [
-        "ACD-2600e-1"
-      ]
+      "implements": []
     },
     {
       "id": "embeddedRun",
@@ -5763,7 +5735,7 @@
     },
     {
       "id": "reconcileFlowLinks",
-      "from": "commitStage",
+      "from": "checkInTrialCopy",
       "condition": "Criteria were committed and any stage of the run wrote a flow file or the run cites a flow",
       "label": "Link the criteria back to their flows",
       "description": "After the criteria are committed, a script links each one to the flow steps it came from, in every flow of the run, and lists any step it could not link.",
@@ -6569,9 +6541,7 @@
       ],
       "impl_asof": "2026-12-22",
       "impl_status": "not_started",
-      "implements": [
-        "ACD-2600a-3-i"
-      ]
+      "implements": []
     },
     {
       "id": "gateCancel",
@@ -6927,8 +6897,6 @@
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
       "implements": [
-        "ACD-2600b-1",
-        "ACD-2600b-1-i",
         "BO-4600b-1"
       ]
     },
@@ -7328,7 +7296,7 @@
     },
     {
       "id": "ruleCheckFails",
-      "from": "ruleCheck",
+      "from": "checkInTrialCopy",
       "condition": "The rule check reports a failed verdict",
       "label": "Rule check fails: bounded repairs, then the failure gate",
       "description": "Before the gate, the author stage repairs the findings for up to a configured number of rounds, each round listed, and if the check still fails the person decides at the failure gate.",
@@ -7524,7 +7492,7 @@
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
       "implements": [
-        "ACD-2600a-3-ii"
+        "ACD-2600a-3"
       ]
     },
     {
@@ -8369,9 +8337,7 @@
       ],
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
-      "implements": [
-        "ACD-2600c-1"
-      ]
+      "implements": []
     },
     {
       "id": "approvalFails",
@@ -8600,12 +8566,6 @@
       "then": "it drafts only the next artifact in the order mock data, mockup, flow, a flow relation of extend or create gets one flow draft per flow, every flow written is added to the run's flow list, and the stage records where each draft landed"
     },
     {
-      "for": "publishProposals",
-      "given": "an agent stage that wrote its proposals to its run output folder",
-      "when": "the shared writer step runs",
-      "then": "exactly those proposed files are applied to the workspace and nothing outside them changes"
-    },
-    {
       "for": "ptGate",
       "given": "a drafted design artifact",
       "when": "the gate pauses and the person answers in Atlas or with leafcutter answer",
@@ -8615,7 +8575,7 @@
       "for": "commitStage",
       "given": "an approved stage that produced a known set of files",
       "when": "the shared commit step runs",
-      "then": "it commits exactly those files with the subject plan-feature(STAGE): component, answers committed with the commit sha, and stages nothing else"
+      "then": "it writes the approved bytes of every one of those files or of none of them, commits exactly those files with the subject plan-feature(STAGE): component, answers committed with the commit sha, and stages nothing else"
     },
     {
       "for": "authorPo",
@@ -8624,10 +8584,10 @@
       "then": "it proposes a top-level criterion and at least one feature-level criterion under it for the request's component, together with a tree plan in which no planned unit holds more than five behaviour criteria and no top-level criterion more than seven feature-level criteria"
     },
     {
-      "for": "ruleCheck",
-      "given": "an authoring stage that wrote or changed criteria",
-      "when": "the rule check runs for that stage",
-      "then": "the run continues only on a passed verdict, the report names how many records were checked, and an unreadable report stops the run as restartable"
+      "for": "checkInTrialCopy",
+      "given": "an authoring stage whose drafts are in the run's draft folder",
+      "when": "the drafts are checked in a trial copy of the project before the stage's gate",
+      "then": "the project itself is not changed, the gate opens only when the rule check, the tree limits and, for a design stage, the product-truth checks pass, a refused draft goes back to its author, and a check that cannot answer stops the run as restartable and resume repeats only that check"
     },
     {
       "for": "gatePo",
@@ -8652,6 +8612,12 @@
       "given": "approved behaviour criteria",
       "when": "the IT product owner node runs",
       "then": "each criterion is enriched in place with an assigned build agent and readiness reviewed, and no criterion is duplicated"
+    },
+    {
+      "for": "gateItpo",
+      "given": "technically enriched criteria that passed the checks in the trial copy",
+      "when": "the person answers the IT product owner's gate",
+      "then": "approve saves exactly the enriched files of that stage before the test design starts, edit sends the drafts back to the IT product owner with the person's note, and cancel stops the run"
     },
     {
       "for": "designPrepass",
@@ -8687,7 +8653,7 @@
       "for": "coveredRoute",
       "given": "triage found an existing criterion that covers the request",
       "when": "the person answers cancel, amend or force at the covered-route gate",
-      "then": "cancel completes the run with no new criteria and no commit, amend continues on the technical route with the covering ids, force continues on the strategic route, and the answer survives a resume without the request being triaged again"
+      "then": "cancel ends the run as cancelled with no new criteria and no commit, amend continues on the technical route with the covering ids, force continues on the strategic route, and the answer survives a resume without the request being triaged again"
     },
     {
       "for": "technicalRoute",
@@ -8717,7 +8683,7 @@
       "for": "citeGate",
       "given": "a classification whose flow relation is cite with a reference flow and two nodes",
       "when": "the person answers the cite gate",
-      "then": "approve keeps the relation and the business analyst later receives that flow and those nodes, edit runs the classifier again with the person's note, and no criteria are written before the answer"
+      "then": "approve keeps the relation and the business analyst later receives that flow and those nodes, edit runs the classifier again with the person's note, cancel stops the run, and no criteria are written before the answer"
     },
     {
       "for": "screenlessFlow",
@@ -8733,9 +8699,9 @@
     },
     {
       "for": "reconcileFlowLinks",
-      "given": "committed criteria derived from two flows that both have a node with the same id",
-      "when": "reconciliation runs after the commit",
-      "then": "each criterion is linked only to the node of the flow it came from, keyed by flow id and node id, every node it could not find is listed with its reason, and reconciliation also runs when the flow was cited or written by a stage other than the flow stage"
+      "given": "analyst drafts derived from two flows that both have a node with the same id",
+      "when": "the analyst stage's drafts are checked in the trial copy",
+      "then": "each criterion id is written only into the node of the flow it came from, keyed by flow id and node id, the changed flow files and every node that could not be found are shown at the analyst gate, the stage's one save writes them with the approved criteria, and this also happens when the flow was named in the request, cited or written by a stage other than the flow stage"
     },
     {
       "for": "treeSplit",
@@ -8753,7 +8719,7 @@
       "for": "retireContradicted",
       "given": "an analyst stage that proposed superseding one existing criterion and amending another",
       "when": "the person approves the first and rejects the second at the business-analyst gate",
-      "then": "only the approved change is written through the shared writer and committed with the new criteria and their parents in the same run, and the rejected criterion is left unchanged"
+      "then": "only the approved change is written by the stage's one save and committed with the new criteria and their parents in the same run, and the rejected criterion is left unchanged"
     },
     {
       "for": "gateEdit",
@@ -8771,7 +8737,7 @@
       "for": "gateCancel",
       "given": "a person cancels at a product-truth gate",
       "when": "the run handles the cancel",
-      "then": "the run is cancelled at that gate, nothing more is committed, the uncommitted draft paths are listed for the person, and a cancel attempted from a Claude Code session is refused"
+      "then": "the run is cancelled with that gate named, nothing more is committed, the unsaved drafts left in the run's draft folder are listed for the person, and a cancel attempted from a Claude Code session is refused"
     },
     {
       "for": "pauseResume",
@@ -8795,7 +8761,7 @@
       "for": "branchMovedOnResume",
       "given": "a paused run whose authoring branch moved since its last stage commit",
       "when": "leafcutter resume runs with its run id",
-      "then": "the run stops as failed and restartable with a failure naming the moved branch and its remedy, nothing is committed, and resume continues the run once the branch is put right"
+      "then": "the resume is refused naming the branch, the commit recorded at the last stage save and the commit the branch points to now, nothing changes, and resume continues the run once the branch is put back"
     },
     {
       "for": "ruleCheckFails",
@@ -8835,9 +8801,9 @@
     },
     {
       "for": "approvalFails",
-      "given": "an approved record whose write does not read back",
+      "given": "a final approval whose approval step reports a failed record in the trial copy",
       "when": "the approval step finishes",
-      "then": "that record is restored and listed as failed, the run stops as failed and restartable, and the approval is not committed"
+      "then": "nothing is written to the project, the failed record is named with its reason, the run stops as failed and restartable, and the approval is not committed"
     },
     {
       "for": "itpoHandback",
@@ -8876,6 +8842,12 @@
       "by": "Claude (AC and flow reconciliation, decisions 38-41)",
       "date": "2026-12-22",
       "note": "Reconciled with the ACD-2600, BO-4600 and ACS-1900 drafts and the planning decisions 38-41. Decision 38: the order publishProposals -> ruleCheck -> gate -> commitStage is kept; publishProposals guarantees exactly the files the agent proposed and commitStage exactly what was reviewed. Decision 40: ruleCheck and ruleCheckFails state that the rule check runs after the author node and before that stage's gate, with a configurable number of repair rounds (default 1, proposed key limits.max_rule_check_repairs beside limits.max_retries), after which the failure gate opens and the drafts are kept; the ruleCheckFails scenario no longer runs after an approve. Decision 41: embeddedRun isolates a failed embedded sub-graph (it stops failed and restartable, its siblings keep running, the parent shows which sub-graph, at which step and why, and a resume re-enters only the stopped sub-graph); a failed subgraph_result example was added. pauseResume names the kernel's existing RunStatus.WAITING_HUMAN; the startRun scenario records the route fingerprint (ADR-084 section 9.5) instead of a graph version. implements written for every behavioural L2/L3 of the three trees, so the product_truth back-references on the ACs are generated, not hand-filled."
+    },
+    {
+      "action": "extended",
+      "by": "business-analyst (ACD-2600 re-plan against the built planning graph)",
+      "date": "2026-12-31",
+      "note": "v4, aligned with the planning graph built on main (merge 07bdb8da8, kernel/graphs/planning/, DK-900d and DK-900f-2) and the user's per-item decisions of 2026-12-31. publishProposals removed: the shared proposal writer (ACS-1900) is retired, because drafts stay in the run's draft folder until approval and the save writes exactly the approved bytes. ruleCheck became checkInTrialCopy (order 10): the built check node checks every stage's drafts in a trial copy before its gate (rule check, tree limits, product-truth checks); ruleCheckFails and reconcileFlowLinks now leave from it. New step gateItpo (order 15) for the built IT product owner gate; the 20-step bound is kept by the removal of publishProposals, and the step orders 7 to 14 moved down by one. Kept as planned: lookupFlows, citeGate, deliverBranch, treeSplit, unitReplyLost, failureGate, embeddedRun and the other gap branches (user decisions: keep the failure gate per ADR-084 section 9.3, keep the workspace remake on resume, keep the split into units, keep flow choice). Scenarios changed: commitStage (all files or none), checkInTrialCopy, gateItpo (new), coveredRoute (cancel ends the run cancelled), citeGate (cancel), reconcileFlowLinks (ids written in the trial copy, shown at the analyst gate, saved in the stage's save), retireContradicted, gateCancel (unsaved drafts in the run's draft folder), branchMovedOnResume (refused, nothing changes), approvalFails (nothing written). implements: superseded ACD-2600a-3-i, a-3-ii, b-1, b-1-i, c-1 and c-3 removed (their successors are DK records); ACD-2600e-1 removed from request, triage, behavioralRoute and commitStage, which are built; ACD-2600c-6 added to commitStage; ACD-2600d-2 added to checkInTrialCopy and gateBa; ACD-2600d-3 added to checkInTrialCopy; ACS-1900 ids removed with publishProposals and commitStage. Steps that are built but implemented only by DK records (request, triage, gateItpo, checkInTrialCopy's built part) carry no DK id here."
     }
   ],
   "contract_definitions": {

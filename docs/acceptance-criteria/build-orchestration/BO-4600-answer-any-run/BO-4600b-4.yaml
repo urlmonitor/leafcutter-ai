@@ -60,12 +60,23 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Marked Stage 3 (user decision 2026-12-31): kept, criteria and readiness unchanged, not approved this round. The guide describes the built read-only Atlas screen plus the Stage 3 actions once they land; notes name what is built.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: docs
 risk_surface: internal
 notes: |
+  STAGE 3 (user decision 2026-12-31): not approved this round.
+  - BUILT on main @ 07bdb8da8, document as fact: the read-only Atlas run list and run detail
+    (BO-4600f, BO-4600g) and answering, cancelling and resuming from the terminal (DK-900f-1,
+    DK-900f-1-iv, DK-900f-2, DK-900e-1; the closest existing guide is
+    docs/how-to/answer-or-cancel-a-waiting-run.md). NOT BUILT: pairing, answering, starting,
+    cancelling and resuming from Atlas (BO-4600b-1..b-3, BO-4600a-5). The verb is resume.
+
   documentation_triggers: how-to on BO-4600a and on BO-4600b. One Atlas section serves both L1s
   (seeing and acting are one walk-through), so BO-4600a has no how-to AC of its own (rationale
   reported to the caller). DK-900f-3 already walks through "answering a waiting question at the

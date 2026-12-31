@@ -7,17 +7,18 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given the behaviour of ACD-2600g-1, ACD-2600g-2 and ACD-2600g-3
+  Given the built planning graph and the behaviour of ACD-2600g-1, ACD-2600g-2 and ACD-2600g-3
   When the how-to guide is written
-  Then it shows a reader the product-owner gate of a large request with the planned units, their parents and counts, and what approving that split means
-  And it explains that the analyst and the test designer work one unit at a time and that the gates and the pull request list each unit's ids
+  Then it shows how a reader names a flow and its steps in a planning request, and that each stage's drafts are checked against the tree limits before its gate
+  And it shows the product-owner gate of a large request with the planned units, their parents and counts, and what approving that split means
+  And it explains that the analyst and the test designer work one unit at a time and that approval and the stage commits list each unit's ids
   And it shows the failure gate for a unit whose reply came back lost, and what retry does
-  And it states that the tree limits are planned for before anything is written and that a limit override is never used to make a request fit
-  And every message shown is copied from a run of the new planning
+  And it states that a limit override is never used to make a request fit, and which request is still refused because no split fits it
+  And every command and message shown is copied from a run of the new planning
 depends_on:
   - ACD-2600g-1
   - ACD-2600g-2
@@ -28,21 +29,16 @@ doc_links:
     status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
-declared_files:
-  - path: docs/how-to/plan-a-large-request-in-units.md
-    state: to_be_created
-it_requirements:
-  - "Run the route-knowledge pre-flight before writing."
-  - "Link the ac-tree-split skill for the split patterns and docs/reference/ac-schema.md for child_limit_override instead of restating them; state the limits by pointing to the check that enforces them."
-  - "Every message shown is copied from a recorded graph run of a large request, including the lost-unit failure gate."
-  - "The page carries the project's how-to frontmatter and is registered in the docs index by the project's usual route."
 test_required: false
 test_rationale: "This record is a how-to page on planning a large request, approving its split and handling a lost unit; it explains behaviour in prose and copied messages without adding code, so a test has nothing to execute, and it is verified against a recorded multi-unit graph run."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the guide now starts from the built request form (flow and steps named in the request) and the built pre-gate tree-limit check, then covers the split, units and lost-unit gaps the user kept (2026-12-31)."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -51,5 +47,16 @@ risk_surface: internal
 notes: |
   FOR IT-PO
 
-  Documentation AC for ACD-2600g's documentation_triggers entry "how-to" (BA section
-  7b). Carries no product_truth (derived from the documentation trigger).
+  Documentation AC for ACD-2600g's documentation_triggers entry "how-to" (BA section 7b).
+  Carries no product_truth (derived from the documentation trigger).
+
+  BASELINE (built, main 07bdb8da8). The request names its flow and nodes
+  (kernel/graphs/planning/request.py:39-58); each stage's drafts are checked against the
+  tree limits in a trial copy before the gate (kernel/graphs/planning/checks/step.py:62);
+  today an oversized flow and a second new L1 are refused (preflight.py:103-114,
+  checks/step.py:39-44). The guide is written once ACD-2600g-1 to -3 are built, so the
+  refusals it shows are the ones that remain after the split.
+
+  IT-PO re-enrichment required: it_requirements and declared_files were removed with the
+  old criteria (planned page docs/how-to/plan-a-large-request-in-units.md; route-knowledge
+  pre-flight; link ac-tree-split and ac-schema.md instead of restating).

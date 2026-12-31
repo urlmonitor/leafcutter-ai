@@ -173,7 +173,10 @@ file_findings: []
 file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: 'Checked against the built planning graph (main 07bdb8da8, 2026-12-31): not built, every clause is still a gap; criteria unchanged, readiness kept. BASELINE note added; the IT-PO fields still name kernel/graphs/plan_feature.py as to be created (it exists; the graph lives in kernel/graphs/planning/) and need re-pointing by the IT PO.'
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -199,6 +202,16 @@ notes: |
   now says the run id, checkpoint and workspace are the parent's (corrected 2026-12-22).
 
   Flow back-links: embeddedRun and deliverBranch list ACD-2600e-2 in their implements.
+
+  BASELINE (built, main 07bdb8da8; 2026-12-31). Only the standalone mode exists:
+  kernel/graphs/plan_feature.py starts kernel/graphs/planning/graph.py
+  build_planning_graph() as its own run with its own run folder and checkpoint thread.
+  There is no embedded entry, no hand-back object and no parent graph that runs planning
+  as a step. The standalone run also opens no pull request yet (ACD-2600e-1's gap), so
+  the second scenario's "standalone run opening a pull request" depends on ACD-2600e-1.
+  Embedded runs inherit the built "drafts stay in the run until approval" design: drafts
+  sit in the run's draft folder (under the parent's run), and each approved stage is
+  written and committed in one save into the parent's workspace.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: deliverBranch

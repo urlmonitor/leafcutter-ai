@@ -7,13 +7,14 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given the behaviour of ACD-2600f-1, ACD-2600f-2, ACD-2600f-3 and ACD-2600f-4
+  Given the built planning graph and the behaviour of ACD-2600f-1, ACD-2600f-2, ACD-2600f-3 and ACD-2600f-4
   When the how-to guide is written
-  Then it shows a reader how to start the new planning by name while /plan-feature still runs the old one
+  Then it shows a reader how to start the new planning with "leafcutter run plan-feature", naming the component and, where wanted, a stored flow and its steps in the request, while /plan-feature still runs the old one
+  And it shows how to follow, answer and continue such a run from the terminal, and states which of those actions Atlas does not offer yet
   And it states what must be true before the switch-over: every known-problem check passing against the new planning, and one real run on a real request answered by a person in Atlas, with rehearsed runs not counting
   And it tells the reader to finish or cancel plans paused in the old planning before the switch-over, and shows the message the update gives for each plan still paused
   And every command and message shown is copied from a run of the new planning or from the update
@@ -28,21 +29,16 @@ doc_links:
     status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
-declared_files:
-  - path: docs/how-to/try-the-plan-feature-graph-before-the-switch-over.md
-    state: to_be_created
-it_requirements:
-  - "Run the route-knowledge pre-flight before writing."
-  - "Written in two passes: the opt-in part once ACD-2600f-2 is built, the paused-plan message once ACD-2600f-4's update exists; every command and message is copied from a real run or from the update, never invented."
-  - "State the proof rules by linking ACD-2600f-1 and ADR-086 section 5.3, and the paused-run rule by linking ADR-086 section 8, rather than restating them in new words."
-  - "The page carries the project's how-to frontmatter and is registered in the docs index by the project's usual route."
 test_required: false
 test_rationale: "This record is a how-to page on trying the graph planning beside the old one and on what the switch-over means for paused plans; it is instructional prose with copied commands, so no test can run it, and it is checked against a real opt-in run and the update's actual message."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the opt-in start, terminal answering and continuing are built and the guide now shows them as they are; Atlas is read-only until its later stage (user decision 2026-12-31: Atlas actions kept, approved later), so the guide states what Atlas cannot do yet."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -51,5 +47,19 @@ risk_surface: internal
 notes: |
   FOR IT-PO
 
-  Documentation AC for ACD-2600f's documentation_triggers entry "how-to" (BA section
-  7b). Carries no product_truth (derived from the documentation trigger).
+  Documentation AC for ACD-2600f's documentation_triggers entry "how-to" (BA section 7b).
+  Carries no product_truth (derived from the documentation trigger).
+
+  BASELINE (built, main 07bdb8da8). The route plan-feature is registered and started by
+  name (kernel/graphs/routes.py:146-156); the request carries text, component, flow and
+  nodes (kernel/graphs/planning/request.py:39-58); a stopped run is continued from the
+  terminal (kernel/graphs/plan_feature.py:101-182, DK-900f-2 done). Atlas shows runs but
+  does not answer, start, cancel or restart them; those actions are kept for a later stage
+  (user decision 2026-12-31). The opt-in part can be written now; the switch-over and
+  paused-plan parts wait for ACD-2600f-1, -3 and -4. DK-900f-3 (todo) is the general
+  how-to for starting, following and answering any run; this page links it rather than
+  repeating it.
+
+  IT-PO re-enrichment required: it_requirements and declared_files were removed with the
+  old criteria (planned page docs/how-to/try-the-plan-feature-graph-before-the-switch-over.md;
+  route-knowledge pre-flight; two-pass writing; link ADR-086 sections 5.3 and 8).

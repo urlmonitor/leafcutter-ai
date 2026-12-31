@@ -1,5 +1,5 @@
 id: ACD-2600g-2
-title: "Behaviour requirements and test designs are written one planned unit at a time, and everything after lists exactly what the units wrote"
+title: "Behaviour requirements and test designs are written one planned unit at a time instead of once per stage, and approval and commits list exactly what the units wrote"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,29 +8,29 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Scenario: The analyst runs once per planned unit with only that unit's inputs
-    Given an approved tree plan with 2 units, ACD-3200a with 5 planned behaviour criteria and ACD-3200b with 3, each with its own slice of the flow
+    Given an approved tree plan with 2 units, ACD-3200a with 5 planned behaviour criteria and ACD-3200b with 3, each with its own steps of the flow named in the request
     When the business-analyst stage runs
-    Then the business analyst runs twice, once per unit
-    And each run is given only its unit's parent and its unit's slice of the flow
+    Then the business analyst runs twice, once per unit, where today it runs once for the stage
+    And each run is given only its unit's parent and its unit's flow steps
     And the ids each unit wrote are recorded under that unit
-    And the business-analyst gate lists each unit's written files under the unit's parent
+    And the business-analyst gate lists each unit's drafted files under the unit's parent
 
   Scenario: Test design runs once per planned unit too
-    Given the 8 behaviour criteria of the 2 units were approved and enriched
+    Given the 8 behaviour criteria of the 2 units were approved and enriched by the IT product owner
     When the test-design stage runs
     Then the test designer runs once per unit
-    And each criterion that needs a test gets a test plan naming at least one test and its target directory
-    And the ids each unit wrote are recorded under that unit
+    And the ids each unit's test design covered are recorded under that unit
 
-  Scenario: Approval, commits and the pull request list exactly the recorded ids
+  Scenario: Approval and commits list exactly the recorded ids
     Given the 2 units recorded 5 and 3 ids
-    When the run is approved, committed and delivered
-    Then the final approval, the stage commits and the pull request description each list exactly those 8 ids, no more and no fewer
+    When the final gate is approved with priority medium and the stages are saved
+    Then the final approval releases exactly those 8 ids, no more and no fewer
+    And the business-analyst stage commit names exactly those 8 ids
 depends_on:
   - ACD-2600g
   - ACD-2600g-1
@@ -41,144 +41,18 @@ doc_links:
     relevance: "Derived from steps authorBa, gateBa and designTests."
 assigned_agent: python-coder
 estimated_complexity: L
-declared_files:
-  - path: kernel/graphs/plan_feature_units.py
-    state: to_be_created
-  - path: kernel/graphs/plan_feature.py
-    state: to_be_created
-it_requirements:
-  - "The analyst stage and the test-design stage must each run once per unit of the approved tree plan, each invocation given only its unit's parent and flow slice, so one invocation's context stays within one agent run's budget (G4)."
-  - "Each unit's reply must be validated (typed result, schema-valid proposal batch) and the ids it wrote recorded under the unit in checkpointed run state; units with status done must never re-run on resume. Unit statuses are the vocabulary of docs/product-truth/schemas/plan-feature-unit.schema.json (planned, done, lost, failed); a reply's not_placed list (ACD-2600g-2-i) is recorded on the unit and listed at the business-analyst gate."
-  - "Units may run one after another or as a parallel fan-out, but every unit writes into its own attempt folder (<stage>/attempt-<n>/, ADR-084 section 9.6) and the per-unit results merge by unit id, never by list position."
-  - "The final approval, every stage commit and the pull request body must take their id lists from the union of the recorded unit ids only; nothing may rediscover ids by scanning the store or git."
-  - "The test-design content (what a test plan must contain) is ACD-2500c's; this record adds only the per-unit run and recording."
-  - "Companion surface, not in this record's files: the analyst's per-unit reply shape is a DK-700a result-contract change; tested with the scripted provider returning per-unit replies."
-  - "kernel/graphs/plan_feature.py is first created by DK-900d, the walking skeleton (decision 45; DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3 declare it). This AC extends that same file afterwards: the shared declaration is layering on DK-900d's graph, not a conflict. Build after DK-900d and keep its behaviour."
-test_intent:
-  - clause: the business analyst runs twice, once per unit
-    needs_test: true
-    reason: The fan-out count comes from the plan, and a single dispatch for all units is the G4 defect.
-  - clause: each run is given only its unit's parent and its unit's slice of the flow
-    needs_test: true
-    reason: Passing the whole flow to every unit would bring back the oversized context, which the recorded assignments show.
-  - clause: the ids each unit wrote are recorded under that unit
-    needs_test: true
-    reason: Per-unit recording is the input to approval and resume, and a flat list would lose which unit wrote what.
-  - clause: the business-analyst gate lists each unit's written files under the unit's parent
-    needs_test: true
-    reason: The gate payload groups files by unit, which a merged list would not show.
-  - clause: the test designer runs once per unit
-    needs_test: true
-    reason: The test-design fan-out is a second use of the same unit list and could be wired to run once.
-  - clause: each criterion that needs a test gets a test plan naming at least one test and its target directory
-    needs_test: true
-    reason: A unit that skips some of its criteria would leave them without a design, which counting the designs per criterion reveals.
-  - clause: the final approval, the stage commits and the pull request description each list exactly those 8 ids, no more and no fewer
-    needs_test: true
-    reason: The JS route committed files it never approved or listed, so the three id lists must equal the recorded union.
 delivers_to:
   agent: python-coder
   contract: "Per-unit results in run state: {units: {<unit_id>: {parent_id: str, status: 'planned'|'done'|'lost'|'failed' (plan-feature-unit.schema.json), written_ids: [str], not_placed: [{title: str}], attempt: int}}}; ACD-2600g-3 marks a unit lost and re-runs only units whose status is lost."
 expects_from:
   ac_id: ACD-2600g-1
   contract: "Approved tree plan in run state: {units: [{unit_id, parent_id, existing_count, planned_count, flow_slice}]}."
-test_spec:
-  - name: test_business_analyst_runs_once_per_unit
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "With two planned units the scripted provider records exactly two business-analyst invocations, not one for all units."
-    proves_clause: "the business analyst runs twice, once per unit"
-    code_file: kernel/graphs/plan_feature_units.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_each_run_gets_only_its_units_parent_and_flow_slice
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The recorded assignment of each invocation holds its own parent id and only its flow_slice nodes, not the whole flow."
-    proves_clause: "each run is given only its unit's parent and its unit's slice of the flow"
-    code_file: kernel/graphs/plan_feature_units.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_written_ids_are_recorded_under_each_unit
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The run state holds written_ids per unit id, not a flat list."
-    proves_clause: "the ids each unit wrote are recorded under that unit"
-    code_file: kernel/graphs/plan_feature_units.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_gate_lists_each_units_files_under_the_units_parent
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The business-analyst gate payload groups the written files by unit under that unit's parent."
-    proves_clause: "the business-analyst gate lists each unit's written files under the unit's parent"
-    code_file: kernel/graphs/plan_feature.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_test_designer_runs_once_per_unit
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "With two units the scripted provider records exactly two test-design invocations."
-    proves_clause: "the test designer runs once per unit"
-    code_file: kernel/graphs/plan_feature_units.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_every_criterion_needing_a_test_gets_a_plan_with_a_test_and_directory
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "Every criterion with test_required set carries a test plan naming at least one test and its target directory; the count of designs equals the count of such criteria."
-    proves_clause: "each criterion that needs a test gets a test plan naming at least one test and its target directory"
-    code_file: kernel/graphs/plan_feature_units.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_approval_commits_and_pr_description_list_exactly_the_recorded_eight_ids
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "The final approval's id list, the stage commit file lists and the pull request description each equal the recorded union of 8 ids; an id written but not recorded, or recorded but not written, fails."
-    proves_clause: "the final approval, the stage commits and the pull request description each list exactly those 8 ids, no more and no fewer"
-    code_file: kernel/graphs/plan_feature_units.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "list ids from a workspace scan instead of the recorded union"
-      - "drop the unit with the most ids from the union"
-      - "the gate always allows"
-  - name: test_unit_fan_out_is_reachable_through_a_real_graph_run_with_the_scripted_provider
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Drive the plan-feature graph as a subprocess with two units and the scripted provider and read the per-unit results in the status JSON, exit code 0."
-    proves_clause: "the business analyst runs twice, once per unit"
-    code_file: kernel/graphs/plan_feature_units.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/plan_feature.py
-  - kernel/graphs/plan_feature_units.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the analyst and the test designer run once per stage with one parent today; the user kept the units plan (2026-12-31). Criteria now state only the per-unit runs and recording. The test-plan content clause was dropped (ACD-2500c's and built), and the pull-request clause moved out because delivery is not built (ACD-2600e-1)."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by:
   - ACD-2600g-2-i
@@ -187,27 +61,38 @@ change_target:
   - code
   - prompt
 risk_surface: contract_boundary
+declares_side_effect: true
 notes: |
   FOR IT-PO
 
-  FLOW: step authorBa ("it runs once per unit with only that unit's parent and flow
-  slice ... records each unit's written ids"); step gateBa ("the gate lists every unit's
-  written files"); step designTests ("the test designer runs once per planned unit, each
-  criterion that needs a test gets a test plan naming at least one test and its target
-  directory, and each unit's written ids are recorded").
+  BASELINE (built, main 07bdb8da8). One author step per stage: the graph adds one
+  author_S -> check_S -> open_gate_S -> gate_S -> save_S chain per stage
+  (kernel/graphs/planning/graph.py:61-79); the final stage is design_prepass ->
+  author_test_design. The analyst's one assignment holds one parent, the flow named in the
+  request and its selected nodes (kernel/graphs/planning/assignments.py:53-82); exactly one
+  L1 is required ("the business analyst takes exactly one L1 per run"). The ids a stage
+  wrote are kept per stage (stage_ids) and the commit message lists the run's AC ids
+  (kernel/graphs/planning/save_steps.py, _message); approval runs the store's approval step
+  on every record of the run in a copy (save_steps.py approve). Tests:
+  test_dk_900d_1_cost.py::test_exactly_seven_steps_call_a_model_each_with_one_usage_record
+  (one model call per stage), test_dk_900d_1_routes.py::
+  test_a_full_set_runs_the_three_truth_authors_and_hands_the_new_flow_to_the_analyst,
+  test_dk_900d_1_gates_saves.py::test_each_stage_save_commits_exactly_the_files_its_gate_named.
 
-  SOURCE: ACD-2600g notes, G4 (decision 24). Each unit sized to fit one agent
-  invocation's context; each unit's reply validated (typed result, schema-valid proposal
-  batch). Evidence: one BA dispatch per stage read 554 KB of flows + a 184 KB dataset
-  (plan-feature.js:2466-2501); committed files missing from approval / PR (:2729).
+  GAP. A fan-out per planned unit for the analyst and the test designer, per-unit
+  recording, the gate grouped by unit, and approval/commit ids taken from the union of the
+  units' recorded ids.
 
-  Flow v3's authorBa and designTests scenarios already say "once per unit"; the
-  ACD-2600g notes were corrected to say so on 2026-12-22.
+  USER DECISION (2026-12-31, large requests): keep the split/units plan.
 
-  The test-design content itself (what a test plan must contain) is ACD-2500c's; this AC
-  adds only the per-unit run and recording.
+  The test-design content itself is ACD-2500c's. The pull request description listing the
+  ids belongs to delivery, which is not built (ACD-2600e-1); it is not repeated here.
 
-  Flow back-links: authorBa, gateBa and designTests list ACD-2600g-2 in their implements.
+  FLOW: steps authorBa, gateBa, designTests.
+
+  IT-PO re-enrichment required: it_requirements, declared_files, test_intent and the test
+  design were removed with the old criteria (they targeted kernel/graphs/plan_feature_units.py
+  and kernel/graphs/plan_feature.py as to-be-created; the built code is kernel/graphs/planning/).
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: authorBa

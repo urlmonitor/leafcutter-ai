@@ -124,7 +124,10 @@ file_findings: []
 file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: 'Checked against the built planning graph (main 07bdb8da8, 2026-12-31): not built, every clause is still a gap; criteria unchanged, readiness kept. BASELINE note added on what the built resume already gives a standalone run.'
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -148,6 +151,13 @@ notes: |
   re-entry (a parent-side retry of that one branch, or LangGraph's own resume of the
   sub-graph's checkpoint namespace) is an IT-PO decision. Three planning parts in one
   workspace commit to one branch; how their stage commits are ordered is not stated.
+
+  BASELINE (built, main 07bdb8da8; 2026-12-31). For a standalone planning run,
+  `leafcutter resume <run-id>` already continues from the last saved step without
+  re-running finished ones (DK-900f-2, done; kernel/graphs/resuming/continuation.py), and
+  it re-checks the recorded workspace first (resuming/workspace.py `ensure`, which today
+  refuses a missing one; ACD-2600b-2 plans remaking it). No parent graph and no per-part
+  checkpoint namespace exist, so the re-entry of only the failed part is entirely a gap.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: embeddedRun

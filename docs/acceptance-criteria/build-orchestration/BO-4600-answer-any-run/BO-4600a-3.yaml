@@ -1,5 +1,5 @@
 id: BO-4600a-3
-title: "Atlas shows a waiting question in full, beside a link to every requirement and flow it is about, and offers only the answers the question offers"
+title: "Beside a waiting question, Atlas links every requirement and flow the question names to the Atlas view that shows it"
 component: build-orchestration
 components:
   - build_orchestration
@@ -8,22 +8,20 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given planning run pf-20261025-b402 waits at gate-ba, its question text as the run recorded it is
-    312 characters long, it names the paths
+  Given planning run pf-20261025-b402 waits at gate-ba, and the run's status lists for its
+    question the paths, in this order,
       docs/acceptance-criteria/ac-driven-dev/ACD-3210-handback-rounds/ACD-3210a-1.yaml and
       docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json,
-    and it offers the answers approve, edit with feedback and cancel,
   When the person opens pf-20261025-b402 on the Atlas run screen,
-  Then the question text is shown in full, character for character as recorded, and never cut short,
-  And ACD-3210a-1.yaml is shown as a link that opens that record in Atlas's requirements view,
-  And plan-a-feature-langgraph.flow.json is shown as a link that opens the flow
+  Then ACD-3210a-1.yaml is shown beside the question as a link that opens that record in Atlas's
+    requirements view,
+  And plan-a-feature-langgraph.flow.json is shown beside the question as a link that opens the flow
     leafcutter/plan-a-feature-langgraph in Atlas's flow view,
-  And approve, edit with feedback and cancel are the only answers the screen offers for this
-    question.
+  And the two links appear in the order the status lists the paths.
 depends_on:
   - BO-4600a
   - BO-4600a-1
@@ -146,6 +144,10 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Reworded to the read-side gap (user decisions 2026-12-31). Built on main: the question is shown in full (run-detail.tsx, BO-4600g-3-iii), so that clause was dropped. Not built: links to the paths. The clause on answer controls moved to BO-4600b-1, which waits for Stage 3; until then BO-4600g-3-iii keeps the screen answer-free. Title changed; readiness back to draft; test_intent and test_spec must be re-derived (the question-card answer tests no longer apply).'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600a-3-i
@@ -153,6 +155,15 @@ implemented_by: []
 change_target: ui
 risk_surface: contract_boundary
 notes: |
+  RE-PLAN AGAINST MAIN (business-analyst, 2026-12-31).
+  - BASELINE BUILT (do not rebuild): the run detail shows the waiting question in full
+    (leafcutter-web/components/runs/run-detail.tsx; BO-4600g-3-iii, whose test asserts that no
+    answer is offered).
+  - GAP: links from the question's paths to /atlas and /flows/<id>. It needs the typed
+    artifact_paths of BO-4600a-2; Atlas must not read paths out of the question text.
+  - Answer controls are Stage 3 (user decision 2026-12-31) and now live in BO-4600b-1. The
+    delivers_to entry naming BO-4600b-1 ("answer controls") is stale; IT-PO to remove it.
+
   FOR IT-PO (business-analyst, 2026-12-22).
   - The offered choices come from the question (decision 8: per-gate options). An answer the
     gate does not offer is refused by the interaction core (DK-900f-5-iv); this AC only makes

@@ -1,5 +1,5 @@
 id: BO-4600b-2
-title: "From the same screen the person starts a route, stops a run or restarts a stopped one, and each action is confirmed at once"
+title: "From the same screen the person starts a route, stops a run or resumes a stopped one, and each action is confirmed at once"
 component: build-orchestration
 components:
   - build_orchestration
@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -18,7 +18,7 @@ criteria: |
     the business-analyst provider to claude,
   And the person's browser is paired with Atlas,
   When on the Atlas run screen the person starts plan_feature with the request "Show how many it-po
-    hand-back rounds ran in the final-gate summary", cancels pf-20261025-b402, and restarts
+    hand-back rounds ran in the final-gate summary", cancels pf-20261025-b402, and resumes
     pf-20261222-7e20,
   Then the start offers only plan_feature and the build route to choose from, and the screen shows
     the new run's id at once, before any step of that run has finished,
@@ -167,6 +167,10 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Marked Stage 3 (user decision 2026-12-31): kept, not approved this round. Verb changed from restart to resume in the title and criteria, as the code (`leafcutter resume <run-id>`) and ADR-084 section 9.4 use it; readiness back to draft because the criteria wording changed. Notes name the kernel half that main already built.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -175,6 +179,15 @@ change_target:
   - ui
 risk_surface: auth
 notes: |
+  STAGE 3 (user decision 2026-12-31): not approved this round.
+  - BASELINE BUILT on main @ 07bdb8da8 (kernel half, cite, do not rebuild): DK-900e-1 (`leafcutter
+    run <route> --started-via atlas`), DK-900f-1-iv (cancel is the person's; `cancel` with an atlas
+    proof), DK-900f-2 (`leafcutter resume <run-id>`, the only restart verb, refusing a changed
+    route), DK-900f-1 and DK-900f-5 (answers through the interaction core).
+  - NOT BUILT (the Atlas half): start, cancel and resume endpoints in Atlas, the pairing of
+    BO-4600b-3. The verb is resume everywhere; "continue" and "restart" in the older notes below
+    mean the same one operation.
+
   FOR IT-PO (business-analyst, 2026-12-22).
   - Start, cancel and continue are three endpoints over three run-command operations; they are
     one behaviour here (pass the action through the run command, show its answer at once). The

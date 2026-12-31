@@ -155,6 +155,10 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-23'
+  - reason: 'Kept, criteria unchanged (user decision 2026-12-31). Not superseded: BO-4600f-4 and the done L3s a-1-i, a-1-iii and a-1-iv do not cover these criteria, but a-1 has covering tests of its own on main (leafcutter-web/__tests__/bo-4600a-1/bo-4600a-1.test.tsx and bo-4600a-1-fresh-read.test.tsx, covers BO-4600a-1). It is built; it stays todo only because its child a-1-ii (the index-status notice) is open. Rewording it to that gap would duplicate a-1-ii.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600a-1-i
@@ -165,6 +169,11 @@ implemented_by: []
 change_target: ui
 risk_surface: contract_boundary
 notes: |
+  RE-PLAN AGAINST MAIN (business-analyst, 2026-12-31): BUILT. Covering tests on main @ 07bdb8da8:
+  leafcutter-web/__tests__/bo-4600a-1/ (bo-4600a-1.test.tsx, bo-4600a-1-fresh-read.test.tsx).
+  The only open child is BO-4600a-1-ii (Atlas never asks for the index status, so no "Run index:
+  unavailable" notice). Once a-1-ii is done, this record can be marked done with its own proof.
+
   FOR IT-PO (business-analyst, 2026-12-22).
   - The run list itself, the six states and their mapping (kernel/graphs/run_states.json) are
     DK-900e-2's; Atlas renders them and composes no state string of its own. Atlas reads the

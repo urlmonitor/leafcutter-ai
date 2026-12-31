@@ -1,5 +1,5 @@
 id: ACD-2600d-3
-title: "Existing requirements the new work contradicts are named with a proposal each, and only the ones the person approves are changed in the same planning"
+title: "Existing requirements the new work contradicts are shown at the analyst gate with a proposal each, and only the approved changes are saved with the new requirements"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,160 +8,51 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Scenario: Each contradicted requirement is named with one proposal
-    Given existing criteria BO-4300g-1 (work status todo) and BO-4400a-1 (readiness approved) specify behaviour that the new request changes
-    When the business analyst writes the new criteria
-    Then it names BO-4300g-1 and BO-4400a-1 as contradicted, each with exactly one proposal of retire, supersede or amend and the reason for it
-    And the business-analyst gate lists each proposal with the path of the record it would change, beside the new criteria
+  Scenario: Each contradiction is shown with the record change it would make
+    Given the business analyst's reply names BO-4300g-1 (work status todo) with the proposal supersede by ACD-3200a-1, and BO-4400a-1 (readiness approved) with the proposal amend, each with a one-sentence reason
+    When the business-analyst gate is shown
+    Then the gate lists both proposals beside the new criteria, each with its reason, the repository path of the record it would change and that record's changed text
+    And the gate offers approve or reject for each proposal on its own
+    And BO-4300g-1 and BO-4400a-1 in the workspace are byte-for-byte unchanged
 
-  Scenario: Only approved proposals are applied, in the same run
-    Given the proposals are: supersede BO-4300g-1 by the new criterion ACD-3200a-1, and amend BO-4400a-1
-    When the person approves the supersede and rejects the amend at the business-analyst gate
-    Then BO-4300g-1 is marked superseded by ACD-3200a-1
-    And that change is in the same stage commit as the new criteria and their parent records
+  Scenario: Only approved proposals are saved, in the stage's one commit
+    Given the gate of the first scenario
+    When the person approves the stage, approving the supersede of BO-4300g-1 and rejecting the amend of BO-4400a-1
+    Then BO-4300g-1 is saved marked superseded by ACD-3200a-1
+    And that change is in the same commit as ACD-3200a-1, the other new criteria and their parent records
     And BO-4400a-1 is byte-for-byte unchanged
 
   Scenario: No contradiction is stated, not left blank
-    Given the new request changes no behaviour that an existing criterion specifies
+    Given the business analyst's reply carries an empty contradiction list
     When the business-analyst gate is shown
     Then the gate states that no existing criterion is contradicted
 depends_on:
   - ACD-2600d
   - ACS-1800
-  - ACS-1900
+  - DK-900d-1
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
     relationship: implements
     status: exists
     relevance: "Derived from step authorBa (contradiction list), step gateBa (proposals at the gate) and branch retireContradicted."
+  - path: docs/product-truth/schemas/plan-feature-contradictions.schema.json
+    relationship: describes
+    status: exists
+    relevance: "The contradiction proposal shape, including the person's decision per proposal."
 assigned_agent: python-coder
 estimated_complexity: L
-declared_files:
-  - path: kernel/graphs/plan_feature_contradictions.py
-    state: to_be_created
-  - path: kernel/graphs/plan_feature_gates.py
-    state: to_be_created
-it_requirements:
-  - "Field changes on existing records (superseded_by, status, req_status, amended_by) must go through the ACS-1800 record writer; new records land only through ACS-1900's apply step. The graph never edits an AC YAML file directly."
-  - "Write-locked fields may only be changed under an authorized writer identity (check_ac_governance.py): the change runs under the business-analyst or product-owner identity, never a step-script identity."
-  - "A supersede must land in the same stage commit as, or after, its successor's record, because the store refuses a superseded_by that names a missing id; the commit step must stage each changed record's parent alongside it (CLAUDE.md AC-store commits)."
-  - "The gate's answer shape gains a per-proposal approve or reject; only approved proposals are applied, and a rejected record must stay byte-identical."
-  - "The gate payload lists every proposal with the repo-relative path of the record it would change in artifact_paths, and states explicitly when there is no contradiction (never an empty section)."
-  - "Companion surface, not in this record's files: the business analyst naming contradicted criteria with one proposal each needs the analyst's prompt and result contract (templates/agents/business-analyst.md and the DK-700a result shape); this record is tested with the scripted provider returning a contradiction list."
-  - "ACS-1800 is on origin/main but not on this branch (decision 22); build only after main is merged in."
-test_intent:
-  - clause: it names BO-4300g-1 and BO-4400a-1 as contradicted, each with exactly one proposal of retire, supersede or amend and the reason for it
-    needs_test: true
-    reason: The graph must validate one proposal per contradicted id from the analyst's result, and a missing check would accept duplicates or none.
-  - clause: the business-analyst gate lists each proposal with the path of the record it would change, beside the new criteria
-    needs_test: true
-    reason: The payload is assembled from the proposals and store paths, and a wrong path would send the person to the wrong record.
-  - clause: BO-4300g-1 is marked superseded by ACD-3200a-1
-    needs_test: true
-    reason: The approved supersede must be written through the shared writer, which only reading the record afterwards proves.
-  - clause: that change is in the same stage commit as the new criteria and their parent records
-    needs_test: true
-    reason: Committing the supersede separately or without parents is the staging defect the AC-store rule warns about.
-  - clause: BO-4400a-1 is byte-for-byte unchanged
-    needs_test: true
-    reason: A rejected proposal applied by mistake would alter an approved record, which a byte comparison detects.
-  - clause: the gate states that no existing criterion is contradicted
-    needs_test: true
-    reason: An empty contradiction list must render as an explicit statement, which a template that drops empty sections would lose.
 delivers_to: null
 expects_from: null
-test_spec:
-  - name: test_contradictions_name_each_id_with_exactly_one_proposal_and_reason
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "The analyst result naming BO-4300g-1 and BO-4400a-1 is accepted with one proposal each; a missing proposal, a duplicate or a value outside retire, supersede and amend is rejected."
-    proves_clause: "it names BO-4300g-1 and BO-4400a-1 as contradicted, each with exactly one proposal of retire, supersede or amend and the reason for it"
-    code_file: kernel/graphs/plan_feature_contradictions.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "drop the exactly-one-proposal condition"
-      - "drop the proposal-in-vocabulary condition"
-      - "drop the reason-present condition"
-      - "the gate always allows"
-  - name: test_gate_lists_each_proposal_with_the_path_of_the_record_it_would_change
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The business-analyst gate payload lists each proposal with the repo path of its record, beside the new criteria."
-    proves_clause: "the business-analyst gate lists each proposal with the path of the record it would change, beside the new criteria"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_approved_supersede_marks_the_record_superseded_by_the_new_criterion
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: real_artifact
-    description: "After approval the BO-4300g-1 file read back from disk is marked superseded by ACD-3200a-1."
-    proves_clause: "BO-4300g-1 is marked superseded by ACD-3200a-1"
-    code_file: kernel/graphs/plan_feature_contradictions.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_supersede_is_in_the_same_stage_commit_as_new_criteria_and_parents
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The stage commit's file list holds the superseded record, the new criteria and their parent records together."
-    proves_clause: "that change is in the same stage commit as the new criteria and their parent records"
-    code_file: kernel/graphs/plan_feature_contradictions.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_rejected_proposal_leaves_its_record_byte_for_byte_unchanged
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "BO-4400a-1 is compared byte for byte before and after the stage, with the proposal rejected."
-    proves_clause: "BO-4400a-1 is byte-for-byte unchanged"
-    code_file: kernel/graphs/plan_feature_contradictions.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_gate_states_that_no_existing_criterion_is_contradicted
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "With an empty contradiction list the gate payload carries the explicit statement that no existing criterion is contradicted."
-    proves_clause: "the gate states that no existing criterion is contradicted"
-    code_file: kernel/graphs/plan_feature_gates.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_contradiction_proposals_are_reachable_through_a_real_graph_run_with_the_scripted_provider
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Drive the plan-feature graph as a subprocess with the scripted analyst naming two contradictions, read the gate in the status JSON, exit code 0."
-    proves_clause: "the business-analyst gate lists each proposal with the path of the record it would change, beside the new criteria"
-    code_file: kernel/graphs/plan_feature_contradictions.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/plan_feature_contradictions.py
-  - kernel/graphs/plan_feature_gates.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): contradiction proposals are still missing; they now follow the built design (the record changes are computed in the stage's trial copy, shown at the gate as text, and saved by the stage's one save with the approved bytes) instead of landing through ACS-1900, which the user retired. Per-proposal approve or reject at the gate is new to the built gate choices. Stale IT-PO and test-design fields removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by:
   - ACD-2600d-3-i
@@ -170,34 +61,34 @@ change_target:
   - code
   - prompt
 risk_surface: contract_boundary
+declares_side_effect: true
 notes: |
   FOR IT-PO
 
-  FLOW: step authorBa ("lists every contradicted existing criterion with a retire,
-  supersede or amend proposal"); step gateBa ("the gate lists ... each contradiction
-  proposal"); branch retireContradicted ("only the approved change is written through
-  the shared writer and committed with the new criteria and their parents in the same
-  run, and the rejected criterion is left unchanged").
+  BASELINE (built, main 07bdb8da8). The business-analyst stage may only create records:
+  a proposal under a stored id is refused (kernel/graphs/planning/checks/step.py:31-37,
+  proposes_stored_id), and the save refuses a store file outside the approved list
+  (save_steps.py:44-60, unchanged). A stage gate offers approve, edit and cancel for the
+  whole stage (routing.py:94-104). Drafts stay in the run until approval; the save writes
+  exactly the approved bytes and commits them once (save_steps.py:37-41, :149-173).
+  Nothing names or changes a contradicted record.
 
-  SOURCE: ACD-2600d notes item 2, G6 (decision 25). Live example from the notes: the
-  workspace redesign contradicts BO-4300g(-1..3), BO-4400a-1, -1-i, -3, -3-i and
-  BO-4400g-4.
+  GAP (G6, decision 25). The analyst's contradiction list (prompt side ACD-2600d-3-i) is
+  turned into record changes in the trial copy, shown at the gate with path and changed
+  text, decided per proposal, and only approved changes join the stage's approved bytes
+  and its one commit, parents staged with children (CLAUDE.md "AC-store commits"). Field
+  changes on existing records go through the ACS-1800 writer; write-locked fields need an
+  authorized writer identity (check_ac_governance.py). A supersede lands in the same
+  commit as its successor, so the store never sees a superseded_by naming a missing id.
+  Live example (ACD-2600d notes item 2): the workspace redesign contradicts
+  BO-4300g(-1..3), BO-4400a-1, -1-i, -3, -3-i and BO-4400g-4.
 
-  TECHNICAL READING. Field changes on existing records (superseded_by, status,
-  req_status, amended_by) go through the ACS-1800 writer; new records land through
-  ACS-1900 apply_proposals. Write-locked fields (criteria, title, depends_on,
-  req_status) may only be changed by an authorized writer identity
-  (check_ac_governance.py): the graph runs the change under the BA / PO identity, not a
-  step-script identity. Parent staged with child (CLAUDE.md "AC-store commits"). The
-  "per AC approve/reject" answer shape at gate-ba is new to the gate payload (decision 8;
-  artifact_paths is BO-4600a's).
+  USER DECISIONS (2026-12-31): keep contradictions as a gap; ACS-1900 retired, the built
+  save writes exactly the approved bytes.
 
-  OPEN: a supersede needs its successor to exist in the store (the store refuses a
-  superseded_by naming a missing id; decisions file "Facts learned"), so the supersede
-  must land after or with the successor's record; the commit ordering is IT PO's call.
-
-  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow nodes
-  retireContradicted, authorBa and gateBa.
+  IT-PO re-enrichment required: declared_files, it_requirements, test_intent and the
+  test design were removed because they targeted kernel/graphs/plan_feature_contradictions.py
+  and plan_feature_gates.py, which were never created, and ACS-1900's apply step.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: authorBa
@@ -210,6 +101,16 @@ product_truth:
       - PlanningStage
     source: real
     asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: checkInTrialCopy
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-31'
   - flow: leafcutter/plan-a-feature-langgraph
     node: gateBa
     node_kind: step

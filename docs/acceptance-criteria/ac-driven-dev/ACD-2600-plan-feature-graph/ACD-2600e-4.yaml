@@ -1,5 +1,5 @@
 id: ACD-2600e-4
-title: "Sequence diagram: the same planning run on its own and inside a bigger job"
+title: "Sequence diagram: the built standalone planning run, and the planned workspace, delivery and embedded run"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,16 +8,16 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given the behaviour of ACD-2600e-1, ACD-2600e-2 and ACD-2600e-3
+  Given the built standalone planning run and the gaps of ACD-2600e-1, ACD-2600e-2, ACD-2600e-3 and ACD-2600e-3-i
   When the sequence diagram is produced
-  Then it shows a standalone run in order: the request, the run start with its own run folder and saved place, the workspace maker, triage, the stages with a gate and a commit each, the final approval and the pull request
-  And it shows, beside it, the same steps run inside a parent run: the parent's run id, saved place and workspace, the planning gates appearing among the parent's waiting questions, no pull request, and the hand-back of status, branch, criteria ids and priority to the parent
-  And it shows a cancel inside the planning part handing back status cancelled while the parent goes on
-  And it shows one of several planning parts handing back status failed while its siblings keep running, the parent showing which part failed, where and why, and a resume of the parent re-entering only that part
+  Then it shows the built standalone run in order: the run command, the run start in the folder it was started from, triage, the route, the covered gate where triage found the request covered, classification, and per stage the author, the check in a trial copy, the gate and the save that writes and commits the approved files; and in the final stage the test-design preparation, the approval in a trial copy and the last save
+  And it marks as planned, naming the record that plans it, the workspace maker asked before triage and the pull request opened at the end (ACD-2600e-1)
+  And it shows, beside it and marked as planned, the same steps run inside a parent run: the parent's run id and workspace, the planning gates appearing among the parent's waiting questions, no pull request, and the hand-back of status, branch, criteria ids and priority to the parent (ACD-2600e-2)
+  And it shows, marked as planned, a cancel inside a planning part handing back status cancelled while the parent goes on, and one of several planning parts handing back status failed while its siblings keep running and a resume of the parent re-entering only that part (ACD-2600e-3, ACD-2600e-3-i)
 depends_on:
   - ACD-2600e-1
   - ACD-2600e-2
@@ -29,20 +29,16 @@ doc_links:
     status: exists
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
-declared_files:
-  - path: docs/architecture/diagrams/c3-plan-feature-embedded-run-sequence.md
-    state: to_be_created
-it_requirements:
-  - "Load the write-c4-diagram skill before writing; no sequence number in the file name, and re-check the diagrams folder for a clash before publishing."
-  - "Draw the standalone and embedded runs from one graph definition, with the hand-back fields named as the state carries them (status, branch, ac_ids, priority, failure)."
-  - "Show each embedded planning part on its own checkpoint namespace inside the parent's thread, and the parent's resume re-entering only the failed part (ACD-2600e-3-i)."
 test_required: false
-test_rationale: "This record produces a Mermaid sequence diagram contrasting a standalone planning run with the same run embedded in a parent job; it is a picture with no executable part, so no test can observe it, and it is verified by review against ACD-2600e-1 to ACD-2600e-3-i and decision 41."
+test_rationale: "This record produces a Mermaid sequence diagram; it is a picture with no executable part, so no test can observe it, and it is verified by review against the built graph (kernel/graphs/planning/graph.py) and ACD-2600e-1 to ACD-2600e-3-i."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: 'Re-planned against the built planning graph (main 07bdb8da8, user decision 2026-12-31 item 7: diagram records describe the built graph plus the gaps). The standalone half now follows the built node sequence (trial-copy check, save writes the approved bytes; no workspace maker, no pull request yet) and every not-built part is marked planned with its record. Stale IT-PO fields removed; readiness back to draft.'
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -53,3 +49,17 @@ notes: |
 
   Documentation AC for ACD-2600e's documentation_triggers entry "sequence-diagram" (BA
   section 7b). Carries no product_truth (derived from the documentation trigger).
+
+  BASELINE (built, main 07bdb8da8). kernel/graphs/planning/graph.py: START -> start_run ->
+  triage -> route -> (open_gate_covered -> gate_covered) | classify -> choose_stages ->
+  per stage author_S -> check_S -> open_gate_S -> gate_S -> save_S; the test_design stage
+  starts at design_prepass and goes gate_test_design -> approve_acs -> save_test_design ->
+  END. Every gate is two nodes (open, wait). Drafts stay in the run's draft folder until
+  the gate is approved (check_S tests them in a trial copy); save_S writes exactly the
+  approved bytes and commits them. DK-900d-4 (todo) plans a sequence diagram of one
+  planning run focused on model calls and waits; this diagram must link to it rather than
+  repeat that view, and add the standalone-versus-embedded contrast.
+
+  Run the write-c4-diagram skill before writing; re-check the diagrams folder for a name
+  clash before publishing. IT-PO re-enrichment required (the earlier declared file name is
+  dropped).

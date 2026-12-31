@@ -1,5 +1,5 @@
 id: ACD-2600a-4
-title: "State diagram: a planning gate's states, from waiting through edits, repairs and the failure gate to its outcome"
+title: "State diagram: a planning stage's states as built, from drafting through checks, give-backs and its gate to save or cancel, with the planned failure gate and defer marked"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -7,17 +7,16 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given the gate behaviour of ACD-2600a-1, ACD-2600a-2 and ACD-2600a-3 and its edge cases ACD-2600a-3-i and ACD-2600a-3-ii
+  Given the built planning graph, in which each stage runs author, check, open gate, gate and save, and the final stage runs the design pre-pass before its author and the approval step before its save
   When the state diagram is produced
-  Then it shows a planning gate's states: waiting for a person, redrafting after an edit, repairing after a failed rule check, waiting at the failure gate, approved, deferred (final gate only) and cancelled
-  And it labels every transition with the answer or check result that causes it: approve, approve without a priority, approve with an invalid priority, edit, redraft, defer, cancel, rule check passed, rule check failed
-  And it shows the person's edits and the rule-check repairs as two separate counters, each with its own limit
-  And it shows that a used-up edit budget returns the gate to waiting with approve, redraft and cancel, and has no transition that ends the run
-  And it shows that repairs used up lead to the failure gate, never to an abort
+  Then it shows a stage's built states: drafting, checking, given back to the author by the run, waiting for a person at the gate, handed back by the person, saving, saved, cancelled and stopped restartably
+  And it labels every built transition with its cause: check passed, check refused the drafts, approve, approve with a priority (final gate), edit, redraft, cancel, and the covered-route gate's force and cancel
+  And it shows the person's edits and the run's give-backs as two separate counters, and that a used-up edit limit returns the gate to waiting with approve, redraft and cancel
+  And it marks as planned, apart from the built states, the failure gate that replaces the restartable stop when the configured repair rounds or a stage save fail, and the defer answer at the final gate
 depends_on:
   - ACD-2600a-1
   - ACD-2600a-2
@@ -29,21 +28,16 @@ doc_links:
     relevance: "Gate nodes finalGate, gateCancel, gateEdit, editBudgetUsed, ruleCheckFails."
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
-declared_files:
-  - path: docs/architecture/diagrams/c3-plan-feature-gate-states.md
-    state: to_be_created
-it_requirements:
-  - "Load the write-c4-diagram skill before writing; the file name carries no sequence number so it cannot collide with a diagram id allocated on another branch (re-check the diagrams folder before publishing)."
-  - "State names and transition labels must use the run's real vocabulary: waiting_human for a waiting gate (RunStatus.WAITING_HUMAN), failed with restartable for a stop, and the gate answer names approve, edit, redraft, defer and cancel exactly as the gate payload spells them."
-  - "The diagram must draw the edit counter and the repair-round counter as separate state variables and name the configuration key limits.max_rule_check_repairs as the repair limit."
-  - "Generic pause and continue states owned by DK-900a-5 and DK-900f-4 are linked, not redrawn."
 test_required: false
-test_rationale: "This record produces a Mermaid state diagram of the planning gate's states inside a markdown page; it changes no executable code, so no test can run it, and its correctness is checked by review against the gate behaviour of ACD-2600a-1 to ACD-2600a-3-ii."
+test_rationale: "This record produces a Mermaid state diagram of a planning stage's states inside a markdown page; it changes no executable code, so no test can run it, and its correctness is checked by review against the built planning graph and the gaps in ACD-2600a-1 to ACD-2600a-3."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the diagram now draws the built stage and gate states (author, check, give-back, gate, save) and marks the planned failure gate (DK-900d-1-i, DK-900d-2-iii; user decision 2026-12-31 to keep it) and defer (ACD-2600a-1) apart. Stale declared_files and it_requirements removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -52,6 +46,21 @@ risk_surface: internal
 notes: |
   FOR IT-PO
 
+  BASELINE (built, main 07bdb8da8). Stage wiring: kernel/graphs/planning/graph.py:61-79
+  (author -> check -> open_gate -> gate -> save; final stage: design_prepass before
+  author, approve_acs before save); covered gate graph.py:90-100. Gate answers:
+  routing.py:94-104. Give-backs: drive.py:39 (GIVE_BACKS = 2), 133-151, then a
+  restartable stop (DK-900d-2-iv done). Edit limit: gate_steps.py:67-71.
+
+  PLANNED (to mark apart): failure gate after used-up repair rounds (DK-900d-1-i) and
+  after a failed stage save (DK-900d-2-iii, ACD-2600c-1); defer at the final gate
+  (ACD-2600a-1).
+
   Documentation AC for ACD-2600a's documentation_triggers entry "state-diagram"
-  (BA section 7b). The how-to trigger is ACD-2600a-5. Carries no product_truth: it is
+  (BA section 7b). DK-900d-4 (sequence diagram of one planning run) overlaps in subject;
+  this is the state view of one stage and links to it. Generic pause and continue
+  states (DK-900a-5, DK-900f-4) are linked, not redrawn. Carries no product_truth: it is
   derived from the L1's documentation trigger, not from a flow node.
+
+  IT-PO re-enrichment required (declared_files, it_requirements removed; the old file
+  name and the limits.max_rule_check_repairs key name were plan-era guesses).

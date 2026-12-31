@@ -1,5 +1,5 @@
 id: ACD-2600d-2
-title: "Every committed requirement is linked to the node of the flow it came from, in every flow of the run, and a link that cannot be made is reported"
+title: "The analyst stage writes each new requirement id into the node of the flow it came from, keyed by flow and node, shown at the gate and saved with the requirements"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -9,173 +9,54 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Scenario: Each requirement is linked only to the node of its own flow
     Given a planning run whose flows are leafcutter/plan-a-feature-langgraph and leafcutter/ac-lifecycle, both of which have a node named finalGate
-    And the run committed ACD-3200a-1, derived from finalGate of plan-a-feature-langgraph, and ACD-3200a-2, derived from finalGate of ac-lifecycle
-    When the run links its committed criteria back to their flows
-    Then finalGate of plan-a-feature-langgraph lists ACD-3200a-1 and does not list ACD-3200a-2
-    And finalGate of ac-lifecycle lists ACD-3200a-2 and does not list ACD-3200a-1
+    And the business analyst drafted ACD-3200a-1 from finalGate of plan-a-feature-langgraph and ACD-3200a-2 from finalGate of ac-lifecycle
+    When the business-analyst gate is shown
+    Then the gate's files include both flow files, where finalGate of plan-a-feature-langgraph lists ACD-3200a-1 and not ACD-3200a-2, and finalGate of ac-lifecycle lists ACD-3200a-2 and not ACD-3200a-1
     And the record of ACD-3200a-1 names flow plan-a-feature-langgraph and node finalGate, and the record of ACD-3200a-2 names flow ac-lifecycle and node finalGate
-    And the links are part of a commit of the same run
+    And neither flow file in the workspace has changed yet
+
+  Scenario: Approving saves the links with the requirements
+    Given the gate of the first scenario
+    When the person approves
+    Then the one save of the business-analyst stage writes the two requirement records and the two changed flow files exactly as the gate showed them, in one commit
 
   Scenario: A node that cannot be found is reported, not skipped
-    Given the run committed ACD-3200a-3, derived from node "gateQa" of plan-a-feature-langgraph, which has no node of that name
-    When the run links its committed criteria back to their flows
-    Then the run lists ACD-3200a-3, the flow plan-a-feature-langgraph, the node "gateQa" and the reason that the flow has no such node
-    And the run's result states that 1 link was not made
-
-  Scenario: Every flow drafted in the run is linked
-    Given the flow author drafted two flows in this run, one extended and one created
-    When the run links its committed criteria back to their flows
-    Then both flows are in the run's list of flows and the criteria derived from each are linked to that flow's nodes
+    Given the business analyst drafted ACD-3200a-3 from node "gateQa" of plan-a-feature-langgraph, which has no node of that name
+    When the business-analyst gate is shown
+    Then the gate lists ACD-3200a-3, the flow plan-a-feature-langgraph, the node "gateQa" and the reason that the flow has no such node
+    And the gate states that 1 link cannot be made
+    And no node of plan-a-feature-langgraph lists ACD-3200a-3
 depends_on:
   - ACD-2600d
   - ACD-2600d-1
+  - DK-900d-1
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
     relationship: implements
     status: exists
     relevance: "Derived from branch reconcileFlowLinks and the flow-list clause of step draftPt."
-  - path: docs/known-issues/ac-driven-dev/open-high-ki-acd-20261222-plan-feature-leaves-acs-unlinked-to-their-flow.md
-    relationship: related
-    status: planned
-    relevance: "The JS defect this fixes in the graph (merged on main as 40efa4876; not on this branch)."
+  - path: docs/product-truth/schemas/plan-feature-flow-backlinks.schema.json
+    relationship: describes
+    status: exists
+    relevance: "The back-link rows (flow id, node id) -> requirement ids."
 assigned_agent: python-coder
 estimated_complexity: M
-declared_files:
-  - path: kernel/graphs/plan_feature_flows.py
-    state: to_be_created
-it_requirements:
-  - "Back-links must be keyed by the pair (flow id, node id) end to end; no map in this code path may be keyed by node id alone, because node ids repeat across flows."
-  - "Links must be written by running docs/product-truth/scripts/apply_flow_backlinks.py once per flow in the run's flow_ids, each with only that flow's links, followed by generate_product_truth.py to regenerate the records' product_truth; both as argv steps whose typed answers the graph reads."
-  - "Before writing, every (flow, node) pair must be checked against that flow's nodes; a missing node is reported with criterion id, flow, node and reason and counted in the run's result, never skipped with only a warning. If apply_flow_backlinks.py's skip-with-warning must change too, that is a file finding for the code-aware step."
-  - "The link changes must be staged in a stage commit of the same run through the shared commit step, with the affected records' parents staged alongside (CLAUDE.md AC-store commits)."
-  - "The run's flow_ids list is the only source of which flows to reconcile; it is never recovered from the newest flow commit (the JS recoverFlowRefFromCommit defect)."
-test_intent:
-  - clause: finalGate of plan-a-feature-langgraph lists ACD-3200a-1 and does not list ACD-3200a-2
-    needs_test: true
-    reason: A map keyed by node id alone would put both criteria on both flows' finalGate, which only the written flow files show.
-  - clause: finalGate of ac-lifecycle lists ACD-3200a-2 and does not list ACD-3200a-1
-    needs_test: true
-    reason: The second flow must get only its own criterion, which is the mirror of the same keying defect.
-  - clause: the record of ACD-3200a-1 names flow plan-a-feature-langgraph and node finalGate, and the record of ACD-3200a-2 names flow ac-lifecycle and node finalGate
-    needs_test: true
-    reason: The regenerated product_truth on each record must match its own flow, which a missed regeneration step would leave stale.
-  - clause: the links are part of a commit of the same run
-    needs_test: true
-    reason: Links left uncommitted would be lost with the workspace, which the run's stage commits reveal.
-  - clause: the run lists ACD-3200a-3, the flow plan-a-feature-langgraph, the node "gateQa" and the reason that the flow has no such node
-    needs_test: true
-    reason: The existing back-link script skips unknown nodes with a warning, so reporting them is new behaviour to prove.
-  - clause: the run's result states that 1 link was not made
-    needs_test: true
-    reason: The count is computed and a skipped node that is not counted would make the result claim full success.
-  - clause: both flows are in the run's list of flows and the criteria derived from each are linked to that flow's nodes
-    needs_test: true
-    reason: Reconciling only the first flow is the JS defect, so every drafted flow must be in flow_ids and linked.
 delivers_to: null
 expects_from:
   ac_id: ACD-2600d-1
-  contract: "Run state after classification: {flow_relation: 'none'|'cite'|'extend'|'create', reference_flow: str|null, cited_nodes: [str], flow_ids: [str] (every flow cited or written in the run)}; this AC reconciles exactly the flows in flow_ids."
-test_spec:
-  - name: test_final_gate_of_the_first_flow_lists_only_its_own_criterion
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "In the written plan-a-feature-langgraph flow file, finalGate lists ACD-3200a-1 and not ACD-3200a-2."
-    proves_clause: "finalGate of plan-a-feature-langgraph lists ACD-3200a-1 and does not list ACD-3200a-2"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_final_gate_of_the_second_flow_lists_only_its_own_criterion
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "In the written ac-lifecycle flow file, finalGate lists ACD-3200a-2 and not ACD-3200a-1."
-    proves_clause: "finalGate of ac-lifecycle lists ACD-3200a-2 and does not list ACD-3200a-1"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_each_record_names_its_own_flow_and_node_after_the_links_are_written
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The product_truth block of each AC record read back from disk names its own flow and node finalGate."
-    proves_clause: "the record of ACD-3200a-1 names flow plan-a-feature-langgraph and node finalGate, and the record of ACD-3200a-2 names flow ac-lifecycle and node finalGate"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_links_are_part_of_a_stage_commit_of_the_same_run
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The git history of the run's branch shows the link changes inside one of the run's stage commits, not left in the workspace."
-    proves_clause: "the links are part of a commit of the same run"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_unknown_node_is_reported_with_the_criterion_flow_node_and_reason
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "A criterion whose node gateQa is missing from the flow is listed with ACD-3200a-3, the flow, the node and the reason that the flow has no such node."
-    proves_clause: "the run lists ACD-3200a-3, the flow plan-a-feature-langgraph, the node \"gateQa\" and the reason that the flow has no such node"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_result_states_that_one_link_was_not_made
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The run result carries a count of links not made equal to 1, so it does not claim full success."
-    proves_clause: "the run's result states that 1 link was not made"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_every_flow_in_flow_ids_is_reconciled_and_linked
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "Two drafted flows in flow_ids both get their criteria linked to that flow's nodes; reconciling only the first flow is the earlier route's defect."
-    proves_clause: "both flows are in the run's list of flows and the criteria derived from each are linked to that flow's nodes"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "revert the fix"
-      - "reconcile only the first flow in flow_ids"
-  - name: test_back_links_are_reachable_through_a_real_graph_run_with_the_scripted_provider
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Drive the plan-feature graph as a subprocess with the scripted provider through two flows and read the written flow files and records, exit code 0."
-    proves_clause: "both flows are in the run's list of flows and the criteria derived from each are linked to that flow's nodes"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/plan_feature_flows.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
+  contract: "Run state: flow_ids: [str] (every flow named in the request, cited or saved in the run); this AC writes links into exactly the flows in flow_ids."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the save only regenerates product_truth and writes no requirement id into any flow node, so write-back stays a gap; it now follows the built design (links computed with the drafts in the stage's trial copy, shown at the gate, written by the stage's one save with the approved bytes) instead of a separate reconciliation commit after landing. Stale IT-PO and test-design fields removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by:
   - ACD-2600d-2-i
@@ -185,29 +66,49 @@ risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
-  FLOW: branch reconcileFlowLinks ("each criterion is linked only to the node of the
-  flow it came from, keyed by flow id and node id, every node it could not find is
-  listed with its reason, and reconciliation also runs when the flow was cited or
-  written by a stage other than the flow stage"); step draftPt ("every flow written is
-  added to the run's flow list").
+  BASELINE (built, main 07bdb8da8). The check step of every stage puts the drafts into a
+  trial copy and runs the store's product-truth generator there
+  (kernel/graphs/planning/checks/step.py:48-64); the approved bytes, generated files
+  included, are what the save writes (save_steps.py:37-41) and commits once per stage
+  (save_steps.py:149-173). After the approval the save runs the generator again and
+  writes what it derives (save_steps.py:136-146). Nothing writes a requirement id into a
+  flow step's or branch's implements, so the generated product_truth of a new record
+  stays empty. Test:
+  test_dk_900d_1_gates_saves.py::test_each_stage_save_commits_exactly_the_files_its_gate_named.
 
-  SOURCE: ACD-2600d notes item 1 (new ACs carry the link) and item 3 G2 (several flows
-  per run, keyed by (flow id, node id)). The two flows used in scenario 1 really share
-  node ids triage, ruleCheck and finalGate on this branch.
+  GAP. In the business-analyst stage's check, write each drafted requirement id into the
+  implements of the node it came from, keyed by (flow id, node id) for every flow in the
+  run's flow list, before the generator runs, so the gate shows the changed flow files and
+  the records' product_truth, and the stage's one save writes them with the records. A
+  node that does not exist is listed at the gate with its reason and counted, never
+  skipped. No flow file changes before approval (drafts stay in the run).
 
-  TECHNICAL READING. Back-links = flow step/branch `implements`, written by
-  apply_flow_backlinks.py once per flow in flow_ids; the AC's product_truth is then
-  regenerated by generate_product_truth.py. JS evidence not carried:
-  recoverFlowRefFromCommit returns the first .flow.json of the newest FLOW commit
-  (:1257-1299); reconciliation runs once with one --flow keyed by node id only
-  (:1321-1339); apply_flow_backlinks.py:197 skips unknown ids with a warning.
+  JS defects not carried: recoverFlowRefFromCommit returns the first .flow.json of the
+  newest FLOW commit (plan-feature.js:1257-1299); reconciliation runs once with one
+  --flow keyed by node id only (:1321-1339); apply_flow_backlinks.py:197 skips unknown
+  ids with a warning. The two flows of scenario 1 really share node ids.
 
-  Edge: the trigger is "any stage wrote a flow file or the run cites a flow"
-  (ACD-2600d-2-i).
+  USER DECISIONS (2026-12-31): keep flow choice, including the write-back of ids, as a
+  gap; ACS-1900 retired, the built save writes exactly the approved bytes.
 
-  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow nodes
-  reconcileFlowLinks and draftPt.
+  OPEN (for the user): whether a node that cannot be found should only be listed at the
+  gate (as written, the old intent "reported, not skipped") or refuse the draft and give
+  it back to the analyst like the other content checks (drive.py:39-43).
+
+  IT-PO re-enrichment required: declared_files, it_requirements, test_intent and the
+  test design were removed because they targeted kernel/graphs/plan_feature_flows.py,
+  which was never created, and a separate reconciliation commit.
 product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: checkInTrialCopy
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-31'
   - flow: leafcutter/plan-a-feature-langgraph
     node: draftPt
     node_kind: step
@@ -219,6 +120,17 @@ product_truth:
       - PlanningStage
     source: real
     asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gateBa
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-31'
   - flow: leafcutter/plan-a-feature-langgraph
     node: reconcileFlowLinks
     node_kind: branch

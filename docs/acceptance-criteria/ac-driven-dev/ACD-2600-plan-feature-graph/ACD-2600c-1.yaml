@@ -5,7 +5,7 @@ components:
   - ac_driven_dev
   - build_orchestration
 level: L2
-status: active
+status: superseded_by
 req_status: draft
 work_status: todo
 readiness: reviewed
@@ -149,8 +149,11 @@ file_findings: []
 file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
-superseded_by: null
+amended_by:
+  - reason: 'Superseded by DK-900d-2-iii (approved, todo), which after its ADR-084 Amendment 1 alignment of 2026-12-22 specifies the same behaviour: a stage save answered hook_failed waits at an M2 failure gate showing the commit answer unchanged, keeps the drafts and offers retry / redraft / cancel; a refused save stops the run restartably and resume continues at that stage; the next stage never starts. This record''s old conflict note no longer holds. User decision 2026-12-31 "keep the failure gate (ADR-084 §9.3 wins)": the gap against the built save (kernel/graphs/planning/save_steps.py:157-173, where hook_failed and refused both stop restartably, test test_dk_900d_1_gates_saves.py::test_a_refused_commit_stops_the_run_visibly) is carried by the DK record alone, so only one record holds it; DK kept because it is equal and already approved.'
+    date: '2026-12-31'
+    by: business-analyst
+superseded_by: DK-900d-2-iii
 covered_by: []
 implemented_by: []
 change_target: code
@@ -177,15 +180,3 @@ notes: |
   flow and ADR-084 9.3 (failure gate for hook_failed, restartable stop for refused).
   nothing_to_commit has no mapping in ADR-084 9.3 or in the flow (reported as a gap).
   The DK-900d-2-iii change is listed in the decisions file as still needing an owner.
-product_truth:
-  - flow: leafcutter/plan-a-feature-langgraph
-    node: commitFails
-    node_kind: branch
-    flow_kind: user
-    screen: null
-    mock_data: leafcutter/plan-feature-runs
-    entities:
-      - Commit
-      - PlanningRun
-    source: real
-    asof: '2026-12-22'

@@ -1,5 +1,5 @@
 id: ACD-2600c-2
-title: "An approval that does not read back is undone for that requirement, reported, and the planning stops as restartable without committing it"
+title: "A failed approval at the final gate names the records that failed and why, and leaves the workspace and the branch untouched"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,16 +8,23 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given the person approved ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2 with priority high at the final gate of planning run pf-20261025-7c1e
-  And the approval of ACD-3200a-1 does not read back as it was written
-  When the approval step finishes
-  Then ACD-3200a-1 is put back exactly as it was before the approval and is listed as failed
-  And the run stops as failed and restartable with a failure naming the approval step and ACD-3200a-1
-  And the approval is not committed and no pull request is opened
+  Scenario: The stop names each failed record and its reason
+    Given the person approved ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2 with priority high at the final gate of planning run pf-20261025-7c1e
+    And the approval step reports ACD-3200a-1 as failed with the reason "read-back mismatch: readiness is draft"
+    When the run reads the approval step's report
+    Then the run stops as failed and restartable at the approval step
+    And the failure's remedy names ACD-3200a-1 and the reason "read-back mismatch: readiness is draft"
+    And the failure's remedy names no record that the report did not list as failed
+
+  Scenario: Nothing of the failed approval reaches the workspace or the branch
+    Given the same failed approval
+    When the run has stopped
+    Then none of ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2 is written to the workspace
+    And no commit of the test-design stage is made, and the branch head is the one it had when the final gate was answered
 depends_on:
   - ACD-2600c
   - ACD-2600a-1
@@ -26,113 +33,56 @@ doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
     relationship: implements
     status: exists
-    relevance: "Derived from branch approvalFails and its acceptance scenario."
+    relevance: "Derived from branch approvalFails and its acceptance scenario, narrowed to what the built graph lacks."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
     status: exists
-    relevance: "Rule 9.3: an unparseable or error answer of the approve step is M3."
+    relevance: "Rule 9.3: an error answer of the approve step is M3 (restartable stop)."
 assigned_agent: python-coder
-estimated_complexity: M
-declared_files:
-  - path: kernel/graphs/plan_feature_steps.py
-    state: to_be_created
-it_requirements:
-  - "The graph must branch on the approve step's typed failed list (ACD-2600a-1's approval outcome), never on its exit code alone or its message text (ADR-084 section 9.2)."
-  - "The failed record must end up byte-identical to its pre-approval content. If approve_acs.py already restores a record whose read-back fails, the graph relies on that and verifies it; otherwise the graph restores from a copy it took before the approval. Which applies is a file finding for the code-aware step, not a guess."
-  - "The failure must be recorded as one NodeFailure naming the approve step and the failed id (handling M3, restartable true), and no commit and no pull request may follow; the restartable stop and resume are BO-4600e-1's mechanics."
-  - "Open and not to be decided in code: what happens to the records whose approval did read back, and whether a resume re-approves all of them or only the failed one (see notes)."
-test_intent:
-  - clause: ACD-3200a-1 is put back exactly as it was before the approval and is listed as failed
-    needs_test: true
-    reason: A partial write left behind would corrupt the record, and only a byte comparison with the pre-approval file proves the restore.
-  - clause: the run stops as failed and restartable with a failure naming the approval step and ACD-3200a-1
-    needs_test: true
-    reason: The M3 mapping and the failure fields come from the approve report and would be missing if the graph read only the exit code.
-  - clause: the approval is not committed and no pull request is opened
-    needs_test: true
-    reason: A failed approval falling through to commit and delivery is the defect, and the branch and a stubbed open_pr step show it.
+estimated_complexity: S
 delivers_to: null
 expects_from:
   ac_id: ACD-2600a-1
-  contract: "Approval outcome in run state: {approved: [ac_id], held: [{id, file, reason}], failed: [{id: str, file: str (repo-relative path), reason: str}], priority: str}, verbatim from approve_acs.py --json; a non-empty failed list triggers this AC's M3 stop."
-test_spec:
-  - name: test_failed_approval_restores_the_record_and_lists_it_as_failed
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "After a write failure on ACD-3200a-1 the record file is byte-identical to the pre-approval file and the approval outcome lists it under failed."
-    proves_clause: "ACD-3200a-1 is put back exactly as it was before the approval and is listed as failed"
-    code_file: kernel/graphs/plan_feature_steps.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_failed_approval_stops_the_run_with_a_failure_naming_step_and_record
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "A non-empty failed list in the approve report gives handling M3, a failure naming the approval step and ACD-3200a-1, even when the exit code alone looks successful."
-    proves_clause: "the run stops as failed and restartable with a failure naming the approval step and ACD-3200a-1"
-    code_file: kernel/graphs/plan_feature_steps.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_failed_approval_is_not_committed_and_opens_no_pull_request
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "After the failed approval the branch has no new commit and a stubbed open_pr records no call: commit and delivery run only when the failed list is empty."
-    proves_clause: "the approval is not committed and no pull request is opened"
-    code_file: kernel/graphs/plan_feature_steps.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "drop the failed-list-empty condition"
-      - "the gate always allows"
-  - name: test_failed_approval_is_reachable_through_a_real_graph_run_with_the_scripted_provider
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Drive the plan-feature graph as a subprocess to the final gate with a record that cannot be written, answer approve, and read the failed and restartable status with exit code 0."
-    proves_clause: "the run stops as failed and restartable with a failure naming the approval step and ACD-3200a-1"
-    code_file: kernel/graphs/plan_feature_steps.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/plan_feature_steps.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
+  contract: "The approval step's typed report (approved, held, failed lists, each failed entry with id and reason), read from its JSON answer."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: 'Re-planned against the built planning graph (main 07bdb8da8, user decision 2026-12-31: PARTLY records state only the missing part). The built approval runs in a trial copy and writes nothing to the workspace when it fails, so the old "put back exactly as it was" clause is moot; the old "no pull request" clause is dropped because the built run opens none at all (ACD-2600e-1 holds that gap). Kept: the remedy must name the failed records and reasons from the report, and a graph-level test of the failed path. Stale IT-PO and test-design fields removed; readiness back to draft.'
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
+declares_side_effect: true
 notes: |
   FOR IT-PO
 
-  FLOW: branch approvalFails ("that record is restored and listed as failed, the run
-  stops as failed and restartable, and the approval is not committed"). ADR-084 9.3:
-  an error answer of the approve step is M3. The restore must be exact (byte-identical
-  to the pre-approval record).
+  BASELINE (built, main 07bdb8da8). The final save runs the store's approval step in a
+  trial copy of the workspace (kernel/graphs/planning/checks/derived.py:33-41,
+  `approved`), and the planning graph only writes the copy's texts into the workspace
+  after the step succeeded (save_steps.py `approve`, lines ~120-132). A non-zero exit, no
+  JSON report or a non-empty `failed` list raises StageStop(node "approve_acs", kind
+  step_answer, code approval_failed), a restartable stop. Its remedy today is the last
+  600 characters of the step's stderr ("the approval step failed: ..."), not the failed
+  records from the report. No graph test drives approval_failed (the comparison of
+  2026-12-31 found none under tests/kernel/integration/planning_run/).
 
-  DECISION 39 (2026-12-22): this was ACD-2600c-3-i. The restartable stop and resume are
-  BO-4600e-1, which this AC uses and does not restate.
+  GAP. (1) The failure's remedy names every record of the report's failed list with its
+  reason, and nothing else. (2) A test that drives the failed approval through the graph
+  and proves the workspace and the branch are unchanged: the behaviour exists by
+  construction (trial copy) but is unproven. The reason text in the example is
+  illustrative; the real reason comes from the approval step's report vocabulary.
 
-  TECHNICAL READING. approve_acs.py exits 1 with a failed list; the graph branches on
-  the report's failed list, never on error text (9.2).
+  NOT RESTATED. The restartable stop and resume are BO-4600e-1 / DK-900f-2. What a
+  resume does after the cause is fixed (re-run the approval step on all four ids) follows
+  from the built resume: the approve_acs node is not recorded as completed, so it runs
+  again in a fresh copy; the earlier open question (what happens to the records that did
+  read back) is moot because nothing was written.
 
-  OPEN (reported, not resolved): the flow says only the failed record is restored. What
-  happens to the three records whose approval DID read back (left approved but
-  uncommitted, or also restored?) is not stated; the criteria do not assert it. What a
-  resume does next (re-run approval for all four, or only ACD-3200a-1) is also unstated.
+  IT-PO re-enrichment required (the earlier it_requirements, declared_files and test
+  design targeted kernel/graphs/plan_feature_steps.py, which was never created).
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: approvalFails

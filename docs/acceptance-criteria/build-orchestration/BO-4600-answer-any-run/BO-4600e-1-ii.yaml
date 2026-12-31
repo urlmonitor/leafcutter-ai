@@ -22,7 +22,7 @@ criteria: |
   And no refusal is given.
 depends_on:
   - BO-4600e-1
-  - DK-900a-3
+  - DK-900f-2
 doc_links:
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
@@ -32,8 +32,8 @@ assigned_agent: python-coder
 estimated_complexity: S
 delivers_to: null
 expects_from:
-  ac_id: DK-900a-3
-  contract: "The route fingerprint function."
+  ac_id: DK-900f-2
+  contract: "The route fingerprint function (a digest of the route's nodes, node kinds and edges) and the resume check that compares it."
 declared_files:
   - path: kernel/graphs/restart.py
     state: to_be_created
@@ -108,12 +108,21 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Kept (user decision 2026-12-31), criteria unchanged. depends_on and expects_from moved from DK-900a-3 (todo, and in conflict with ADR-084 section 9.5) to DK-900f-2, which built the fingerprint and the resume check on main. Main hashes only node names, node kinds and edges, so the behaviour is there; what is missing is a test that edits a real agent template and resumes.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
 notes: |
+  RE-PLAN AGAINST MAIN (business-analyst, 2026-12-31): the route fingerprint
+  (kernel/graphs/routes.py route_fingerprint) and its resume check are built under DK-900f-2; no
+  test proves that an instruction-only edit leaves a stopped run resumable. This record is that
+  test gap. BO-4600e-1-i, its sibling, is superseded by DK-900f-2.
+
   FOR IT-PO (business-analyst, 2026-12-22).
   - Own test, separate from BO-4600e-1-i: a check that compares an exact graph version would pass
     BO-4600e-1-i and fail this one. The L1 promises it ("a change only to the wording of

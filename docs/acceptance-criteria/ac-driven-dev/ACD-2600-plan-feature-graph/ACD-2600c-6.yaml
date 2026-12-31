@@ -1,0 +1,101 @@
+id: ACD-2600c-6
+title: "A stage save writes all of the approved files or none of them"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A file that cannot be written leaves the workspace as it was before the save
+    Given the person approved the business-analyst stage of planning run pf-20261025-b402 with the 3 files ACD-3200a-1.yaml, ACD-3200a-2.yaml and ACD-3200a-3.yaml
+    And ACD-3200a-1.yaml and ACD-3200a-2.yaml are written into the workspace
+    And ACD-3200a-3.yaml cannot be written because its folder is read-only
+    When the stage save handles that write error
+    Then ACD-3200a-1.yaml and ACD-3200a-2.yaml hold in the workspace exactly what they held before the save, or are absent again where they did not exist before it
+    And no commit of the business-analyst stage is made
+    And the run stops as failed and restartable at the business-analyst save, naming ACD-3200a-3.yaml and the cause "read-only"
+    And the IT product owner step does not start
+
+  Scenario: Resuming after the fix writes and commits the whole stage once
+    Given the run stopped because ACD-3200a-3.yaml could not be written
+    When the folder is made writable and the person resumes the run with its run id
+    Then ACD-3200a-1.yaml, ACD-3200a-2.yaml and ACD-3200a-3.yaml are written with the bytes the person approved
+    And exactly one commit of the business-analyst stage holds those 3 files
+    And the business analyst does not draft again
+depends_on:
+  - ACD-2600c
+  - DK-900d-2
+  - DK-900f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Stage save (flow step commitStage): the approved bytes are written and committed in one save."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 9.3/9.4: a failure the person must fix is a restartable stop; resume continues at the failed step."
+  - path: docs/reference/shared-commit-step.md
+    relationship: describes
+    status: exists
+    relevance: "The stage commit that must only ever see a complete stage."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-31
+amended_by:
+  - reason: 'New gap record (user decision 2026-12-31, item 8): ACS-1900 is retired and the built save writes exactly the approved bytes, but it writes them file by file with no undo; the final save must write all files or none. Placed as c-6 because ACD-2600c-3 is now superseded and frees its cap slot.'
+    date: '2026-12-31'
+    by: business-analyst
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  BASELINE (built, main 07bdb8da8). Drafts stay in the run's draft folder until the gate
+  is approved; the save then writes exactly the approved bytes and commits them in one
+  step (kernel/graphs/planning/save_steps.py `save`, lines ~176-191). The write itself is
+  `_apply` (save_steps.py:37-41): a loop of workspace.write_text over state["files"]; each
+  write raises OSError on failure (workspace.py:102-112) and nothing puts back the files
+  already written. For the final stage `_generate` writes a derived-files note and then
+  the generated files the same way. The save node is recorded as completed only after the
+  commit, so a resume re-enters it (DK-900f-2), but nothing guarantees the workspace is
+  whole or as before while it stops.
+
+  GAP. All-or-nothing write of one stage save: either every approved (and, for the final
+  stage, every generated) file holds its approved text, or the workspace holds what it
+  held before the save. The failure is a restartable stop naming the file and the cause;
+  nothing is committed. Applies to every stage save, including the final one.
+
+  NOT RESTATED. The restartable stop and resume mechanics are BO-4600e-1 / DK-900f-2.
+  Whether a commit hook failure after a complete write also puts the files back is
+  DK-900d-2-iii's (the drafts are kept for the failure gate) and not this record's.
+
+  SOURCE. User decision 2026-12-31 (retire ACS-1900; the built "drafts stay in the run
+  until approval" design wins; add one gap record for the all-or-nothing save).
+
+  IT-PO enrichment required (new record: assigned_agent and estimated_complexity are the
+  BA's provisional values).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: commitStage
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - Commit
+      - GateDecision
+    source: real
+    asof: '2026-12-31'

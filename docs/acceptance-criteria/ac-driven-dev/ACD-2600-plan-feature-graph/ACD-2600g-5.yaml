@@ -7,15 +7,16 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given the behaviour of ACD-2600g-1, ACD-2600g-2 and ACD-2600g-3
+  Given the built planning graph and the behaviour of ACD-2600g-1, ACD-2600g-2 and ACD-2600g-3
   When the sequence diagram is produced
-  Then it shows, in order: the product owner planning the tree within the limits; the product-owner gate showing the split; one business-analyst run per unit; the check of each unit's reply; the business-analyst gate listing each unit's files; one test-design run per unit; the final approval listing exactly the recorded ids
+  Then it shows, in order: the route and classification; the product owner's author, check and gate steps with the tree plan and its split; one business-analyst run per unit; the check of each unit's reply in a trial copy; the business-analyst gate listing each unit's files; the IT product owner's stage; the design pre-pass and one test-design run per unit; the approval in a copy listing exactly the recorded ids; each stage's save
   And it shows the alternative of a unit's reply being lost, leading to the failure gate while the other units' ids stay recorded
-  And it shows the tree limits being checked before each gate, not after the person approved
+  And it shows the tree limits being checked before each gate, never after the person approved
+  And it marks which steps exist in the built graph and which are added by ACD-2600g-1 to -3
 depends_on:
   - ACD-2600g-1
   - ACD-2600g-2
@@ -26,20 +27,16 @@ doc_links:
     status: exists
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
-declared_files:
-  - path: docs/architecture/diagrams/c3-plan-feature-units-sequence.md
-    state: to_be_created
-it_requirements:
-  - "Load the write-c4-diagram skill before writing; no sequence number in the file name, and re-check the diagrams folder for a clash before publishing."
-  - "Show the per-unit fan-out with each unit's own attempt folder and the per-unit recording of written ids, using the unit field names the run state carries."
-  - "Show the tree-limit check before each gate and again before the proposal batch lands, never after approval."
 test_required: false
-test_rationale: "This record produces a Mermaid sequence diagram of a large request planned to fit and then written and test-designed unit by unit; being a diagram it has no behaviour a test could run, so it is reviewed against ACD-2600g-1 to ACD-2600g-3 for order and alternatives."
+test_rationale: "This record produces a Mermaid sequence diagram of a large request planned to fit and then written and test-designed unit by unit; being a diagram it has no behaviour a test could run, so it is reviewed against the built graph and ACD-2600g-1 to ACD-2600g-3 for order and alternatives."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the diagram now follows the built node order (author, check in a trial copy, gate, save per stage; IT-PO stage; design pre-pass; approval in a copy) and marks the unit fan-out the user kept (2026-12-31) as added; the stale 'before the proposal batch lands' step (retired ACS-1900) is gone."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -50,3 +47,14 @@ notes: |
 
   Documentation AC for ACD-2600g's documentation_triggers entry "sequence-diagram" (BA
   section 7b). Carries no product_truth (derived from the documentation trigger).
+
+  BASELINE (built, main 07bdb8da8). Node order per stage: author_S -> check_S ->
+  open_gate_S -> gate_S -> save_S; the final stage adds design_prepass before its author and
+  approve_acs before its save (kernel/graphs/planning/graph.py:61-79); start_run -> triage
+  -> route -> (covered gate) or classify -> choose_stages before the first stage
+  (graph.py:82-112). Drafts stay in the run until approval; the save writes the approved
+  bytes (save_steps.py:37-41), so no separate landing step appears.
+
+  IT-PO re-enrichment required: it_requirements and declared_files were removed with the
+  old criteria (planned file docs/architecture/diagrams/c3-plan-feature-units-sequence.md;
+  load write-c4-diagram; re-check the diagrams folder for a clash).

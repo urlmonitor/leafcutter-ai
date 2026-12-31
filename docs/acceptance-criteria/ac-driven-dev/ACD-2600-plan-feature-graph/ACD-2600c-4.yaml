@@ -1,5 +1,5 @@
 id: ACD-2600c-4
-title: "State diagram: where each of the planning's own failure points goes, the failure gate or a restartable stop"
+title: "State diagram: where each failure point of the built planning graph goes today, and where the failure gate changes it"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,42 +8,41 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given the planning's own failure points of ACD-2600c-1, ACD-2600c-2, ACD-2600c-3, ACD-2600a-3-ii, ACD-2600g-3 and ACD-2600b-3
+  Given the built planning graph's nodes start_run, triage, route, the covered gate, classify, choose_stages and, per stage, author, check, open_gate, gate and save, with design_prepass and approve_acs in the final stage
   When the state diagram is produced
-  Then it shows, for each planning step that can fail in its own way, the transition its failure takes: a rule check still failing after its repair rounds, a lost unit reply and a failed commit check going to the failure gate; a refused commit, an approval that does not read back, an unreadable rule-check report and a moved branch going to a restartable stop
-  And it labels each transition with the step and the failure that causes it
-  And it shows that each restartable stop returns to the failed step through a resume, and has no transition that ends the planning for good
-  And it links to the general failure diagram of BO-4600e-4 for automatic retry, the failure gate's answers and the restart rules, instead of drawing them again
+  Then it shows, for each failure point of those nodes, the transition the built graph takes today: drafts refused by a check go back to their author by the run itself at most twice and then to a restartable stop; a check that cannot give an answer, a refused or hook-failed stage commit, a failed approval and a workspace that is gone or on another branch on resume go to a restartable stop
+  And it shows, marked as planned and naming the record that plans it, the transitions that change: drafts still refused after the configured repair rounds go to the failure gate (ACD-2600a-3-ii, DK-900d-1-i), a hook-failed stage commit goes to the failure gate (DK-900d-2-iii), a stage save that cannot write every file puts the workspace back before its restartable stop (ACD-2600c-6), and a workspace that is gone on resume is made again (ACD-2600b-2)
+  And it labels each transition with the node and the failure code the run records, for example check_ba rule_check_unanswered or save_ba hook_failed
+  And it shows that every restartable stop returns to its failed node through a resume and that no failure transition ends the run for good
+  And it links to the general failure diagram of BO-4600e-4 for automatic retry, the failure gate's answers and the restart rules instead of drawing them again
 depends_on:
-  - ACD-2600c-1
   - ACD-2600c-2
-  - ACD-2600c-3
+  - ACD-2600c-6
   - BO-4600e-4
 doc_links:
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: describes
     status: exists
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    relationship: related
+    status: exists
+    relevance: "Describes the built planning-run stops the diagram must match."
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
-declared_files:
-  - path: docs/architecture/diagrams/c3-plan-feature-failure-points-states.md
-    state: to_be_created
-it_requirements:
-  - "Load the write-c4-diagram skill before writing; no sequence number in the file name, and re-check the diagrams folder for a clash before publishing."
-  - "Each transition label must use the NodeFailure kind and handling the code records (for example rule_check M2, branch_moved M3), so the diagram and the run records read the same."
-  - "Written after BO-4600e-4's general failure diagram exists; link to it by path and do not redraw retry, the failure gate's answers or the restart rules."
-  - "Cite ADR-084 Amendment 1 (docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md, on origin/main) section 9.3 as the source of the mapping."
 test_required: false
-test_rationale: "This record produces a Mermaid state diagram of where each of the planning's own failure points goes; it adds no code path, so there is nothing for a test to run, and it is checked by review against ACD-2600c-1 to ACD-2600c-3, ACD-2600a-3-ii, ACD-2600g-3 and ACD-2600b-3."
+test_rationale: "This record produces a Mermaid state diagram; it adds no code path, so there is nothing for a test to run, and it is checked by review against the built graph (kernel/graphs/planning/graph.py) and the records named in its criteria."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: 'Re-planned against the built planning graph (main 07bdb8da8, user decision 2026-12-31 item 7: docs and diagram records describe the built graph plus the gaps, not the old plan). Criteria now name the built nodes and failure codes and mark the planned failure-gate transitions with their records; ACD-2600c-1 and c-3 are superseded and no longer cited, ACD-2600c-6 added. Stale IT-PO fields removed; readiness back to draft.'
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -53,6 +52,22 @@ notes: |
   FOR IT-PO
 
   Documentation AC for ACD-2600c's documentation_triggers entry "state-diagram" (BA
-  section 7b). Narrowed on 2026-12-22 (decision 39): BO-4600e-4 owns the general diagram
-  (retry, failure gate and its answers, restartable stop, crash, resume, route change);
-  this one shows only plan-feature's own failure points and links to it.
+  section 7b).
+
+  BASELINE (built, main 07bdb8da8). Nodes: kernel/graphs/planning/graph.py (start_run,
+  triage, route, open_gate_covered/gate_covered, classify, choose_stages, and per stage
+  author_S, check_S, open_gate_S, gate_S, save_S; design_prepass and approve_acs in the
+  test_design stage). Give-backs: drive.py:39 GIVE_BACKS = 2, then a restartable stop.
+  Stops: StageStop in save_steps.py (approval_failed, commit answers), checks/scripts.py
+  (rule_check_unanswered, tree_limit_check_failed), resuming/workspace.py:65-77 (workspace
+  gone or on another branch).
+
+  GAP the diagram makes visible: the failure gate (ADR-084 §9.3) does not exist in the
+  planning graph yet; it replaces two restartable stops (refusals after repairs, hook
+  failure on commit). The kept-gap records named in the criteria own those changes. Lost
+  unit replies (ACD-2600g-3) belong to the planned unit split and may be added once that
+  record is re-planned.
+
+  Run the write-c4-diagram skill before writing; re-check the diagrams folder for a name
+  clash before publishing. IT-PO re-enrichment required (the earlier declared file name is
+  dropped).

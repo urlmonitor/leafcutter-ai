@@ -132,12 +132,20 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Kept (user decision 2026-12-31), criteria unchanged: not built on main, where the runner returns only COMPLETED or raises, so no waiting result reaches a route. Notes gain the PREREQUISITE line.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
 notes: |
+  PREREQUISITE: DK-1100 (in progress in the migration session, not on main yet): the typed WAITING
+  result and the continuation passed back to the same specialist run. No depends_on is set until
+  its ids are on main (business-analyst, 2026-12-31).
+
   FOR IT-PO (business-analyst, 2026-12-22; moved here from ACD-2600c-1-i under decision 39,
   because the rule is route-neutral).
   - Section 9.3 (decision 34): a WAITING result that names a routable addressee opens a gate;

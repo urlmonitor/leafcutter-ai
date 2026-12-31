@@ -39,6 +39,10 @@ amended_by:
   date: '2026-12-22'
   by: product-owner
   directed_by: user
+- reason: 'Re-planned against main (user decisions 2026-12-31): notes only, title and criteria unchanged. a-1 built (only a-1-ii open); a-2, a-3 and a-4 reworded to read-side gaps (typed paths, links, files); a-5 narrowed to the resume action and held for Stage 3 with the answer controls (now in BO-4600b-1).'
+  date: '2026-12-31'
+  by: business-analyst
+  directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600a-1
@@ -55,6 +59,16 @@ change_target:
   - code
 risk_surface: contract_boundary
 notes: |
+  RE-PLAN AGAINST MAIN (business-analyst, 2026-12-31; user decisions 2026-12-31).
+    Atlas on main is read-only (Stage 1, decision 2026-12-23): the run list, run detail and failure
+    panel are built under BO-4600f and BO-4600g. The children now carry only the read-side gaps:
+      a-1      built with its own tests; open child a-1-ii (index-status notice)
+      a-2      a typed artifact_paths on the question and in status (today only in the text)
+      a-3      links from those paths to /atlas and /flows/<id>   (a-3-i: paths with no view)
+      a-4      the failure's files on the failure panel
+      a-5      STAGE 3 (user decision 2026-12-31): not approved this round. The resume action
+    Answer controls (formerly in a-3 and a-4) wait for Stage 3 and live in BO-4600b-1.
+
   FOR BA/IT-PO
 
   SOURCE: decision 4 (Atlas run control), decision 8 (artifact paths), decision 32

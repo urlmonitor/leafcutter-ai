@@ -5,8 +5,8 @@ components:
   - build_orchestration
   - decision_kernel
 level: L2
-status: active
-req_status: draft
+status: superseded_by
+req_status: superseded
 work_status: todo
 readiness: reviewed
 priority: medium
@@ -135,7 +135,11 @@ amended_by:
     date: '2026-12-25'
     by: it-po
     directed_by: user
-superseded_by: null
+  - reason: 'Superseded by DK-900f-2 (user decision 2026-12-31): the crash case is built on main. A result saved before the process died is adopted and counted once, and an unfinished step runs again on resume (tests test_dk_900f_2_saved_and_route.py and test_dk_900f_2_open_call.py, covers DK-900f-2). ADR-084 Amendment 3 narrows adoption to the current pass. The DK-1100f note below is withdrawn: main now keeps drafts under <run>/drafts/<node>/attempt-<n>. The gap left over (the attempt number on resume) is BO-4600e-2-i.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
+superseded_by: DK-900f-2
 covered_by:
   - BO-4600e-2-i
 implemented_by: []
@@ -156,9 +160,10 @@ notes: |
   - Case A must also hold when the checkpoint after author-ba was never saved: the marker on
     disk, not the checkpoint, decides.
   - Flow back-link: interruptedAttempt.implements lists BO-4600e-2 and BO-4600e-2-i (written 2026-12-22).
-  - Missing prerequisite: DK-1100f (the runner writes into the run's attempt folder). Its record
-    is not written yet, so the depends_on link was removed on 2026-12-25; restore it once
-    DK-1100f exists.
+  - WITHDRAWN 2026-12-31: the earlier note naming a runner-output-folder record as a missing
+    prerequisite no longer applies. Main keeps an attempt's drafts under
+    <run>/drafts/<node>/attempt-<n>; do not restore that link.
+  - RETIRED 2026-12-31: superseded by DK-900f-2, which built this crash behaviour.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: interruptedAttempt

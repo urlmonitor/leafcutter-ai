@@ -1,5 +1,5 @@
 id: ACD-2600d-1-iv
-title: "Design artifacts are drafted one at a time in the order mock data, mockup, flow, and each is committed before the next one starts"
+title: "A run that must extend one flow and create another drafts, gates and saves each flow on its own, and the analyst gets both"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -8,168 +8,34 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Scenario: A full set is drafted in a fixed order, one artifact at a time
-    Given a request whose classification asks for mock data, a mockup and a new flow
-    When the run drafts its design artifacts
-    Then the mock-data author runs first and is the only author running
-    And the mockup author starts only after the mock data was approved at its gate and committed
-    And the flow author starts only after the mockup was approved at its gate and committed
-    And no two design authors run at the same time
-
-  Scenario: Each flow to extend or create gets its own draft, one after the other
-    Given a request whose classification asks for mock data and two flows, one to extend and one to create
-    When the run drafts its design artifacts
-    Then the mock-data author runs first
-    And the flow author then runs once for the flow to extend and, after that draft was approved and committed, once for the flow to create
-    And no mockup author runs
+  Given a planning run whose classification asks for mock data and two flows: extend leafcutter/plan-a-feature-langgraph and create leafcutter/planning-run-summary
+  When the run goes through its design stages
+  Then the mock-data stage runs first
+  And the flow author then runs once for leafcutter/plan-a-feature-langgraph, and only after that draft was approved at its gate and saved, once for leafcutter/planning-run-summary
+  And each of the two flow drafts has its own gate and its own save
+  And no mockup author runs
+  And the business analyst gets both saved flows, each with its own nodes, and no node is handed over without the flow it belongs to
 depends_on:
   - ACD-2600d-1
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
     relationship: implements
     status: exists
-    relevance: "Derived from step draftPt ('it drafts only the next artifact in the order mock data, mockup, flow, a flow relation of extend or create gets one flow draft per flow') and branch nextPtArtifact ('the mockup author runs next, and the flow author runs after the mockup is committed')."
+    relevance: "Derived from step draftPt ('a flow relation of extend or create gets one flow draft per flow') and branch nextPtArtifact."
 assigned_agent: python-coder
 estimated_complexity: M
-declared_files:
-  - path: kernel/graphs/plan_feature_flows.py
-    state: to_be_created
-  - path: kernel/graphs/plan_feature.py
-    state: to_be_created
-it_requirements:
-  - "Design authors must run strictly one at a time in the fixed order mock data, mockup, flow, with publishProposals, ptGate and commitStage between them; no parallel fan-out (Send) over design authors."
-  - "The next design artifact must be chosen by one routing function from the classifier's recorded needs and the list of artifacts already committed in run state (branch nextPtArtifact), so a resume picks the same next artifact."
-  - "Each flow to extend or create gets its own flow-author invocation and its own gate and commit, in the order the classifier listed them; every flow written is appended to the run's flow_ids (ACD-2600d-2)."
-  - "kernel/graphs/plan_feature.py is first created by DK-900d, the walking skeleton (decision 45; DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3 declare it). This AC extends that same file afterwards: the shared declaration is layering on DK-900d's graph, not a conflict. Build after DK-900d and keep its behaviour."
-test_intent:
-  - clause: the mock-data author runs first and is the only author running
-    needs_test: true
-    reason: The first edge out of classification decides the order, and a parallel fan-out would start several authors at once.
-  - clause: the mockup author starts only after the mock data was approved at its gate and committed
-    needs_test: true
-    reason: The mockup is drafted from the committed mock data, so starting it early would draft from nothing.
-  - clause: the flow author starts only after the mockup was approved at its gate and committed
-    needs_test: true
-    reason: The flow is drafted from both earlier artifacts and the ordering edge could be wired wrongly.
-  - clause: no two design authors run at the same time
-    needs_test: true
-    reason: Concurrency is only visible in the step log's start and end order, which a test can check.
-  - clause: the mock-data author runs first
-    needs_test: true
-    reason: The order must hold when no mockup is asked for, which is a different route through the same function.
-  - clause: the flow author then runs once for the flow to extend and, after that draft was approved and committed, once for the flow to create
-    needs_test: true
-    reason: One draft per flow is the G2 fix, and a single invocation for both flows would merge them.
-  - clause: no mockup author runs
-    needs_test: true
-    reason: The route must skip the mockup when not asked for, which a fixed order list would still run.
 delivers_to: null
 expects_from: null
-test_spec:
-  - name: test_mock_data_author_runs_first_and_alone
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "With all three design needs set, the first step after classification is the mock-data author and no other author is started."
-    proves_clause: "the mock-data author runs first and is the only author running"
-    code_file: kernel/graphs/plan_feature.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_mockup_author_starts_only_after_mock_data_is_approved_and_committed
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "The mockup author's start follows both the mock-data gate approval and the mock-data commit in the step log; the start is allowed only when both hold."
-    proves_clause: "the mockup author starts only after the mock data was approved at its gate and committed"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "drop the approved-at-gate condition"
-      - "drop the committed condition"
-      - "the gate always allows"
-  - name: test_flow_author_starts_only_after_the_mockup_is_approved_and_committed
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: discrimination
-    description: "The flow author's start follows both the mockup gate approval and the mockup commit; the start is allowed only when both hold."
-    proves_clause: "the flow author starts only after the mockup was approved at its gate and committed"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-    must_catch:
-      - "drop the approved-at-gate condition"
-      - "drop the committed condition"
-      - "the gate always allows"
-  - name: test_no_two_design_authors_overlap_in_the_step_log
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "In the step log the start and end of every design author do not overlap the start of the next one."
-    proves_clause: "no two design authors run at the same time"
-    code_file: kernel/graphs/plan_feature.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_mock_data_author_runs_first_when_no_mockup_is_asked_for
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "With needs_mockup false the first author is still mock data."
-    proves_clause: "the mock-data author runs first"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_flow_author_runs_once_per_flow_extend_then_create
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "Two flows, one to extend and one to create, give two flow-author invocations, the second only after the first draft was approved and committed."
-    proves_clause: "the flow author then runs once for the flow to extend and, after that draft was approved and committed, once for the flow to create"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_no_mockup_author_runs_when_not_asked_for
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "With needs_mockup false the step log holds no mockup author."
-    proves_clause: "no mockup author runs"
-    code_file: kernel/graphs/plan_feature_flows.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_design_author_order_is_reachable_through_a_real_graph_run_with_the_scripted_provider
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: integration
-    angle: reachability
-    description: "Drive the plan-feature graph as a subprocess with the scripted provider through all three design stages and read the strictly sequential step log, exit code 0."
-    proves_clause: "the mock-data author runs first and is the only author running"
-    code_file: kernel/graphs/plan_feature.py
-    to_be_created: true
-    convention_test_file: tests/kernel/integration/test_cancel.py
-test_design_authorship:
-  step: test-designer
-  date: "2026-12-23"
-test_design_opened_files:
-  - kernel/graphs/plan_feature.py
-  - kernel/graphs/plan_feature_flows.py
-  - tests/kernel/integration/test_cancel.py
-file_findings: []
-file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Re-planned against the built planning graph (main 07bdb8da8): the fixed order mock data, mockup, flow with one author at a time and each stage gated and saved before the next is built, so that scenario was dropped; the remaining gap is several flows in one run (G2), which the built graph does not support (one flow stage, the analyst takes the first saved flow). publishProposals wording removed (drafts stay in the run until approval). Stale IT-PO and test-design fields removed."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -178,21 +44,27 @@ risk_surface: contract_boundary
 notes: |
   FOR IT-PO
 
-  FLOW: step draftPt (fixed order mock data, mockup, flow; one flow draft per flow to
-  extend or create) and branch nextPtArtifact (after a design artifact is committed, the
-  run goes back to draft the next one the classifier asked for). Added on 2026-12-22 to
-  close a coverage gap: no AC claimed the order, only which artifacts run (ACD-2600d-1,
-  ACD-2600d-1-ii) and that every drafted flow is added to the run's flow list
-  (ACD-2600d-2).
+  BASELINE (built, main 07bdb8da8). The product-truth stages run in the fixed order mock
+  data, mockup, flow (kernel/graphs/planning/routing.py:31-39), each as author, check in
+  a trial copy, gate and save before the next stage starts (graph.py:61-79); no two
+  authors run at once. Tests: test_dk_900d_1_routes.py::test_the_stages_follow_the_route_and_the_classification,
+  test_dk_900d_1_gates_saves.py::test_each_stage_save_commits_exactly_the_files_its_gate_named.
+  Drafts stay in the run's draft folder until approval and the save writes exactly the
+  approved bytes (save_steps.py:37-41), so there is no separate publish step. A run has
+  one flow stage, and the analyst takes only the first flow the run saved
+  (assignments.py:70-71).
 
-  SOURCE: ACD-2600 notes ("draftPt (mock data, mockup, flow, in that fixed order)") and
-  gap G2 (one flow draft per flow, decision 26). The mockups are drafted from the mock
-  data and the flow from both, which is why the order is fixed.
+  GAP (G2, decision 26). Two or more flows in one run, each drafted, gated and saved on
+  its own, and all of them handed to the analyst keyed by flow. Which flows a run must
+  extend or create is not yet part of any classifier contract (ACD-2600d-1-v names a
+  single reference flow), see the open question in the hand-back. The per-unit flow
+  slices of ACD-2600g carry (flow, nodes) per unit and consume this.
 
-  TECHNICAL READING. The graph routes from commitStage back to the next product-truth
-  author node on the classifier's outcome (nextPtArtifact); one author node at a time,
-  never a parallel fan-out. Each draft goes through publishProposals, ptGate and
-  commitStage before the next author starts.
+  USER DECISION (2026-12-31): keep flow choice as a gap; keep the split/units plan (g).
+
+  IT-PO re-enrichment required: declared_files, it_requirements, test_intent and the
+  test design were removed because they targeted kernel/graphs/plan_feature_flows.py
+  and a to-be-created kernel/graphs/plan_feature.py.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: draftPt

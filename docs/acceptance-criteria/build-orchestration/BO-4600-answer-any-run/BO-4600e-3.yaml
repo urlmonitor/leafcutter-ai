@@ -1,5 +1,5 @@
 id: BO-4600e-3
-title: "A failed step that may be retried is retried automatically up to the configured limit, each attempt in its own folder, before it waits on you"
+title: "A failed step that may be retried is retried automatically up to the one configured limit, which every automatic re-ask of a step reads, before it waits on you"
 component: build-orchestration
 components:
   - build_orchestration
@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: draft
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -29,6 +29,19 @@ criteria: |
     Then the first failed attempt goes to the failure gate with no retry,
     And when the setting is absent from the configuration, the limit is 2.
 
+  Scenario: Every automatic re-ask of a step stops at the same configured limit
+    Given the retry limit setting is 1,
+    And planning run pf-20261222-9a07's author-ba has its draft rejected every time,
+    And build run gr-build-0311's tests fail the red gate every time and its test writer's tests
+      are found faulty every time,
+    When each run handles these results,
+    Then author-ba is asked again exactly once before the run waits on the person,
+    And the test writer redrafts exactly once after a failed red gate before the failure gate
+      opens,
+    And faulty tests go back to the test writer exactly once before the run asks the person,
+    And with the setting raised to 3 each of the three is asked again exactly three times, so no
+      step keeps a fixed count of its own.
+
   Scenario: A failure that does not allow a retry is never retried on its own
     Given attempt 1 of planning run pf-20261222-9a07's step author-ba returns a failed result not
       marked retryable,
@@ -38,7 +51,7 @@ criteria: |
       attempt 1.
 depends_on:
   - BO-4600e
-  - BO-4600e-2
+  - BO-4600e-2-i
   - DK-700a-2
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
@@ -56,8 +69,8 @@ delivers_to:
     ac_id: ACD-2600c
     contract: "The route-neutral M1 retry and the hand-over to the failure gate with an open NodeFailure (handling M2)."
 expects_from:
-  - ac_id: BO-4600e-2
-    contract: "Attempt folders numbered from disk."
+  - ac_id: BO-4600e-2-i
+    contract: "Attempt folders numbered from disk (BO-4600e-2 is superseded by DK-900f-2; the numbering is its child's gap)."
 declared_files:
   - path: kernel/graphs/failure_handling.py
     state: to_be_created
@@ -202,6 +215,10 @@ amended_by:
     date: '2026-12-25'
     by: it-po
     directed_by: user
+  - reason: 'Reworded to the gap against main (user decision 2026-12-31: ADR-084 section 9.9, one configuration key, wins over the fixed counts). Main has no automatic retry of a FAILED result and three fixed re-ask counts: planning give-backs 2 (GIVE_BACKS), build red-gate redrafts 1 (_REDRAFTS_WITHOUT_ASKING) and returns of faulty tests 3 (MAX_RETURNS). A third scenario now requires all three to read the one key. Title changed; readiness back to draft; test_intent and test_spec must be re-derived. The stale DK-1100e note is replaced by the PREREQUISITE note. depends_on and expects_from moved from BO-4600e-2 (retired) to BO-4600e-2-i.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600e-3-i
@@ -231,9 +248,19 @@ notes: |
     limit (section 9.3): BO-4600e-3-i.
   - Decision 39: BO-4600e owns the general M1/M2/M3 rules; ACD-2600c keeps only the failure
     points of the plan-feature route (rule check, unit reply, commit, approval read-back).
-  - Missing prerequisite: DK-1100e (the setting limits.max_node_retries). Its record is not
-    written yet, so the depends_on link was removed on 2026-12-25; restore it once DK-1100e
-    exists.
+  - PREREQUISITE: DK-1100 (in progress in the migration session, not on main yet). DK-1100e-1
+    adds limits.max_node_retries (default 2) and replaces the hard-coded GIVE_BACKS=2; its typed
+    FAILED result with retryable, and the try number and continuation passed to the runner, are
+    what the first two scenarios read. The retry loop itself stays here. No depends_on is set
+    until its ids are on main.
+  - RE-PLAN AGAINST MAIN (2026-12-31). Fixed counts verified on main @ 07bdb8da8:
+    kernel/graphs/planning/drive.py GIVE_BACKS = 2, build_run/graph.py
+    _REDRAFTS_WITHOUT_ASKING = 1, build_run/gate_steps.py MAX_RETURNS = 3. The run command never
+    retries a FAILED result: the runner returns COMPLETED or raises.
+  - CONFLICT FLAGGED TO THE USER: DK-900b-1-ii ("redrafts the tests once"), DK-900b-1-iii ("gives
+    the tests back to the test writer once") and DK-900b-1-v ("up to three times") are done
+    records that name the fixed counts 1 and 3. With one key at default
+    2, both counts change; their owner must amend them or the user must allow per-step defaults.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: agentRetry

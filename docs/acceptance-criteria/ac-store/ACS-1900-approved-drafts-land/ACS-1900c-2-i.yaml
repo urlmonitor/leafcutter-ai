@@ -5,8 +5,8 @@ components:
   - ac_store
   - build_orchestration
 level: L3
-status: active
-req_status: draft
+status: superseded_by
+req_status: superseded
 work_status: todo
 readiness: reviewed
 priority: medium
@@ -106,7 +106,11 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
-superseded_by: null
+  - reason: 'Retired (user decision 2026-12-31): superseded by DK-900d-1, the built planning save step. Drafts stay inside the run until the person approves, then exactly the approved bytes are written and committed in one save, so nothing is copied into the workspace before review and no manifest, validation file or separate apply step is needed. The surviving idea (the final save writes all files or none) is placed in ACD-2600 by the other analyst, not here.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
+superseded_by: DK-900d-1
 covered_by: []
 implemented_by: []
 change_target: code
@@ -118,14 +122,3 @@ notes: |
     may go to the error stream; standard output carries only the one answer.
   - Suggested codes: batch_unreadable (A and B may share it, with different reasons),
     workspace_missing.
-product_truth:
-  - flow: leafcutter/plan-a-feature-langgraph
-    node: publishProposals
-    node_kind: step
-    flow_kind: user
-    screen: null
-    mock_data: leafcutter/plan-feature-runs
-    entities:
-      - PlanningStage
-    source: real
-    asof: '2026-12-22'

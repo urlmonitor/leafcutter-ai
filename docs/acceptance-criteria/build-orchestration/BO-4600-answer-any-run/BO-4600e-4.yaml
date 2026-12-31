@@ -47,11 +47,11 @@ criteria: |
 depends_on:
   - BO-4600e
   - BO-4600e-1
-  - BO-4600e-1-i
-  - BO-4600e-2
+  - BO-4600e-2-i
   - BO-4600e-3
   - BO-4600e-5
   - DK-900e-4
+  - DK-900f-2
 doc_links:
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: describes
@@ -86,12 +86,31 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'Kept (user decision 2026-12-31), criteria unchanged: the diagram and reference describe the system as main builds it plus the gaps BO-4600e-1, -1-iii, -2-i, -3 and -5 close. Notes name what is built and what is not, so the author does not document a gap as fact. depends_on: the superseded BO-4600e-1-i and BO-4600e-2 replaced by their successor DK-900f-2 and the open gap BO-4600e-2-i.'
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: docs
 risk_surface: internal
 notes: |
+  RE-PLAN AGAINST MAIN (business-analyst, 2026-12-31).
+  - BUILT on main @ 07bdb8da8, document as fact: the NodeFailure record on the run record; the
+    restartable stop and `leafcutter resume <run-id>` (DK-900f-2); the route-fingerprint refusal
+    that changes nothing (DK-900f-2, replaces BO-4600e-1-i); crash adoption of a saved result
+    (DK-900f-2, replaces BO-4600e-2); the failure gate with retry, redraft and cancel at the build
+    route's red and code gates (DK-900b-1-ii, -iii); drafts under <run>/drafts/<node>/attempt-<n>.
+  - NOT YET BUILT, document only once its record lands: the kind-to-handling map and real attempt
+    numbers (BO-4600e-1), the split admission causes and BLOCKED (BO-4600e-1-iii), attempt numbers
+    from disk (BO-4600e-2-i), automatic retry and the one key limits.max_node_retries
+    (BO-4600e-3, DK-1100e-1), a waiting question that is not a failure (BO-4600e-3-i), the failure
+    gate for hook_failed, rejected output, partial and unroutable results (BO-4600e-5). Resume
+    remaking a missing workspace first (ADR-084 section 9.4) is planned in ACD-2600b-2.
+  - PREREQUISITE: DK-1100 (in progress in the migration session, not on main yet) for the runner
+    side of the retry and result rows.
+
   documentation_triggers: state-diagram and reference-doc on BO-4600e. Merged into one
   documentation AC on 2026-12-22 (decision 39) so that BO-4600e-5 could carry the general
   failure gate; the documentation-expert routes the diagram to architecture-diagram-author and

@@ -5,8 +5,8 @@ components:
   - ac_store
   - ux_prototyping
 level: L1
-status: active
-req_status: draft
+status: superseded_by
+req_status: superseded
 work_status: todo
 readiness: draft
 priority: medium
@@ -33,7 +33,11 @@ amended_by:
   date: '2026-12-25'
   by: it-po
   directed_by: user
-superseded_by: null
+- reason: 'Retired (user decision 2026-12-31): superseded by DK-900d-1, the built planning save step. Drafts stay inside the run until the person approves, then exactly the approved bytes are written and committed in one save, so nothing is copied into the workspace before review and no manifest, validation file or separate apply step is needed. The surviving idea (the final save writes all files or none) is placed in ACD-2600 by the other analyst, not here.'
+  date: '2026-12-31'
+  by: business-analyst
+  directed_by: user
+superseded_by: DK-900d-1
 covered_by:
   - ACS-1900a-1
   - ACS-1900a-2

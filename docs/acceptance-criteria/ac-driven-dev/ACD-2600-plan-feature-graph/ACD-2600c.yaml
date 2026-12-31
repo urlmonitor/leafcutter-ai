@@ -44,6 +44,7 @@ covered_by:
   - ACD-2600c-3
   - ACD-2600c-4
   - ACD-2600c-5
+  - ACD-2600c-6
 implemented_by: []
 documentation_triggers:
   - state-diagram
