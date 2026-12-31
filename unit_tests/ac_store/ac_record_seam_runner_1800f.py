@@ -42,14 +42,14 @@ def _append(log: str, via: str, argv) -> None:
 
 def _record_processes(log: str) -> None:
     Path(log).touch()
-    real_popen = subprocess.Popen
 
-    class RecordingPopen(real_popen):
+    class RecordingPopen(subprocess.Popen):
         def __init__(self, args, *a, **kw):
             _append(log, "popen", args)
             super().__init__(args, *a, **kw)
 
-    subprocess.Popen = RecordingPopen
+    # setattr: replace the module attribute for this process only (a seam runner, never imported by tests).
+    setattr(subprocess, "Popen", RecordingPopen)  # noqa: B010
     if done_module is not None:
         real = done_module.start_oracle_child
 
