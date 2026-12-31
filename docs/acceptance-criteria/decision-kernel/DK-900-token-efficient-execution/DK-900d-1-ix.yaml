@@ -1,0 +1,116 @@
+id: DK-900d-1-ix
+title: 'The classification is judged on add or extend only when something is to be drafted'
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a planning run whose product-truth classifier answers,
+  When the answer is checked,
+  Then when nothing is to be drafted, the outcome none, the add-or-extend fields are not judged and the run goes on,
+  And when something is to be drafted, the add-or-extend fields are judged as before,
+  And the other checks of the answer, on the request, the component, the entities, the outcome and the dispatch, stay in both cases.
+depends_on:
+  - DK-900d-1
+doc_links:
+  - path: docs/product-truth/schemas/pt-classifier-output.schema.json
+    relationship: related
+    status: exists
+    relevance: 'The form of the answer; decision stays required there and the schema is not changed.'
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/families/planning/decisions.py
+    state: existing
+  - path: tests/kernel/integration/planning_run/classification/test_dk_900d_1_ix_side_fields.py
+    state: to_be_created
+  - path: tests/kernel/integration/planning_run/classification/__init__.py
+    state: to_be_created
+it_requirements:
+  - 'Something is to be drafted exactly when the outcome is not none. The outcome is checked against the needs, and the dispatch list against them, before the names are.'
+  - 'The answer is stored as it was given; the fields are not rewritten.'
+test_intent:
+  - clause: 'when nothing is to be drafted, the outcome none, the add-or-extend fields are not judged and the run goes on'
+    needs_test: true
+    reason: 'A run stopped on a field that has no meaning there and was continued by hand.'
+  - clause: 'when something is to be drafted, the add-or-extend fields are judged as before'
+    needs_test: true
+    reason: 'An extension of an artifact that is not registered must not reach an author.'
+  - clause: 'the other checks of the answer, on the request, the component, the entities, the outcome and the dispatch, stay in both cases'
+    needs_test: true
+    reason: 'Leaving out every check under none would take an answer for another request.'
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-31'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Seen in gr-plan-71918787, step classify: outcome none, decision extend, extends null was refused with
+  "The extended artifact is not registered: None".
+  Nothing downstream reads decision or extends under the outcome none (read in the code): only the three
+  product-truth authors read them (families/planning/existing.py, truth.py, truth_checks.py), none is
+  dispatched then, and a supplied classification that does not dispatch a role is refused. The route takes
+  its stages from the needs only. templates/workflows-js names no extends.
+test_spec:
+  - name: test_a_run_goes_past_a_classification_that_drafts_nothing_and_extends_nothing_named
+    target_dir: tests/kernel/integration/planning_run/classification/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'A planning run whose classifier answers none, extend and no artifact reaches the gate of the product owner.'
+    proves_clause: 'when nothing is to be drafted, the outcome none, the add-or-extend fields are not judged and the run goes on'
+    code_file: kernel/standalone_agent/families/planning/decisions.py
+    convention_test_file: tests/kernel/integration/planning_run/no_flow/test_dk_900d_1_iii_no_flow.py
+    must_catch:
+      - 'refuse an extend that names nothing although nothing is drafted'
+  - name: test_the_side_fields_are_not_judged_when_nothing_is_drafted
+    target_dir: tests/kernel/integration/planning_run/classification/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: 'Under none: extend without a name, extend of an unknown name and create with a name are taken.'
+    proves_clause: 'when nothing is to be drafted, the outcome none, the add-or-extend fields are not judged and the run goes on'
+    code_file: kernel/standalone_agent/families/planning/decisions.py
+    convention_test_file: tests/kernel/integration/planning_run/no_flow/test_dk_900d_1_iii_no_flow.py
+    must_catch:
+      - 'let only an empty extends pass'
+  - name: test_the_side_fields_are_judged_when_something_is_drafted
+    target_dir: tests/kernel/integration/planning_run/classification/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Each of the four drafting outcomes with each of the three wrong fillings is refused with its message.'
+    proves_clause: 'when something is to be drafted, the add-or-extend fields are judged as before'
+    code_file: kernel/standalone_agent/families/planning/decisions.py
+    convention_test_file: tests/kernel/integration/planning_run/no_flow/test_dk_900d_1_iii_no_flow.py
+    must_catch:
+      - 'never judge the fields'
+      - 'take an extend without a name although something is drafted'
+      - 'judge the fields only when a flow is drafted'
+  - name: test_the_other_checks_of_the_answer_stay
+    target_dir: tests/kernel/integration/planning_run/classification/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: 'Another request, an unknown component, an unannounced entity, a wrong outcome and a wrong dispatch, with and without drafting.'
+    proves_clause: 'the other checks of the answer, on the request, the component, the entities, the outcome and the dispatch, stay in both cases'
+    code_file: kernel/standalone_agent/families/planning/decisions.py
+    convention_test_file: tests/kernel/integration/planning_run/no_flow/test_dk_900d_1_iii_no_flow.py
+    must_catch:
+      - 'skip every name check when nothing is drafted'
+      - 'skip the dispatch check when nothing is drafted'
