@@ -105,8 +105,9 @@ notes: |
 
   FLOW: step authorPo, branch treeSplit, step gatePo.
 
-  OPEN (carried from ACD-2600g-1-i): on the behavioral route the product owner does not
-  run, so who authors an added feature-level criterion there is not decided.
+  BEHAVIOURAL ROUTE (user decision 2026-12-31): the product owner runs on the behavioural
+  route only to write a new feature-level criterion that a split needs; otherwise the
+  behavioural route does not run the product owner (as built). Specified in ACD-2600g-1-i.
 
   IT-PO re-enrichment required: it_requirements, declared_files, test_intent and the test
   design were removed with the old criteria (they targeted kernel/graphs/plan_feature_units.py

@@ -28,7 +28,6 @@ criteria: |
     And the run's record names the pull request
 depends_on:
   - ACD-2600e
-  - BO-4500c
   - DK-900d-2
   - DK-900e-1
   - DK-1000b-1
@@ -54,6 +53,10 @@ amended_by:
   - reason: 'Re-planned against the built planning graph (main 07bdb8da8, user decision 2026-12-31: PARTLY records state only the missing part). Built and dropped from the criteria: the run id, run folder and checkpoint; triage with the strategic / behavioral / technical / covered routes; one commit per approved stage holding exactly its files under plan-feature(STAGE): component. Kept as the gap: the run works in the folder it was started in instead of a workspace from the maker, and it opens no pull request. Stale IT-PO and test-design fields removed; readiness back to draft.'
     date: '2026-12-31'
     by: business-analyst
+  - reason: "User decision 2026-12-31: the pull request at the end of a planning run reuses the build run's existing delivery step (kernel/graphs/build_run/delivery_steps.py, push); it moves to BO-4500c later. BO-4500c removed from depends_on; criteria unchanged."
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by:
   - ACD-2600e-1-i
@@ -81,12 +84,19 @@ notes: |
       plan-feature(LABEL): component; test test_dk_900d_1_gates_saves.py::
       test_each_stage_save_commits_exactly_the_files_its_gate_named.
     - Delivery: none. After save_test_design the graph ends (graph.py `_next_stage` -> END);
-      no push and no pull request. The build run already delivers through
-      kernel/graphs/build_run/delivery_steps.py, a possible reuse point (IT-PO to judge).
+      no push and no pull request.
 
   GAP. (1) Ask the workspace maker (worktree.py ensure) at the start, before triage, and
-  work only there. (2) Deliver: push the branch, open the pull request through the shared
-  delivery step (BO-4500c), then complete.
+  work only there. (2) Deliver: push the branch, open the pull request, then complete.
+
+  DELIVERY STEP (user decision 2026-12-31). The planning run reuses the build run's
+  existing delivery step for the pull request: kernel/graphs/build_run/delivery_steps.py,
+  function `push` (pushes the branch and opens the pull request through the shared
+  open_pr.py with --expect-head, never merges; a completed push is read back from the run's
+  step record instead of being run again). It is typed on the build run's BuildState and
+  RunEnv today, so the planning run calls it through whatever seam the IT-PO picks, without
+  forking its logic. It switches to the shared delivery step of BO-4500c later, once that is
+  built; this record does not depend on BO-4500c now (BO-4500c removed from depends_on).
 
   RESUME. With (1) built, resume's existing re-check of the recorded workspace
   (resuming/workspace.py `ensure`) applies to the maker's workspace; remaking a lost one is

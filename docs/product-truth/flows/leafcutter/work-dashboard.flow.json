@@ -8151,8 +8151,8 @@
         "WorkflowRun"
       ],
       "implements": [
-        "BO-4600e-2",
-        "BO-4700b-4-iii"
+        "BO-4700b-4-iii",
+        "DK-900f-2"
       ],
       "io_contracts": {
         "consumes": [
@@ -8290,8 +8290,8 @@
         "workflow_run/controls/resume/person_only: boolean (required)"
       ],
       "produces": [],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_asof": "2026-12-31",
+      "impl_status": "in_progress"
     },
     {
       "id": "route-changed",
@@ -8310,8 +8310,8 @@
         "RunControlEvent"
       ],
       "implements": [
-        "BO-4600e-1-i",
-        "BO-4700b-2-ii"
+        "BO-4700b-2-ii",
+        "DK-900f-2"
       ],
       "io_contracts": {
         "consumes": [],
@@ -8415,8 +8415,8 @@
         "run_control_event/detail: null|string (required)",
         "run_control_event/effect: string (required)"
       ],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_asof": "2026-12-31",
+      "impl_status": "in_progress"
     },
     {
       "id": "archive-refused",
@@ -10076,13 +10076,13 @@
       "for": "continue-after-crash",
       "given": "a run that reads running although its process is gone and no question is open",
       "when": "the person continues it",
-      "then": "the screen had said that the process is gone and the run can be continued, the same run goes on at the interrupted step, a finished attempt is kept and an unfinished one runs again as the next attempt, and a run whose process is alive refuses a second one [Stage 3. Fully promised by DK-900f-2, DK-900f-2-i and BO-4600e-2. New: only the action on the Atlas screen]"
+      "then": "the screen had said that the process is gone and the run can be continued, the same run goes on at the interrupted step, a finished attempt is kept and an unfinished one runs again as the next attempt, and a run whose process is alive refuses a second one [Stage 3. Fully promised by DK-900f-2 and DK-900f-2-i. New: only the action on the Atlas screen]"
     },
     {
       "for": "route-changed",
       "given": "a restartable planning run and an update that installed a changed planning route",
       "when": "the person restarts the run",
-      "then": "it is refused before any step runs, naming the run, the route and both fingerprints, and the run stays failed and restartable; a paused run keeps its pause [Stage 3. Fully promised by BO-4600e-1-i; for a paused run by ADR-085 Amendment 1, rule 6.5]"
+      "then": "it is refused before any step runs, naming the run, the route and both fingerprints, and the run stays failed and restartable; a paused run keeps its pause [Stage 3. Fully promised by DK-900f-2; for a paused run by ADR-085 Amendment 1, rule 6.5]"
     },
     {
       "for": "archive-refused",
@@ -10167,9 +10167,9 @@
   ],
   "impl_summary": {
     "done": 4,
-    "in_progress": 7,
-    "not_started": 37,
+    "in_progress": 9,
+    "not_started": 35,
     "total": 48,
-    "asof": "2026-12-30"
+    "asof": "2026-12-31"
   }
 }

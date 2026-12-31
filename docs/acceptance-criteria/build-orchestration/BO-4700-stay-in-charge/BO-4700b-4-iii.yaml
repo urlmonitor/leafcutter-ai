@@ -22,7 +22,6 @@ criteria: |
 depends_on:
   - BO-4700b-4
   - DK-900f-2
-  - BO-4600e-2
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: implements
@@ -82,7 +81,8 @@ risk_surface: contract_boundary
 notes: |
   STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
   FOR IT-PO (business-analyst, 2026-12-22).
-  - Continuing is DK-900f-2's, keeping or repeating the interrupted attempt BO-4600e-2's, restarting
+  - Continuing is DK-900f-2's, keeping or repeating the interrupted attempt DK-900f-2's too (it
+    supersedes BO-4600e-2), restarting
     a failed run BO-4600a-5's and BO-4600b-2's. New: only the display and the action here.
 product_truth:
   - flow: leafcutter/work-dashboard

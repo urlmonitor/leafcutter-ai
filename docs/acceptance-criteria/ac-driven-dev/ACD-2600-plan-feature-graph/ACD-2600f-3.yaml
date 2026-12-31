@@ -59,7 +59,7 @@ it_requirements:
   - "The known-problem inventory must be one data file (config/plan_feature_ki_parity.json) listing, per KI id, its register path, its check (test node id), the check's kind (runs the graph, inspects JS text only, or replaced by a named check) and, for a replaced check, the replacing check; the readiness check reads this file and never a list kept in code."
   - "Inventory to carry (notes' starting set plus candidates found by name in docs/known-issues on this branch, each to be confirmed by reading its register entry): KI-ACD-20261009-resume-reclassifies, KI-ACD-20261009-resume-reads-own-drafts-as-orphans, KI-ACD-20261104-covered-route-answer-dropped-when-the-resume-re-triages, KI-ACD-20261022-rule-check-resolves-the-store-root-against-the-session-cwd, KI-ACD-20261222-plan-feature-leaves-acs-unlinked-to-their-flow (on main), resolved KI-BO-20260928-pause-verify-rejects-an-enveloped-read-back, resolved KI-BO-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace, KI-BO-20260928-stage-commit-leaves-the-edited-parent-unstaged, ACD-1300e-1 and -2, ACD-1300e-3-i to -vi if PR #1509 merged, and candidates KI-ACD-20260927-po-origin-agent-defeats-partial-run-recovery, KI-ACD-20260927-repo-anchor-picks-the-in-repo-install-copy and resolved KI-ACD-20261022-plan-feature-entry-omits-the-permission-verdict. KIs that concern only the JS route's shell-step dispatch (KI-BO-20260927-status-checker-runs-workflow-shell-commands, KI-BO-20261101-plan-feature-script-steps-declined-by-worktree-agent) are listed as not applicable to the graph with that reason (decision 27), never silently dropped."
   - "A check counts only if it runs a graph node (CLAUDE.md Verify Behaviorally, Not by Grep); a check that only searches plan-feature.js marks its KI as needing a behavioural check and refuses the switch-over."
-  - "The JS edit-cap abort check is listed as replaced by the ACD-2600a-3-i check and is not counted as a failure (ADR-084 section 9.8)."
+  - "The JS edit-cap abort check is listed as replaced by the DK-900d-3 check (DK-900d-3 supersedes ACD-2600a-3-i) and is not counted as a failure (ADR-084 section 9.8)."
   - "The readiness result must be typed and name every KI with its check and outcome; ACD-2600f-4 reads it. If the readiness check reads the inventory from a deployed layout, the data file must be in the build deploy list (CLAUDE.md deploy-manifest rule)."
 test_intent:
   - clause: each check that exercises behaviour runs against the new planning
@@ -222,7 +222,8 @@ notes: |
 
   "Exercises behaviour" = the test runs a graph node (CLAUDE.md "Verify Behaviorally,
   Not by Grep"); a test that only greps plan-feature.js does not move. The edit-cap
-  change is ACD-2600a-3-i (ADR-084 9.8); its old abort test is rewritten, not carried.
+  change is DK-900d-3's (it supersedes ACD-2600a-3-i; ADR-084 9.8); its old abort test
+  is rewritten, not carried.
   KI-ACD-20261222-plan-feature-leaves-acs-unlinked-to-their-flow (open, on main) joins
   the set: its graph regression is ACD-2600d-2-i.
 

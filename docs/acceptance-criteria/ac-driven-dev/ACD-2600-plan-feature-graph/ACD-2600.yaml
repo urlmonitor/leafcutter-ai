@@ -25,9 +25,8 @@ depends_on:
   - ACD-300
   - ACD-2500
   - BO-4600
-  - ACS-1900
+  - DK-900d-1
   - ACS-1800
-  - BO-4500c
   - DK-700f-1
   - DK-900d
   - DK-900e
@@ -56,7 +55,10 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: "Stale references after the re-plan on the built planning graph: depends_on ACS-1900 (retired) repointed to its successor DK-900d-1; BO-4500c dropped from depends_on (user decision 2026-12-31: the planning run's pull request reuses the build run's delivery step and moves to BO-4500c later). Notes about the retired proposal writer (apply_proposals, publishProposals) corrected to the built save, which writes the approved bytes. Criteria unchanged."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by:
   - ACD-2600a
@@ -102,6 +104,9 @@ notes: |
   Every behavioural L2/L3 of this tree is linked from its node through the flow's
   implements lists (2026-12-22), except the cutover L2s under f, which describe the
   switch-over from the JS route and have no node in this flow.
+  Flow v4 (2026-12-31, re-plan on the built planning graph): publishProposals is removed
+  with the retired proposal writer (ACS-1900, superseded by DK-900d-1); ruleCheck became
+  checkInTrialCopy; gateItpo was added.
 
   FIRST-DELIVERY SLICE (decisions 2, 18 and 45). DK-900d is the walking skeleton:
   amended to ADR-084 §9, it builds the first runnable plan-feature graph in
@@ -130,11 +135,15 @@ notes: |
       DK-1000e). The Atlas screen and endpoints are BO-4600a/b; the restart mechanics
       are BO-4600e.
     - Deterministic steps run as argv subprocesses; no Jev step; no shell-runner.
-    - Agents write proposal batches only to their output folder; the apply_proposals
-      step (ACS-1900) lands them in the workspace. Field changes to existing records
-      go through the ACS-1800 writer. Approval through approve_acs.py. The work_status
-      writer stays separate.
-    - Standalone runs deliver the branch through open_pr.py (BO-4500c); embedded runs
+    - Agents' drafts stay in the run's draft folder until the stage's gate; the stage
+      save writes exactly the approved bytes into the workspace and commits exactly
+      those paths (kernel/graphs/planning/save_steps.py `_apply` and `save`; DK-900d-1,
+      which supersedes the retired ACS-1900; there is no apply_proposals step or
+      proposal writer). Field changes to existing records go through the ACS-1800
+      writer. Approval through approve_acs.py. The work_status writer stays separate.
+    - Standalone runs deliver the branch through the build run's existing delivery step
+      (kernel/graphs/build_run/delivery_steps.py `push`, which calls open_pr.py) and
+      move to BO-4500c later (user decision 2026-12-31, ACD-2600e-1); embedded runs
       open no PR (ACD-2600e).
     - Coexistence: the graph route is opt-in; the JS route stays canonical and the
       /plan-feature skill is untouched until ACD-2600f retires it. Graph code never
@@ -142,8 +151,8 @@ notes: |
 
   PLACEMENT (decision 1). A new L0 in ac-driven-dev. The ADR-086 build_orchestration
   umbrella is NOT authored yet; when it is, its slot (b) points here and does not
-  restate this tree, and its slot (a) points to BO-4600, ACS-1900, ACS-1800 and
-  BO-4500c.
+  restate this tree, and its slot (a) points to BO-4600, DK-900d-1 (successor of the
+  retired ACS-1900), ACS-1800 and BO-4500c.
 
   L1 MAP (decisions 17, 24, 25).
     a  decide at your own pace (final-gate parity, edit cap, separate budgets;
@@ -176,9 +185,10 @@ notes: |
   CROSS-TREE PREREQUISITES.
     - ACD-300 (plan-feature behaviour to reproduce), ACD-2500 (per-role stage
       contracts), BO-4600 (Atlas run screen and the ADR-084 §9 restart mechanics),
-      ACS-1900 (approved drafts land
-      exactly as reviewed), ACS-1800 (record writer; on origin/main, NOT on this branch
-      until main is merged, decision 22), BO-4500c (open_pr.py), DK-700 (another
+      DK-900d-1 (approved drafts land exactly as reviewed; supersedes the retired
+      ACS-1900), ACS-1800 (record writer; on origin/main, NOT on this branch
+      until main is merged, decision 22), BO-4500c (open_pr.py; not a prerequisite now,
+      the planning run reuses the build run's delivery step until it is built), DK-700 (another
       session; reference only): DK-700f-1 thin node, DK-700a-2 typed results, DK-700a
       assignment contract, DK-700a-5-x the nine planning roles.
     - DK-900 (PR #1538) and DK-1000 (PR #1553), both merged to main on 2026-12-22 as

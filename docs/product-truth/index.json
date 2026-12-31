@@ -1930,10 +1930,10 @@
       ],
       "impl_summary": {
         "done": 0,
-        "in_progress": 0,
-        "not_started": 47,
+        "in_progress": 2,
+        "not_started": 45,
         "total": 47,
-        "asof": "2026-12-22"
+        "asof": "2026-12-31"
       }
     },
     {
@@ -2153,10 +2153,10 @@
       ],
       "impl_summary": {
         "done": 4,
-        "in_progress": 7,
-        "not_started": 37,
+        "in_progress": 9,
+        "not_started": 35,
         "total": 48,
-        "asof": "2026-12-30"
+        "asof": "2026-12-31"
       }
     },
     {
@@ -3484,13 +3484,13 @@
       ],
       "mock_data_ref": "leafcutter/plan-feature-runs",
       "path": "flows/leafcutter/plan-a-feature-langgraph.flow.json",
-      "impl_status": "not_started",
+      "impl_status": "in_progress",
       "impl_summary": {
         "done": 0,
-        "in_progress": 0,
-        "not_started": 47,
+        "in_progress": 2,
+        "not_started": 45,
         "total": 47,
-        "asof": "2026-12-22"
+        "asof": "2026-12-31"
       },
       "expands": [],
       "parents": []
@@ -3836,10 +3836,10 @@
       "impl_status": "in_progress",
       "impl_summary": {
         "done": 4,
-        "in_progress": 7,
-        "not_started": 37,
+        "in_progress": 9,
+        "not_started": 35,
         "total": 48,
-        "asof": "2026-12-30"
+        "asof": "2026-12-31"
       },
       "expands": [],
       "parents": []
@@ -6673,35 +6673,6 @@
         "asof": "2026-12-24"
       }
     ],
-    "BO-4600e-1-i": [
-      {
-        "flow": "leafcutter/plan-a-feature-langgraph",
-        "node": "restartableStop",
-        "node_kind": "branch",
-        "flow_kind": "user",
-        "screen": null,
-        "mock_data": "leafcutter/plan-feature-runs",
-        "entities": [
-          "PlanningRun"
-        ],
-        "source": "real",
-        "asof": "2026-12-22"
-      },
-      {
-        "flow": "leafcutter/work-dashboard",
-        "node": "route-changed",
-        "node_kind": "branch",
-        "flow_kind": "user",
-        "screen": "work-runs-overview",
-        "mock_data": "leafcutter/work-hub",
-        "entities": [
-          "RunControlEvent",
-          "WorkflowRun"
-        ],
-        "source": "mock",
-        "asof": "2026-12-24"
-      }
-    ],
     "BO-4600e-1-ii": [
       {
         "flow": "leafcutter/plan-a-feature-langgraph",
@@ -6730,34 +6701,6 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
-      }
-    ],
-    "BO-4600e-2": [
-      {
-        "flow": "leafcutter/plan-a-feature-langgraph",
-        "node": "interruptedAttempt",
-        "node_kind": "branch",
-        "flow_kind": "user",
-        "screen": null,
-        "mock_data": "leafcutter/plan-feature-runs",
-        "entities": [
-          "PlanningStage"
-        ],
-        "source": "real",
-        "asof": "2026-12-22"
-      },
-      {
-        "flow": "leafcutter/work-dashboard",
-        "node": "continue-after-crash",
-        "node_kind": "branch",
-        "flow_kind": "user",
-        "screen": "work-runs-overview",
-        "mock_data": "leafcutter/work-hub",
-        "entities": [
-          "WorkflowRun"
-        ],
-        "source": "mock",
-        "asof": "2026-12-24"
       }
     ],
     "BO-4600e-2-i": [
@@ -12035,6 +11978,61 @@
         ],
         "source": "real",
         "asof": "2026-10-09"
+      }
+    ],
+    "DK-900f-2": [
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "interruptedAttempt",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningStage"
+        ],
+        "source": "real",
+        "asof": "2026-12-31"
+      },
+      {
+        "flow": "leafcutter/plan-a-feature-langgraph",
+        "node": "restartableStop",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/plan-feature-runs",
+        "entities": [
+          "PlanningRun"
+        ],
+        "source": "real",
+        "asof": "2026-12-31"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "continue-after-crash",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-31"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "route-changed",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-31"
       }
     ],
     "FIN-100": [

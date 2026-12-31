@@ -92,10 +92,10 @@ declared_files:
     state: to_be_created
 it_requirements:
   - "The failure gate's offered answers are derived from the failure kind by the one map in kernel/graphs/node_failure.py (ADR-084 sections 9.1 and 9.3): a PARTIAL result adds accept_partial, a WAITING result with no routable addressee offers only redraft and cancel, and prerequisite_missing never offers accept_partial. No gate hard-codes its own list."
-  - "USER DECISION (BrainCandy, 2026-12-23; confirms the earlier IT-PO assumption): every M2 kind whose answers section 9.3 does not fix offers retry, redraft and cancel. That covers FAILED after its retries, FAILED not retryable, prerequisite_missing, output rejected after its redraft, commit hook_failed (DK-900d-2-iii, ACD-2600c-1) and a rule check still failing after its repair rounds (DK-900d-1-i, ACD-2600a-3-ii). retry re-runs the same step on the same inputs, for example after the person fixed the files by hand. The only exceptions are a PARTIAL result, which adds accept_partial, and a WAITING result with no routable addressee, which offers only redraft and cancel."
+  - "USER DECISION (BrainCandy, 2026-12-23; confirms the earlier IT-PO assumption): every M2 kind whose answers section 9.3 does not fix offers retry, redraft and cancel. That covers FAILED after its retries, FAILED not retryable, prerequisite_missing, output rejected after its redraft, commit hook_failed (DK-900d-2-iii) and a rule check still failing after its repair rounds (DK-900d-1-i). retry re-runs the same step on the same inputs, for example after the person fixed the files by hand. The only exceptions are a PARTIAL result, which adds accept_partial, and a WAITING result with no routable addressee, which offers only redraft and cancel."
   - "The gate is raised through the shared interaction core (DK-900f-5) with the open NodeFailure and the offered answers in the question; an answer that is not offered is refused by the core (DK-900f-5-iv) and is not checked a second time here."
   - "accept_partial keeps exactly the files the partial result wrote and records the step as finished with that output; nothing is redrafted or deleted."
-  - "Output rejected for its content gets exactly one automatic redraft, without asking the person, before the gate opens; the redraft runs as a new attempt (BO-4600e-2) and is independent of the M1 retry limit."
+  - "Output rejected for its content gets exactly one automatic redraft, without asking the person, before the gate opens; the redraft runs as a new attempt (attempt folders, DK-900f-2) and is independent of the M1 retry limit."
   - "All decisions read typed result and failure fields only, never output or error text."
 test_intent:
   - clause: >-
@@ -295,8 +295,8 @@ notes: |
     option the gate does not offer is DK-900f-5-iv's refusal. PARTIAL batches are published by
     run_assignment (DK-700 prerequisite, section 9.10).
   - Other M2 kinds are specified where they arise: failed after the last retry (BO-4600e-3);
-    the plan-feature route's own points, commit hook_failed (ACD-2600c-1), rule check still
-    failing after its repair rounds (ACD-2600a-3-ii) and unit reply lost (ACD-2600g-3).
+    the plan-feature route's own points, commit hook_failed (DK-900d-2-iii), rule check still
+    failing after its repair rounds (DK-900d-1-i) and unit reply lost (ACD-2600g-3).
   - USER DECISION (2026-12-23): section 9.3 fixes the answers only for PARTIAL (adds
     accept_partial) and for WAITING without an addressee (redraft or cancel). Every other M2
     kind offers retry, redraft and cancel, including commit hook_failed and a rule check

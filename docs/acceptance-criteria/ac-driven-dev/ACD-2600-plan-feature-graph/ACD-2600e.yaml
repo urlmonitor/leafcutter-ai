@@ -53,8 +53,9 @@ notes: |
 
   Two modes, one compiled graph: prove both run the identical node set and differ only
   in who owns the run (run id, checkpoint thread, workspace, run folder) and in
-  delivery (standalone opens the PR via BO-4500c; embedded returns the four-field
-  hand-back). The hand-back's status distinguishes completed, cancelled and failed so a
+  delivery (standalone opens the PR through the build run's existing delivery step,
+  kernel/graphs/build_run/delivery_steps.py `push`, and moves to BO-4500c later, user
+  decision 2026-12-31, ACD-2600e-1; embedded returns the four-field hand-back). The hand-back's status distinguishes completed, cancelled and failed so a
   parent branches on typed state (ADR-084 §1.4). Closes the flow's startRun missing
   binding "Sub-graph entry and command arguments for a planning run". Nesting depth is
   not capped (ADR-084 §2.6).

@@ -91,16 +91,16 @@ notes: |
   SPLIT AFTER DECISION 39 (2026-12-22). BO-4600e's children own the general rules
   above: M1 retry (BO-4600e-3, question-is-not-a-failure BO-4600e-3-i), the M2 failure
   gate and its answers (BO-4600e-5), the M3 stop and resume (BO-4600e-1, blocked and
-  admission refusals BO-4600e-1-iii), crash adoption (BO-4600e-2) and the route-change
-  refusal (BO-4600e-1-i). ACD-2600c's children keep only plan-feature's own mapping and
+  admission refusals BO-4600e-1-iii), crash adoption and the route-change refusal
+  (both built under DK-900f-2, which supersedes BO-4600e-2 and BO-4600e-1-i). ACD-2600c's children keep only plan-feature's own mapping and
   depend on them:
     c-1  commit hook_failed -> M2, commit refused -> M3 (flow commitFails)
     c-2  approval read-back failure -> M3 (flow approvalFails)
     c-3  unreadable rule-check report -> M3 (flow step ruleCheck)
     c-4  state diagram of these points; c-5 how-to.
   Two more plan-feature points stay where their trees already specify them, so no
-  scenario is written twice: rule check out of repair rounds -> M2 (ACD-2600a-3-ii,
-  rounds configurable, default 1, decision 40) and lost unit reply -> M2 (ACD-2600g-3).
+  scenario is written twice: rule check out of repair rounds -> M2 (DK-900d-1-i,
+  which supersedes ACD-2600a-3-ii; rounds configurable, default 1, decision 40) and lost unit reply -> M2 (ACD-2600g-3).
   The moved branch on resume -> M3 is ACD-2600b-3.
 
   RESTART. Route-neutral mechanics are BO-4600e's: `leafcutter resume` is the only

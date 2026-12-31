@@ -56,6 +56,9 @@ amended_by:
   date: '2026-12-23'
   by: product-owner
   directed_by: user
+- reason: 'Notes only, criteria unchanged: aligned with the re-plan on main (2026-12-31). b and a-5 marked Stage 3; the e line and the DK-900g-3-i boundary name DK-900f-2 (successor of BO-4600e-1-i and BO-4600e-2); the DK-1100 runner prerequisite recorded; the umbrella slot (a) names DK-900d-1 instead of the retired ACS-1900.'
+  date: '2026-12-31'
+  by: business-analyst
 superseded_by: null
 covered_by:
   - BO-4600a
@@ -88,15 +91,26 @@ notes: |
        screen, artifact_paths on the question, Atlas links to /atlas and /flows/<id>)
     b  answer, stop or restart work from the same screen (the Atlas start / answer /
        cancel / continue endpoints, pairing cookie, loopback binding)
-    e  a failed step restarts safely (ADR-084 §9 mechanics: NodeFailure, attempt
-       folders, route fingerprint)
+    e  a failed step restarts safely (ADR-084 §9 mechanics; the NodeFailure record,
+       attempt folders, the route fingerprint and resume are built under DK-900f-2,
+       which supersedes BO-4600e-1-i and BO-4600e-2; e now carries the gaps against
+       the built code)
     f  Stage 1: the run list at a glance (name, progress, waiting line, workspaces,
        priority and order; added 2026-12-23)
     g  Stage 1: look inside one run, down to a nested step (added 2026-12-23)
     h  Stage 2: work through the waiting questions of all runs (added 2026-12-23)
     i  Stage 2: approve a pull request as a question the run asks (added 2026-12-23)
-  Stage 3 (cost, pause, archive, priority preview, workflow catalogue) is BO-4700. With
-  seven L1s this goal is at its child limit.
+  Stage 3 (cost, pause, archive, priority preview, workflow catalogue) is BO-4700. Also
+  Stage 3 (re-plan, user decision 2026-12-31): all of b (b-1 to b-5, the Atlas answer,
+  stop and resume actions) and a-5 (the resume action on the run screen) are kept but not
+  approved this round, because Atlas on main is read-only. With seven L1s this goal is at
+  its child limit.
+
+  PREREQUISITE (re-plan 2026-12-31). The runner side of the e-children (fine reason codes,
+  typed failed / partial / waiting / blocked results, the try number and continuation, the
+  retry key limits.max_node_retries) is DK-1100, in progress in the migration session and
+  not on main; it replaces the earlier DK-700 runner prerequisites. No depends_on to
+  DK-1100 is set until its ids are on main (see BO-4600e notes).
 
   RETIRED L1s (decision 32, applied 2026-12-22). BO-4600c ("only your own answer
   counts") and BO-4600d ("a stale or duplicate answer changes nothing and tells you
@@ -128,7 +142,7 @@ notes: |
   BOUNDARY WITH DK-900g-3-i. "A run waiting in a route that an update changed is
   refused as stale" is the install-update case of the same refusal BO-4600e defines.
   Per decision 34, DK-900 adapts to §9: that L2 should judge "changed" by the route
-  fingerprint of BO-4600e, not restate it.
+  fingerprint built under DK-900f-2 (formerly specified in BO-4600e-1-i), not restate it.
 
   CODE HOME (decision 33, revises decision 5). Graph code lives in kernel/graphs/ and
   the shared interaction core in kernel/interaction/core.py, as DK-900 builds them.
@@ -141,8 +155,8 @@ notes: |
   extends the run record in kernel/persistence/.
 
   RELATION TO THE ADR-086 UMBRELLA. Not authored yet. When it is, its slot (a) MUST
-  depend_on DK-900e/f, DK-1000e, BO-4600, ACS-1900 (approved drafts land exactly as
-  reviewed), ACS-1800 (record writer) and BO-4500c (open_pr.py) without restating
+  depend_on DK-900e/f, DK-1000e, BO-4600, DK-900d-1 (approved drafts land exactly as
+  reviewed; successor of the retired ACS-1900), ACS-1800 (record writer) and BO-4500c (open_pr.py) without restating
   them; its slot (b) points to ACD-2600.
 
   SUPERSEDES ACD-1300d (decision 19, applied 2026-12-22): for now ACD-1300d names

@@ -177,9 +177,10 @@ notes: |
   handback) continues as DK-900a defines, including its stale refusal, which changes
   nothing (ADR-084 Amendment 1 §9.5).
 
-  SHARED APPLY STEP. The shared step that applies an approved stage is ACS-1900 (on the
-  Planning Flow branch, not yet on main); this AC calls it through the shared-steps
-  module and does not restate it.
+  SHARED APPLY STEP. There is no separate apply step: the planned ACS-1900 was retired
+  (superseded by DK-900d-1, 2026-12-31). The stage save writes exactly the approved bytes
+  and commits exactly those paths (kernel/graphs/planning/save_steps.py); this AC does not
+  restate it.
 test_spec:
   - name: test_approval_saves_the_drafted_records_through_the_shared_commit_step_before_the_it_po
     target_dir: tests/kernel/integration/

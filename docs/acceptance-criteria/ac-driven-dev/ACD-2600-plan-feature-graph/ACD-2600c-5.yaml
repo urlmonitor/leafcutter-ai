@@ -12,7 +12,7 @@ priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the existing how-to "How to answer or cancel a waiting run", which already explains a planning run's restartable stops, the give-backs to the author and `leafcutter resume <run-id>`
-  When the planning failure gate (DK-900d-1-i, DK-900d-2-iii, ACD-2600a-3-ii), the named approval failure (ACD-2600c-2) and the all-or-nothing save (ACD-2600c-6) are built
+  When the planning failure gate (DK-900d-1-i, DK-900d-2-iii), the named approval failure (ACD-2600c-2) and the all-or-nothing save (ACD-2600c-6) are built
   Then the how-to has a section on the planning failure gate that says when a planning run waits there instead of stopping, and what retry, redraft and cancel each do at it
   And it walks through a stage commit that fails the commit check "check-glossary-coverage": the failure gate, fixing the file by hand, and answering retry
   And it says how to read a failed approval: which records failed and why, and that nothing was written or committed
@@ -43,6 +43,9 @@ amended_by:
   - reason: 'Re-planned against the built planning graph (main 07bdb8da8, user decision 2026-12-31 item 7). The existing how-to docs/how-to/answer-or-cancel-a-waiting-run.md already documents the built planning stops, give-backs and resume, so this record now extends that page with the kept gaps only (failure gate, named approval failure, all-or-nothing save) instead of writing a new page. ACD-2600c-1 and c-3 are superseded and no longer cited. Stale IT-PO fields removed; readiness back to draft.'
     date: '2026-12-31'
     by: business-analyst
+  - reason: "Stale reference: ACD-2600a-3-ii (superseded by DK-900d-1-i, already named) dropped from the criteria and the notes. No change in behaviour."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -62,7 +65,7 @@ notes: |
 
   GAP. The planning failure gate and the two new failure behaviours are not documented
   because they are not built. The page section "When a check refuses a draft" says the
-  run stops after the third refused draft; once ACD-2600a-3-ii / DK-900d-1-i land, that
+  run stops after the third refused draft; once DK-900d-1-i lands, that
   passage must say it waits at the failure gate.
 
   Run the route-knowledge pre-flight before writing. IT-PO re-enrichment required.

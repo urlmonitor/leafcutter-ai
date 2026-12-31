@@ -1,5 +1,5 @@
 id: ACD-2600a-4
-title: "State diagram: a planning stage's states as built, from drafting through checks, give-backs and its gate to save or cancel, with the planned failure gate and defer marked"
+title: "State diagram: a planning stage's states as built, from drafting through checks, give-backs and its gate to save or cancel, with the planned failure gate marked"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -16,7 +16,7 @@ criteria: |
   Then it shows a stage's built states: drafting, checking, given back to the author by the run, waiting for a person at the gate, handed back by the person, saving, saved, cancelled and stopped restartably
   And it labels every built transition with its cause: check passed, check refused the drafts, approve, approve with a priority (final gate), edit, redraft, cancel, and the covered-route gate's force and cancel
   And it shows the person's edits and the run's give-backs as two separate counters, and that a used-up edit limit returns the gate to waiting with approve, redraft and cancel
-  And it marks as planned, apart from the built states, the failure gate that replaces the restartable stop when the configured repair rounds or a stage save fail, and the defer answer at the final gate
+  And it marks as planned, apart from the built states, the failure gate that replaces the restartable stop when the configured repair rounds or a stage save fail
 depends_on:
   - ACD-2600a-1
   - ACD-2600a-2
@@ -38,6 +38,9 @@ amended_by:
   - reason: "Re-planned against the built planning graph (main 07bdb8da8): the diagram now draws the built stage and gate states (author, check, give-back, gate, save) and marks the planned failure gate (DK-900d-1-i, DK-900d-2-iii; user decision 2026-12-31 to keep it) and defer (ACD-2600a-1) apart. Stale declared_files and it_requirements removed."
     date: '2026-12-31'
     by: business-analyst
+  - reason: "Defer dropped completely by user decision 2026-12-31 (ACD-2600a-1): the diagram no longer marks a planned defer answer at the final gate."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -53,8 +56,8 @@ notes: |
   restartable stop (DK-900d-2-iv done). Edit limit: gate_steps.py:67-71.
 
   PLANNED (to mark apart): failure gate after used-up repair rounds (DK-900d-1-i) and
-  after a failed stage save (DK-900d-2-iii, ACD-2600c-1); defer at the final gate
-  (ACD-2600a-1).
+  after a failed stage save (DK-900d-2-iii). No defer answer (dropped by
+  user decision 2026-12-31).
 
   Documentation AC for ACD-2600a's documentation_triggers entry "state-diagram"
   (BA section 7b). DK-900d-4 (sequence diagram of one planning run) overlaps in subject;

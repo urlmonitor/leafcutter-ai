@@ -68,8 +68,13 @@ notes: |
     - The split is part of the gate payload (decision 8: artifact_paths, BO-4600a, and
       per-gate options), so the person approves the shape, not only the content.
     - A commit refused after approval must not happen for a tree-limit reason: the
-      limits are checked on the planned tree before the gate, and again on the
-      proposal batch before ACS-1900 lands it.
+      limits are checked on the planned tree before the gate, and again on each
+      stage's drafts in a trial copy before its gate (built, DK-900d-1, which
+      supersedes the retired ACS-1900).
+    - Who writes an added L1 (user decision 2026-12-31): on the strategic route the
+      product owner. On the behavioural route the product owner runs only to write a
+      new L1 that a split needs; otherwise the behavioural route does not run the
+      product owner (ACD-2600g-1-i).
     - Evidence: flow-derived ACs are told to sit under the run's one parent_l1_id
       (:2486-2491); a refused stage commit ends the run in error (:2602-2608), after
       the person approved.

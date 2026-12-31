@@ -22,7 +22,6 @@ criteria: |
 depends_on:
   - DK-1200a-3
   - DK-1200a-3-v
-  - BO-4600e-2
   - DK-900f-2
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json

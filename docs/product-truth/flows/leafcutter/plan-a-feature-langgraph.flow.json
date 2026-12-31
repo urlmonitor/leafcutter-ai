@@ -4003,8 +4003,8 @@
     {
       "id": "finalGate",
       "label": "Approve the whole set",
-      "description": "A person reviews the whole set of criteria with a preview of what approval will release, then approves it with a priority, defers it, asks for an edit or cancels.",
-      "agent": "human, answering in Atlas or with `leafcutter answer`; the gate node first runs `scripts/ac_store/approve_acs.py --ids <ids> --dry-run --json` for the preview, then pauses with `interrupt()` (payload naming repo paths) and accepts the answer only through the ledger's one submission entry point and `check_submission`. Decision 11 (JS parity): defer keeps the run waiting_human at this gate; approve without a priority keeps the gate open and asks again; a priority outside critical, high, medium and low is refused by name and the gate stays open (it is never applied as medium); a used-up edit budget follows editBudgetUsed",
+      "description": "A person reviews the whole set of criteria with a preview of what approval will release, then approves it with a priority, asks for an edit or cancels.",
+      "agent": "human, answering in Atlas or with `leafcutter answer`; the gate node first runs `scripts/ac_store/approve_acs.py --ids <ids> --dry-run --json` for the preview, then pauses with `interrupt()` (payload naming repo paths) and accepts the answer only through the ledger's one submission entry point and `check_submission`. Decision 11 (JS parity; defer dropped by user decision 2026-12-31): approve without a priority keeps the gate open and asks again; a priority outside critical, high, medium and low is refused by name and the gate stays open (it is never applied as medium); a used-up edit budget follows editBudgetUsed",
       "actor_kind": "human",
       "order": 18,
       "screen": "plan-feature-gate-review",
@@ -4149,7 +4149,7 @@
             "contract": "planning_run",
             "mode": "projection",
             "origin": "illustrative",
-            "label": "Output: illustrative deferred run, still waiting at the final gate with no priority set; not a stored record",
+            "label": "Output: illustrative run waiting at the final gate before any answer, no priority set; not a stored record",
             "value": {
               "priority": null,
               "status": "waiting_human",
@@ -4493,7 +4493,7 @@
       "id": "deliverBranch",
       "label": "Offer the branch for review",
       "description": "When the run completes, its authoring branch with the stage commits is pushed and offered for review as a pull request, and the run is marked completed.",
-      "agent": "plan-feature graph node calling the shared open-PR step planned in ADR-086 §3 (`open_pr.py`, BO-4500c, not built; today `plan-feature.js` runs gh pr create itself), then closing the run; an unparseable or error answer of that step is an M3 restartable stop (ADR-084 §9.3); skipped when the graph runs embedded, where the parent opens any pull request (embeddedRun)",
+      "agent": "plan-feature graph node reusing the build run's existing delivery step for the pull request (`kernel/graphs/build_run/delivery_steps.py` `push`, which pushes the branch and opens the pull request through `open_pr.py` and never merges; user decision 2026-12-31), moving to the shared delivery step of BO-4500c later, once that is built; not built for the planning run yet (the planning graph ends after its last save), then closing the run; an unparseable or error answer of that step is an M3 restartable stop (ADR-084 §9.3); skipped when the graph runs embedded, where the parent opens any pull request (embeddedRun)",
       "actor_kind": "deterministic",
       "order": 20,
       "reads": [
@@ -8057,15 +8057,15 @@
         "planning_run/failure/remedy: null|string (required)",
         "planning_run/failure/provider: null|string (required)"
       ],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started",
+      "impl_asof": "2026-12-31",
+      "impl_status": "in_progress",
       "implements": [
         "BO-4600a-5",
         "BO-4600b-2",
         "BO-4600e-1",
-        "BO-4600e-1-i",
         "BO-4600e-1-ii",
-        "BO-4600e-1-iii"
+        "BO-4600e-1-iii",
+        "DK-900f-2"
       ]
     },
     {
@@ -8168,11 +8168,11 @@
         "planning_stage/attempts: integer (required)",
         "planning_stage/attempt_path: null|string (optional)"
       ],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started",
+      "impl_asof": "2026-12-31",
+      "impl_status": "in_progress",
       "implements": [
-        "BO-4600e-2",
-        "BO-4600e-2-i"
+        "BO-4600e-2-i",
+        "DK-900f-2"
       ]
     },
     {
@@ -8635,7 +8635,7 @@
       "for": "finalGate",
       "given": "the complete set of criteria and a dry-run approval preview",
       "when": "the person answers the final gate",
-      "then": "held criteria are listed separately with their reason and no approve option, approve with a valid priority is accepted, approve without a priority keeps the gate open and asks again, an invalid priority is refused by name and the gate stays open, defer keeps the run waiting at the final gate, edit redrafts and cancel stops"
+      "then": "held criteria are listed separately with their reason and no approve option, approve with a valid priority is accepted, approve without a priority keeps the gate open and asks again, an invalid priority is refused by name and the gate stays open, edit redrafts and cancel stops"
     },
     {
       "for": "approveAcs",
@@ -8665,7 +8665,7 @@
       "for": "behavioralRoute",
       "given": "a behavioural route with a parent feature-level criterion",
       "when": "the graph routes the run",
-      "then": "the product owner is skipped and the business analyst writes criteria under that parent"
+      "then": "the product owner is skipped and the business analyst writes criteria under that parent, except when a split needs a new feature-level criterion: then the product owner runs only to write that new criterion"
     },
     {
       "for": "embeddedRun",
@@ -8847,7 +8847,7 @@
       "action": "extended",
       "by": "business-analyst (ACD-2600 re-plan against the built planning graph)",
       "date": "2026-12-31",
-      "note": "v4, aligned with the planning graph built on main (merge 07bdb8da8, kernel/graphs/planning/, DK-900d and DK-900f-2) and the user's per-item decisions of 2026-12-31. publishProposals removed: the shared proposal writer (ACS-1900) is retired, because drafts stay in the run's draft folder until approval and the save writes exactly the approved bytes. ruleCheck became checkInTrialCopy (order 10): the built check node checks every stage's drafts in a trial copy before its gate (rule check, tree limits, product-truth checks); ruleCheckFails and reconcileFlowLinks now leave from it. New step gateItpo (order 15) for the built IT product owner gate; the 20-step bound is kept by the removal of publishProposals, and the step orders 7 to 14 moved down by one. Kept as planned: lookupFlows, citeGate, deliverBranch, treeSplit, unitReplyLost, failureGate, embeddedRun and the other gap branches (user decisions: keep the failure gate per ADR-084 section 9.3, keep the workspace remake on resume, keep the split into units, keep flow choice). Scenarios changed: commitStage (all files or none), checkInTrialCopy, gateItpo (new), coveredRoute (cancel ends the run cancelled), citeGate (cancel), reconcileFlowLinks (ids written in the trial copy, shown at the analyst gate, saved in the stage's save), retireContradicted, gateCancel (unsaved drafts in the run's draft folder), branchMovedOnResume (refused, nothing changes), approvalFails (nothing written). implements: superseded ACD-2600a-3-i, a-3-ii, b-1, b-1-i, c-1 and c-3 removed (their successors are DK records); ACD-2600e-1 removed from request, triage, behavioralRoute and commitStage, which are built; ACD-2600c-6 added to commitStage; ACD-2600d-2 added to checkInTrialCopy and gateBa; ACD-2600d-3 added to checkInTrialCopy; ACS-1900 ids removed with publishProposals and commitStage. Steps that are built but implemented only by DK records (request, triage, gateItpo, checkInTrialCopy's built part) carry no DK id here."
+      "note": "v4, aligned with the planning graph built on main (merge 07bdb8da8, kernel/graphs/planning/, DK-900d and DK-900f-2) and the user's per-item decisions of 2026-12-31. publishProposals removed: the shared proposal writer (ACS-1900) is retired, because drafts stay in the run's draft folder until approval and the save writes exactly the approved bytes. ruleCheck became checkInTrialCopy (order 10): the built check node checks every stage's drafts in a trial copy before its gate (rule check, tree limits, product-truth checks); ruleCheckFails and reconcileFlowLinks now leave from it. New step gateItpo (order 15) for the built IT product owner gate; the 20-step bound is kept by the removal of publishProposals, and the step orders 7 to 14 moved down by one. Kept as planned: lookupFlows, citeGate, deliverBranch, treeSplit, unitReplyLost, failureGate, embeddedRun and the other gap branches (user decisions: keep the failure gate per ADR-084 section 9.3, keep the workspace remake on resume, keep the split into units, keep flow choice). Scenarios changed: commitStage (all files or none), checkInTrialCopy, gateItpo (new), coveredRoute (cancel ends the run cancelled), citeGate (cancel), reconcileFlowLinks (ids written in the trial copy, shown at the analyst gate, saved in the stage's save), retireContradicted, gateCancel (unsaved drafts in the run's draft folder), branchMovedOnResume (refused, nothing changes), approvalFails (nothing written). implements: superseded ACD-2600a-3-i, a-3-ii, b-1, b-1-i, c-1 and c-3 removed (their successors are DK records); ACD-2600e-1 removed from request, triage, behavioralRoute and commitStage, which are built; ACD-2600c-6 added to commitStage; ACD-2600d-2 added to checkInTrialCopy and gateBa; ACD-2600d-3 added to checkInTrialCopy; ACS-1900 ids removed with publishProposals and commitStage. Steps that are built but implemented only by DK records (request, triage, gateItpo, checkInTrialCopy's built part) carry no DK id here. Defer dropped by user decision 2026-12-31: finalGate offers approve, edit and cancel only. Also by user decision 2026-12-31: deliverBranch reuses the build run's delivery step (delivery_steps.py push) until BO-4500c is built, and on the behavioural route the product owner runs only to write a new feature-level criterion that a split needs."
     }
   ],
   "contract_definitions": {
@@ -8947,9 +8947,9 @@
   },
   "impl_summary": {
     "done": 0,
-    "in_progress": 0,
-    "not_started": 47,
+    "in_progress": 2,
+    "not_started": 45,
     "total": 47,
-    "asof": "2026-12-22"
+    "asof": "2026-12-31"
   }
 }

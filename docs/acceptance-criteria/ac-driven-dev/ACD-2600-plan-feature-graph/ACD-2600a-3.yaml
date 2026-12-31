@@ -68,7 +68,7 @@ notes: |
   repair rounds the run made before the gate and the findings they answered.
 
   DECISION. User, 2026-12-31: keep the failure gate (ADR-084 §9.3). How many repair
-  rounds run and what happens when they run out is DK-900d-1-i (see ACD-2600a-3-ii);
+  rounds run and what happens when they run out is DK-900d-1-i (it supersedes ACD-2600a-3-ii);
   this record only makes the rounds visible at the gate. The finding text and ids are
   illustrative.
 

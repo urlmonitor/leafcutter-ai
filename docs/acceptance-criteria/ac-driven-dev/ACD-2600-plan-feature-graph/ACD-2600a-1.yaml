@@ -1,5 +1,5 @@
 id: ACD-2600a-1
-title: "The final gate names a refused priority, offers defer, and shows held criteria before the person approves"
+title: "The final gate names a refused priority and shows held criteria before the person approves"
 component: ac-driven-dev
 components:
   - ac_driven_dev
@@ -17,14 +17,6 @@ criteria: |
     Then the answer is refused with a reason that names "urgent" and the allowed priorities critical, high, medium and low
     And no criterion becomes approved and no commit is made
     And the run is still waiting for a person at the final gate
-
-  Scenario: Deferring keeps the run waiting, never completed
-    Given planning run pf-20261025-7c1e waits at its final gate
-    When the person answers defer
-    Then the answer is accepted and recorded as defer
-    And the run's state is waiting for a person at the final gate, not completed and not cancelled
-    And no criterion becomes approved and no commit is made
-    And a later answer approve with priority medium at the same gate is accepted
 
   Scenario: Held criteria are shown apart before the person approves
     Given the approval rule holds ACD-3200a-2 back with the reason "reference file pending"
@@ -55,6 +47,9 @@ amended_by:
   - reason: "Re-planned against the built planning graph (main 07bdb8da8): approve with a valid priority, approve without a priority, and held records in the outcome are built (DK-900d-2); criteria now state only the gaps (refusal naming the rejected priority, defer, held shown before approval). Delivery after approval moved out (ACD-2600e-1). IT-PO fields derived from the old criteria removed."
     date: '2026-12-31'
     by: business-analyst
+  - reason: "Defer dropped completely by user decision 2026-12-31: the defer scenario, the defer wording in the title and the defer gap in the notes are removed. A run waiting at the final gate already waits for a person until an answer arrives; there is no separate defer answer."
+    date: '2026-12-31'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -75,14 +70,14 @@ notes: |
   PlanningOutcome.held, request.py:99-107). Covered by DK-900d-2.
 
   GAP. (1) The refusal text is the same for a missing and for an invalid priority and
-  does not name the rejected value (gate_steps.py:161-166). (2) The gates offer only
-  approve / edit-or-redraft / cancel (routing.py:94-104); there is no defer answer.
-  (3) Held records are known only after approve_acs runs, behind the gate; the question
-  lists the ids approval touches but not which are held (gate_steps.py:45-59).
+  does not name the rejected value (gate_steps.py:161-166). (2) Held records are known
+  only after approve_acs runs, behind the gate; the question lists the ids approval
+  touches but not which are held (gate_steps.py:45-59).
 
   DECISION. User, 2026-12-31: PARTLY records state only the missing part. Defer is
-  JS parity decision 11 item 1 (ACD-2600a notes). The read-back of approved records is
-  ACD-2600c-2; delivery after approval is ACD-2600e-1.
+  dropped completely (user decision 2026-12-31): the gates keep approve /
+  edit-or-redraft / cancel (routing.py:94-104) and no defer answer is added. The
+  read-back of approved records is ACD-2600c-2; delivery after approval is ACD-2600e-1.
 
   IT-PO re-enrichment required: it_requirements, declared_files, test_intent and the
   test design of the 2026-12-23 version targeted kernel/graphs/plan_feature_gates.py and

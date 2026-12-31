@@ -230,6 +230,10 @@ amended_by:
     date: '2026-12-31'
     by: business-analyst
     directed_by: user
+  - reason: "User decision 2026-12-31: a done mark the store refuses is a restartable stop (M3), resumable after the cause is fixed, not a dead end or terminal failure (ADR-084 amendment 1 §9.3). The open design question in the notes is replaced by this decision; criteria unchanged (they already list the refused done mark among the restartable stops)."
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600e-1-i
@@ -253,9 +257,15 @@ notes: |
       stops with restartable=False. ADR-084 section 9 opening: no node failure ends a run for
       good. Which of these kinds is M2 instead of M3 (hook_failed, output rejected) is
       BO-4600e-5's; this record makes the rest restartable M3 with the real attempt.
-  - DESIGN NOTE: done_mark/rehearsal.py keeps not_done non-restartable on purpose ("a repeat only
-    fails again and would keep the claim"). Making it restartable must release or keep the claim
-    deliberately; flagged to the user as an open question.
+  - DONE MARK REFUSED (user decision 2026-12-31): when the store refuses the done mark, the run
+    makes a restartable stop (M3): status failed, restartable true, a remedy naming the store's
+    refusal, and `leafcutter resume <run-id>` continues at the done-mark step once the cause is
+    fixed. It is not a dead end and not a terminal failure. Basis: ADR-084 amendment 1 §9.3
+    (the mode follows from the failure kind; an error answer from a step is M3) under §9.1 (no
+    node failure ends a run for good). Today done_mark/rehearsal.py:66-68 raises not_done with
+    restartable=False ("a repeat only fails again and would keep the claim"); that is the gap.
+    The stop must leave the claim so that the resume after the fix can mark the requirement
+    done; whether the claim is held across the stop or taken again on resume is the IT-PO's.
   - PREREQUISITE: DK-1100 (in progress in the migration session, not on main yet). Its fine
     reason codes (DK-1100a) replace the three coarse codes the routes map today (_REFUSALS in
     build_run/models.py and planning/models.py), and its typed results carry the attempt and the

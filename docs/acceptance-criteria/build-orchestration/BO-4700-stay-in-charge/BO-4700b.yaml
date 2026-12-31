@@ -69,7 +69,7 @@ notes: |
   and it is not in the list of open questions. Cancel and continue belong to BO-4600b-2;
   this L1 adds only the confirmation before a cancel and the offer to continue a run whose
   process is gone. If the workflow's steps changed during the pause, resuming is refused
-  (BO-4600e-1-i) and the pause stays.
+  (DK-900f-2, which supersedes BO-4600e-1-i) and the pause stays.
 
   NO EDGE TO BO-4700c ON PURPOSE. Children cross both ways (b-3 needs c-1, b-4-i needs c-2,
   c-2 needs b-3), so an edge between the two L1s would make each wait for the other. In

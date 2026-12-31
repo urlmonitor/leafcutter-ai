@@ -21,7 +21,7 @@ criteria: |
   And the pause still keeps the workspace.
 depends_on:
   - BO-4700b-2
-  - BO-4600e-1-i
+  - DK-900f-2
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: implements

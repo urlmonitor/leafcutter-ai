@@ -86,8 +86,9 @@ notes: |
 
   USER DECISION (2026-12-31, large requests): keep the split plan.
 
-  OPEN, unchanged (from ACD-2600g-1-i): on the behavioral route the product owner does not
-  run, so this record does not cover who plans units there.
+  BEHAVIOURAL ROUTE (user decision 2026-12-31): the product owner runs on the behavioural
+  route only to write a new feature-level criterion that a split needs (ACD-2600g-1-i);
+  otherwise it does not run there. This record's scenarios are the strategic route's.
 
   ACD-2500a is an illustrative existing L1; its real child count is not asserted.
 

@@ -52,7 +52,7 @@ test_intent:
   - clause: >-
       no refusal is given
     needs_test: true
-    reason: "An exact-version comparison passes BO-4600e-1-i and fails only here, so this case is what rules it out."
+    reason: "An exact-version comparison passes DK-900f-2's route-change refusal and fails only here, so this case is what rules it out."
 test_spec:
   - name: test_prompt_only_edit_leaves_the_route_fingerprint_unchanged
     target_dir: tests/kernel/integration/
@@ -79,7 +79,7 @@ test_spec:
     framework: pytest
     type: integration
     angle: criterion
-    description: "The resume returns no refusal object and exits 0; a comparison on an exact graph version would pass BO-4600e-1-i and fail here."
+    description: "The resume returns no refusal object and exits 0; a comparison on an exact graph version would pass DK-900f-2's route-change refusal and fail here."
     proves_clause: "no refusal is given"
     code_file: kernel/graphs/restart.py
     to_be_created: true
@@ -124,8 +124,8 @@ notes: |
   test gap. BO-4600e-1-i, its sibling, is superseded by DK-900f-2.
 
   FOR IT-PO (business-analyst, 2026-12-22).
-  - Own test, separate from BO-4600e-1-i: a check that compares an exact graph version would pass
-    BO-4600e-1-i and fail this one. The L1 promises it ("a change only to the wording of
+  - Own test, separate from the route-change refusal (DK-900f-2): a check that compares an exact
+    graph version would pass that refusal and fail this one. The L1 promises it ("a change only to the wording of
     instructions does not block the restart").
   - The test edits a real agent template the route reads, not a fixture string inside the
     graph, so it proves that instruction text is outside the fingerprint as installed.

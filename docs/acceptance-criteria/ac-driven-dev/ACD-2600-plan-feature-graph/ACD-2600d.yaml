@@ -92,7 +92,8 @@ notes: |
     - Approved changes are applied in the same run and committed with the new ACs,
       parent staged with child (CLAUDE.md "AC-store commits"). Field changes on
       existing records (superseded_by, status, req_status, amended_by) go through the
-      ACS-1800 writer; new records land through ACS-1900.
+      ACS-1800 writer; new records are saved by the stage's save with the approved
+      bytes (DK-900d-1; the proposal writer ACS-1900 is retired).
     - Write-locked fields (criteria, title, depends_on, req_status) may only be
       changed by an authorized writer identity (check_ac_governance.py); the graph
       must run the change under the BA / PO identity, not a step-script identity.

@@ -15,7 +15,7 @@ criteria: |
   Given the built planning graph's nodes start_run, triage, route, the covered gate, classify, choose_stages and, per stage, author, check, open_gate, gate and save, with design_prepass and approve_acs in the final stage
   When the state diagram is produced
   Then it shows, for each failure point of those nodes, the transition the built graph takes today: drafts refused by a check go back to their author by the run itself at most twice and then to a restartable stop; a check that cannot give an answer, a refused or hook-failed stage commit, a failed approval and a workspace that is gone or on another branch on resume go to a restartable stop
-  And it shows, marked as planned and naming the record that plans it, the transitions that change: drafts still refused after the configured repair rounds go to the failure gate (ACD-2600a-3-ii, DK-900d-1-i), a hook-failed stage commit goes to the failure gate (DK-900d-2-iii), a stage save that cannot write every file puts the workspace back before its restartable stop (ACD-2600c-6), and a workspace that is gone on resume is made again (ACD-2600b-2)
+  And it shows, marked as planned and naming the record that plans it, the transitions that change: drafts still refused after the configured repair rounds go to the failure gate (DK-900d-1-i), a hook-failed stage commit goes to the failure gate (DK-900d-2-iii), a stage save that cannot write every file puts the workspace back before its restartable stop (ACD-2600c-6), and a workspace that is gone on resume is made again (ACD-2600b-2)
   And it labels each transition with the node and the failure code the run records, for example check_ba rule_check_unanswered or save_ba hook_failed
   And it shows that every restartable stop returns to its failed node through a resume and that no failure transition ends the run for good
   And it links to the general failure diagram of BO-4600e-4 for automatic retry, the failure gate's answers and the restart rules instead of drawing them again
@@ -41,6 +41,9 @@ origin_agent: business-analyst
 created: 2026-12-22
 amended_by:
   - reason: 'Re-planned against the built planning graph (main 07bdb8da8, user decision 2026-12-31 item 7: docs and diagram records describe the built graph plus the gaps, not the old plan). Criteria now name the built nodes and failure codes and mark the planned failure-gate transitions with their records; ACD-2600c-1 and c-3 are superseded and no longer cited, ACD-2600c-6 added. Stale IT-PO fields removed; readiness back to draft.'
+    date: '2026-12-31'
+    by: business-analyst
+  - reason: "Stale reference: ACD-2600a-3-ii (superseded by DK-900d-1-i, already named) dropped from the criteria. No change in behaviour."
     date: '2026-12-31'
     by: business-analyst
 superseded_by: null

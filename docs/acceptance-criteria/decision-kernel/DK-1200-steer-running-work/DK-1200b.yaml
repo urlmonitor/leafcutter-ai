@@ -26,7 +26,7 @@ depends_on:
   - DK-900e-2
   - DK-900f-1
   - BO-4600e-1
-  - BO-4600e-2
+  - DK-900f-2
   - BO-4600i-1-vii
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json

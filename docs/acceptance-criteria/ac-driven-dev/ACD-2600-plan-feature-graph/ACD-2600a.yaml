@@ -48,11 +48,11 @@ notes: |
 
   SOURCE: decisions 11 and 14.
 
-  FINAL GATE, JS parity (decision 11, all three adopted):
-    1. defer keeps the run paused (waiting for a person), not completed;
-    2. approve without a priority keeps the gate open; an invalid priority is refused,
+  FINAL GATE, JS parity (decision 11; the former item 1, a defer answer, was dropped
+  completely by user decision 2026-12-31 — no defer answer is offered):
+    1. approve without a priority keeps the gate open; an invalid priority is refused,
        the gate stays open and nothing is written;
-    3. the rule-check redraft and the person's edit get SEPARATE one-time budgets: a
+    2. the rule-check redraft and the person's edit get SEPARATE one-time budgets: a
        rule-check redraft never uses up the person's edit, and vice versa.
 
   EDIT CAP (decision 14; D9 of the architect's proposal): when the edit budget is
@@ -73,7 +73,7 @@ notes: |
 
   BA INPUT, G5 (decision 26: an L2 under this L1). Rule-check repairs have their own
   budget, separate from the person's edit budget. The repair loop is bounded (N,
-  configured; decision 40: default 1 round, ACD-2600a-3-ii) and every repair is listed
+  configured; decision 40: default 1 round, DK-900d-1-i) and every repair is listed
   to the person at the gate (finding, what was
   changed). A failed rule check after approve must not consume the person's edit, and
   when repairs run out the drafts are committed or kept, never left uncommitted.
@@ -81,7 +81,7 @@ notes: |
   failed rule check converts approve into edit (:2570); a second failure aborts with
   drafts uncommitted (:2589-2599, :2692). Where repairs run out, the handling is the
   M2 failure gate (BO-4600e-5; ADR-084 §9.3 "rule check still failing after its
-  redraft"), specified for plan-feature in ACD-2600a-3-ii.
+  redraft"), specified for plan-feature in DK-900d-1-i (which supersedes ACD-2600a-3-ii).
 
   FIRST-DELIVERY SLICE: the gate L2s are part of the walking-skeleton order (priority
   high, see ACD-2600 notes).

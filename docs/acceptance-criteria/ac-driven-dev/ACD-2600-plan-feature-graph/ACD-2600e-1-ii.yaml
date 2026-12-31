@@ -65,8 +65,10 @@ notes: |
   paths of the records it asks about).
 
   NOTE. Cancel at the covered gate is cancelled, like at every other gate; the flow's
-  coveredRoute scenario still says "completed" and should follow the built behaviour.
-  The resume of a covered gate answered amend is ACD-2600b-1-i's (another subtree).
+  coveredRoute scenario (v4) says so too. The resume of a covered gate answered amend
+  needs no record of its own: the built gate writes the chosen route into checkpointed
+  state and a resume never re-enters triage (DK-900d-2, which together with this record
+  supersedes the retired ACD-2600b-1-i); once amend is built it is checkpointed like force.
 
   IT-PO re-enrichment required.
 product_truth:

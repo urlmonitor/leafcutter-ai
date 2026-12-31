@@ -18,6 +18,7 @@ criteria: |
   Then the plan places 1 behaviour criterion under ACD-2500a and the other 2 under an added feature-level criterion
   And the run is not stopped with the message "Select at most 1 steps with 'nodes'"
   And the gate shows ACD-2500a with 4 existing and 1 planned, and the added feature-level criterion with 2 planned
+  And on this behavioural run the product owner runs once, only to write the added feature-level criterion, and writes no other record
 depends_on:
   - ACD-2600g-1
 doc_links:
@@ -35,6 +36,10 @@ amended_by:
   - reason: "Re-planned against the built planning graph (main 07bdb8da8): counting stored children is built (the room of an L1), but an overflow is refused today; the user kept the split plan (2026-12-31), so the criteria now state only the split of the overflow and its display."
     date: '2026-12-31'
     by: business-analyst
+  - reason: "User decision 2026-12-31: on the behavioural route the product owner runs only to write a new feature-level criterion that a split needs; otherwise the behavioural route does not run the product owner. Added the clause that the product owner runs once, only for the added feature-level criterion; the open question on who writes it is closed."
+    date: '2026-12-31'
+    by: business-analyst
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -57,10 +62,14 @@ notes: |
 
   USER DECISION (2026-12-31, large requests): keep the split plan.
 
-  OPEN (reported, unchanged): on the behavioral route the product owner does not run (the
-  built route table ROUTES["behavioral"] = ba, itpo, test_design), yet an added
-  feature-level criterion is an L1 and only the product owner authors L1s. Who adds it on a
-  behavioral run is not decided.
+  USER DECISION (2026-12-31, who writes the added L1 on a behavioural run): the product
+  owner runs on the behavioural route only to write a new L1 that a split needs; otherwise
+  the behavioural route does not run the product owner. Today the built route table
+  ROUTES["behavioral"] = ba, itpo, test_design never runs it (built and tested:
+  test_dk_900d_1_routes.py::test_a_behavioral_request_skips_the_product_owner_and_uses_the_triaged_parent,
+  which stays the behaviour when no split is needed). The overflow is known before any
+  author runs (the room check of preflight.py:103-114), so that is where the run decides
+  to add the product owner for the one added L1.
 
   ACD-2500a is an illustrative existing L1 (its real child count is not asserted).
 

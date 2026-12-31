@@ -18,7 +18,7 @@ criteria: |
   And it explains that the person's edits and the run's own give-backs are counted separately, and shows the gate offering approve, redraft and cancel once the edit limit is used up
   And it shows where the drafts of a stage are before approval (the run's draft folder) and that approval saves exactly the files the gate listed
   And it shows what the reader sees after cancelling at a gate
-  And every example answer and every message shown is copied from a run of the built planning route, and the defer answer, the listed repair rounds and the failure gate are described only once a run shows them
+  And every example answer and every message shown is copied from a run of the built planning route, and the listed repair rounds and the failure gate are described only once a run shows them
 depends_on:
   - ACD-2600a-1
   - ACD-2600a-2
@@ -37,6 +37,9 @@ origin_agent: business-analyst
 created: 2026-12-22
 amended_by:
   - reason: "Re-planned against the built planning graph (main 07bdb8da8): the guide covers the built terminal answers (approve, edit, redraft, cancel, force), the built final-gate answer form and refusal, drafts in the run's draft folder until approval (ACS-1900 retired, user decision 2026-12-31), and adds the gaps (defer, listed repairs, failure gate) only once built. Answering from Atlas removed: Atlas is read-only on main and answering there is BO-4600b (kept, approved later). Stale declared_files and it_requirements removed."
+    date: '2026-12-31'
+    by: business-analyst
+  - reason: "Defer dropped completely by user decision 2026-12-31 (ACD-2600a-1): the guide no longer waits on a defer answer."
     date: '2026-12-31'
     by: business-analyst
 superseded_by: null

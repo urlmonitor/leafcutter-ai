@@ -178,3 +178,45 @@ test_design_opened_files:
 - kernel/persistence/base.py
 - kernel/persistence/run_store.py
 - tests/kernel/interaction/test_restart_resume.py
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: interruptedAttempt
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-31'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: restartableStop
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-31'
+  - flow: leafcutter/work-dashboard
+    node: continue-after-crash
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-31'
+  - flow: leafcutter/work-dashboard
+    node: route-changed
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-31'

@@ -100,9 +100,9 @@ notes: |
   SCOPE AFTER DECISION 39 (2026-12-22). BO-4600e's children own the general rules of
   §9.3 that hold for every route: M1 automatic retry (e-3, with the not-a-failure
   question in e-3-i), the M2 failure gate and its answers (e-5), the M3 restartable stop
-  and resume (e-1, with blocked and admission refusals in e-1-iii), crash adoption (e-2)
-  and the route-change refusal (e-1-i). A route keeps only its own failure points
-  (plan-feature: ACD-2600c, ACD-2600a-3-ii, ACD-2600g-3, ACD-2600b-3), which depend on
+  and resume (e-1, with blocked and admission refusals in e-1-iii); crash adoption and the
+  route-change refusal are now DK-900f-2's (see above). A route keeps only its own failure points
+  (plan-feature: ACD-2600c, DK-900d-1-i, ACD-2600g-3, ACD-2600b-3), which depend on
   these. The state diagram and the reference are one documentation AC (e-4).
 
   WHAT IT MEANS TECHNICALLY.
