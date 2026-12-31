@@ -72,8 +72,12 @@ declared_files:
 it_requirements:
   - >-
     ADR-086 SECTION 7: JS MIGRATION APPLIES. Step 1's one existing pull-request dispatch is
-    rewritten to the step call (same shape as BO-4500c-5-i: title and body files outside the
-    tracked tree, --title-file, quoted paths); Pre-flight 2's account look-up, switch and verify
+    rewritten to ask for the outcome, the shape BO-4500c-5-i took in its 2026-12-31 revision: it
+    opens with the route line "Dispatched by a route: the route's own gate has been passed."
+    verbatim, gives the branch, the workspace and the composed title and description, and asks
+    the pull-request agent to deliver through the shared review step and relay the answer
+    unchanged. It names no command line (ADR-070 2.4, enforced by the BO-4300a-1-ia lint); the
+    agent runs the step itself (BO-4500c-5-v). Pre-flight 2's account look-up, switch and verify
     dispatches for the review are removed (7.1 forbids adding shell-runner routing, not removing
     it). No new agent() call and no _shared/ block. Justified under 7.2 by KI-BO-20260925.
   - >-
@@ -139,7 +143,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: criterion
-    description: Runs the real finalize-feature.js under run_workflow_under_e2 for feature/bo-9999-demo with the maker answer scripted and asserts the single step-1-open-pr dispatch names one quoted open_pr.py call with --workspace, --title-file and --body-file and tells the agent to relay the answer unchanged.
+    description: Runs the real finalize-feature.js under run_workflow_under_e2 for feature/bo-9999-demo with the maker answer scripted and asserts the single step-1-open-pr dispatch, sent to the pull-request agent, opens with the route line verbatim, names the workspace, the title and the description, asks for delivery through the shared review step with the answer relayed unchanged, and holds no command line (no line starting with python, git or gh; the BO-4300a-1-ia lint stays green).
     proves_clause: "its one delivery dispatch instructs the shared review step to be run once with the workspace, a title and a description file, and its answer relayed unchanged"
     code_file: templates/workflows-js/finalize-feature.js
     convention_test_file: unit_tests/test_finalize_feature_preflight_branch_detection.py
@@ -242,7 +246,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: reachability
-    description: Runs the real finalize-feature.js under the E2 harness to Step 1 and asserts the dispatched open_pr.py command is accepted by the real step parser against a scratch workspace and stand-in gh.
+    description: Runs the real finalize-feature.js under the E2 harness to Step 1, takes the workspace, title and description from the captured dispatch, writes the two texts to files and runs the real open_pr.py with them, the one command the pull-request agent runs (BO-4500c-5-v), against a scratch workspace and a stand-in gh, and asserts an opened answer whose number the route then records.
     proves_clause: "its one delivery dispatch instructs the shared review step to be run once with the workspace, a title and a description file, and its answer relayed unchanged"
     code_file: templates/workflows-js/finalize-feature.js
 test_design_authorship:
@@ -273,6 +277,10 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-21'
+- action: amended
+  agent: BrainCandy
+  date: '2026-12-31'
+  reason: "Dispatch asks for the outcome with the route line, no command line (ADR-070 2.4; BO-4300a-1-ia lint), as BO-4500c-5-i after its revision. it_requirements and two test_spec descriptions changed; criteria unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -295,3 +303,9 @@ notes: |
   ORDER CHANGE. The account problem is found at Step 1 (after the Step 0 baseline) instead of at
   Pre-flight 2. Halting before Step 2 keeps the guarantee that nothing has been merged into the
   workspace when delivery fails.
+
+  AMENDED 2026-12-31 (before build): the dispatch no longer hands the pull-request agent an
+  open_pr.py command line. BO-4500c-5-i's first build did, and the BO-4300a-1-ia lint (ADR-070
+  2.4: a specialist is asked for its outcome) failed it in CI. With BO-4500c-5-v built, the
+  agent runs the step itself; the dispatch states the route line, the workspace, the title and
+  the description. The criteria already describe the outcome and are unchanged.

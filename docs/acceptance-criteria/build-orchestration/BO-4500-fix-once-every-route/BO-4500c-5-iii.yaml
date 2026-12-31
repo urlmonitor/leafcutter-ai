@@ -69,8 +69,14 @@ declared_files:
 it_requirements:
   - >-
     ADR-086 SECTION 7: JS MIGRATION APPLIES. The existing pull-request dispatch (:1873) is rewritten
-    to the step call (title and body files outside the tracked tree, --title-file, quoted paths)
-    and the existing non-ok halt is extended with the answer's fields; classifyStepReply and its
+    to ask for the outcome, the shape BO-4500c-5-i took in its 2026-12-31 revision: it opens with
+    the route line "Dispatched by a route: the route's own gate has been passed." verbatim, gives
+    the branch, the lane's workspace and the composed title and description, and asks the
+    pull-request agent to deliver through the shared review step and relay the answer unchanged.
+    It names no command line (ADR-070 2.4, enforced by the BO-4300a-1-ia lint); the agent runs the
+    step itself (BO-4500c-5-v). "No inline description" means no description passed inside a
+    command (-f body=, --body); the text itself travels in the prompt so the agent can write the
+    file, because the workflow body has no filesystem. The existing non-ok halt is extended with the answer's fields; classifyStepReply and its
     declined halt are kept as they are. No new agent() call, no shell-runner routing, no _shared/
     block. Justified under 7.2 by KI-BO-20260925.
   - >-
@@ -125,7 +131,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: criterion
-    description: Runs the real fast-lane-ship.js under the E2 harness for BO-9999a-1 past commit and asserts the single fastlane-pr dispatch names one quoted open_pr.py call with --workspace (the lane's worktree), --title-file and --body-file, the description-to-file instruction and the relay-unchanged instruction.
+    description: Runs the real fast-lane-ship.js under the E2 harness for BO-9999a-1 past commit and asserts the single fastlane-pr dispatch, sent to the pull-request agent, opens with the route line verbatim, names the lane's worktree as the workspace, the title and the description, carries the description-to-file instruction and the relay-unchanged instruction, and holds no command line (no line starting with python, git or gh; the BO-4300a-1-ia lint stays green).
     proves_clause: "its one delivery dispatch instructs that the description the lane composed is written to a file and the shared review step is run once with the lane's workspace, its title and that file, and its answer relayed unchanged"
     code_file: templates/workflows-js/fast-lane-ship.js
     convention_test_file: unit_tests/workflows/test_fast_lane_ship_structure.py
@@ -134,13 +140,13 @@ test_spec:
     framework: pytest
     type: unit
     angle: discrimination
-    description: The captured dispatch prompt holds no account name, no switch instruction, no continue anyway, no push step and no body text interpolated into the prompt (the :1880-1897 recipe), asserted on the prompt the lane really sent.
+    description: The captured dispatch prompt holds no account name, no switch instruction, no continue anyway, no push step, no broad GraphQL fallback and no body passed inside a command (-f body=, --body) (the :1880-1897 recipe), asserted on the prompt the lane really sent.
     proves_clause: "the dispatch carries no account name, no account switch, no \"continue anyway\", no push command and no inline description"
     code_file: templates/workflows-js/fast-lane-ship.js
     must_catch:
       - revert the fix
       - keep the continue anyway account switch
-      - keep the inline body in the prompt
+      - keep the inline REST body
       - keep the broad GraphQL fallback trigger
   - name: test_opened_or_reused_answer_ends_the_run_done_with_the_answers_pr_url
     target_dir: unit_tests/workflows/
@@ -200,7 +206,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: real_artifact
-    description: Extracts the open_pr.py command line from the captured fastlane-pr dispatch, runs it with real argv against a scratch worktree, a real bare origin and a stand-in gh, then reads back the pushed ref and the created review's title and body from the stand-in repository.
+    description: Takes the workspace, title and description from the captured fastlane-pr dispatch, writes the two texts to files and runs the real open_pr.py with them, the one command the pull-request agent runs (BO-4500c-5-v), against a scratch worktree, a real bare origin and a stand-in gh, then reads back the pushed ref and the created review's title and body from the stand-in repository.
     proves_clause: "the run ends done with the answer's pr_url"
     code_file: templates/workflows-js/fast-lane-ship.js
     convention_test_file: unit_tests/workflows/test_fast_lane_ship_structure.py
@@ -233,6 +239,10 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-21'
+- action: amended
+  agent: BrainCandy
+  date: '2026-12-31'
+  reason: "Dispatch asks for the outcome with the route line, no command line (ADR-070 2.4; BO-4300a-1-ia lint), as BO-4500c-5-i after its revision. it_requirements, three test_spec descriptions and one must_catch changed; criteria unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -246,3 +256,9 @@ notes: |
 
   BO-2400f-4 is the AC the old grep test covers; after the re-proof its `# covers:` tag stays on the
   behavioural replacement so BO-2400f-4 does not lose its covering test.
+
+  AMENDED 2026-12-31 (before build): the dispatch no longer hands the pull-request agent an
+  open_pr.py command line. BO-4500c-5-i's first build did, and the BO-4300a-1-ia lint (ADR-070
+  2.4: a specialist is asked for its outcome) failed it in CI. With BO-4500c-5-v built, the
+  agent runs the step itself; the dispatch states the route line, the workspace, the title and
+  the description. The criteria already describe the outcome and are unchanged.
