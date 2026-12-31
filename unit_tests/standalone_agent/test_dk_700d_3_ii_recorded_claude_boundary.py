@@ -25,7 +25,7 @@ pytestmark = pytest.mark.shared_layout_mutator
 
 ROOT = Path(__file__).resolve().parents[2]
 RECORDING = "dk_700d_3_ii_recorded_claude_boundary/recorded_response.json"
-RECORDING_SHA256 = "10cafd7050a8a4c8a9f19ff536a771340dcef627527f95a090c15045c718bb85"
+RECORDING_SHA256 = "57fe0b4dbd56a796dd9f9714a146b6871e1779b2ce81e9ae28d20b44872d4c50"
 MOCK = ROOT / "docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json"
 CASE = next(
     record

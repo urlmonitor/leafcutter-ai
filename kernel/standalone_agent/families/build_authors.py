@@ -33,7 +33,9 @@ from kernel.standalone_agent.families.build_case import (
 )
 from kernel.standalone_agent.families.build_checks import writes_page, writes_python
 from kernel.standalone_agent.families.build_paths import is_test_path
-from kernel.standalone_agent.errors import fail_output_rejected, usage_kept
+from kernel.standalone_agent.errors import (
+    fail_answer_incomplete, fail_output_rejected, usage_kept,
+)
 from kernel.standalone_agent.families import profiles
 from kernel.standalone_agent.families.profiles import RoleProfile
 
@@ -179,18 +181,34 @@ def scripted(profile: RoleProfile, case: BuildCase) -> tuple[dict[str, Any], lis
     return payload, [ProposedFile(name, text) for name, text in files.items()], usage
 
 
+def _disagreement(files_key: str, listed: object, contents: dict[str, Any]) -> str:
+    """Say how the file list and the file texts disagree, naming the files, for the next try."""
+    said = [f"'{files_key}' in 'output' must list exactly the paths 'contents' has a text for, "
+            "each once."]
+    if isinstance(listed, list) and all(isinstance(name, str) for name in listed):
+        for files, fault in ((set(listed) - set(contents), "Listed, but without a text"),
+                             (set(contents) - set(listed), "With a text, but not listed")):
+            if files:
+                said.append(f"{fault}: {json.dumps(sorted(files))}")
+    return "\n".join(said)
+
+
 def _reply(raw: str, files_key: str) -> tuple[dict[str, Any], list[ProposedFile]]:
     """Parse the live reply; its listed paths and its file texts must be the same set."""
     data = read_answer(raw)
-    if not isinstance(data, dict) or set(data) != {"output", "contents"}:
-        fail_output_rejected("Expected exactly 'output' and 'contents' from Claude")
+    expected = "Expected exactly 'output' and 'contents' from Claude"
+    if not isinstance(data, dict):
+        fail_output_rejected(expected)
+    if set(data) != {"output", "contents"}:
+        fail_answer_incomplete(expected)
     payload, contents = data["output"], data["contents"]
     if not isinstance(payload, dict) or not isinstance(contents, dict):
-        fail_output_rejected("Expected 'output' and 'contents' objects from Claude")
+        fail_answer_incomplete("Expected 'output' and 'contents' objects from Claude")
     listed = payload.get(files_key)
     if not isinstance(listed, list) or not all(isinstance(n, str) for n in listed) \
             or sorted(listed) != sorted(contents):
-        fail_output_rejected(f"Claude's '{files_key}' and 'contents' disagree")
+        fail_answer_incomplete(f"Claude's '{files_key}' and 'contents' disagree",
+                               _disagreement(files_key, listed, contents))
     return payload, [ProposedFile(name, contents[name]) for name in listed]
 
 
@@ -235,7 +253,8 @@ def live(
 
     Raises:
         ProviderUnavailableError: If the CLI is unavailable or the call fails.
-        OutputRejectedError: If the reply is malformed or over budget.
+        OutputRejectedError: If the reply is malformed or over budget; an incomplete one
+            carries content_findings.
     """
     frame, evidence = prompt(case, context, output_schema)
     response, usage = run_installed_role(
@@ -250,6 +269,8 @@ def live(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-31 [python-coder]: A reply that lacks a part, or whose file list and texts disagree,
+#   is refused as incomplete and names the files, so the step is asked once more. (#DK-900b-2-ix)
 # - 2026-12-28 [python-coder]: The call hands over the shape of the answer and the frame asks for
 #   the tool instead of text. (#DK-900b-2-vi)
 # - 2026-12-28 [python-coder]: The reply is read by read_answer: one complete object in a fence or

@@ -102,7 +102,8 @@ def test_a_refused_reply_writes_nothing(install, tmp_path, monkeypatch, specs, c
     failure = project.record().failure
     assert (outcome.status, failure.node, failure.code) == ("failed", node, "output_rejected")
     kinds = [kind for kind, _ in authors.seen]
-    assert kinds == ["new-tests", "targets"][: 1 if node == "write_failing_tests" else 2]
+    # a test without its tag is an incomplete answer, asked for once more (DK-900b-2-ix)
+    assert kinds == ["new-tests", "new-tests" if node == "write_failing_tests" else "targets"]
     assert web.snapshot(project.workspace) == authors.seen[-1][1]
 
 

@@ -42,10 +42,12 @@ from kernel.standalone_agent.families.profiles import RoleProfile
 from kernel.standalone_agent.families.sources import Sources
 from kernel.standalone_agent.read_budget import ReadLedger
 
-__all__ = ["EXTRA_SCHEMAS", "admit", "check", "provider_inputs", "publish"]
+__all__ = ["EXTRA_SCHEMAS", "INCOMPLETE_RULES", "admit", "check", "provider_inputs", "publish"]
 
 #: Installed schemas this family needs beyond its output and the receipt.
 EXTRA_SCHEMAS: tuple[str, ...] = ()
+#: The output schema rules whose breach means that something is missing from the answer.
+INCOMPLETE_RULES: tuple[str, ...] = ("required", "minItems")
 _AC_ROOT = "docs/acceptance-criteria"
 _INPUT_FIELDS = ("ac", "component", "criteria", "targets", "supplied_tests")
 #: The producer of a record that names no agent: the build pair of DK-700a-5-xi is Python.
@@ -255,4 +257,5 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
 #   case; an unlisted or switched-off agent is refused by name. (#BO-3500e-1)
 # - 2026-12-30 [python-coder]: frontend-coder is supplied vitest tests. (#BO-3500e-2)
 # - 2026-12-30 [python-coder]: A page author, its one page and the linked files. (#BO-3500e-3)
+# - 2026-12-31 [python-coder]: INCOMPLETE_RULES. (#DK-900b-2-ix)
 # ====================================================================

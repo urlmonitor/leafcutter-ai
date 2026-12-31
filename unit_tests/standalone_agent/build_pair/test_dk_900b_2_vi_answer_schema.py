@@ -89,13 +89,13 @@ def _store(tmp_path):
     return sup.new_run(FileRunStore(tmp_path / "root"), sup.BUILD)
 
 
-def _refused(tmp_path, install_root, raised):
-    """Run the live coder step expecting `raised`; return its only record and the store."""
+def _refused(tmp_path, install_root, raised, calls=1):
+    """Run the live coder step expecting `raised` after `calls`; return its first record and the store."""
     store = _store(tmp_path)
     with pytest.raises(raised):
         sup.run_live_step(tmp_path, install_root, store, "claude")
     steps = store.read_step_runs(sup.BUILD)
-    assert [step.outcome for step in steps] == ["failed"]
+    assert [step.outcome for step in steps] == ["failed"] * calls
     return steps[0], store
 
 

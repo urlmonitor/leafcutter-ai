@@ -1,8 +1,9 @@
 """
 MODULE: kernel.graphs.model_step_repeat
 GOAL: Build the one repeat of a model step whose answer was refused for what it held.
-BUSINESS CONTEXT: DK-900b-2-v and DK-900b-2-vii. A damaged JSON answer, or files the role's
-    own check refused for their content, are asked for once more with the reason.
+BUSINESS CONTEXT: DK-900b-2-v, DK-900b-2-vii and DK-900b-2-ix. A damaged JSON answer, files the
+    role's own check refused for their content, or an incomplete answer of a build step are
+    asked for once more with the reason.
 ARCHITECTURE: Pure function over the step and a copy of the recorded state; the caller
     (kernel.graphs.runtime.run_model_step_once) runs the repeat. Re-exported by
     kernel.graphs.model_step. ModelStep is imported for typing only.

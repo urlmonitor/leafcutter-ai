@@ -10,7 +10,7 @@ import pytest
 from kernel.graphs.build_run import author_steps
 from kernel.graphs.build_run.request import StageStop
 from kernel.standalone_agent import graph_node, runner
-from kernel.standalone_agent.errors import AdmissionError, OutputRejectedError
+from kernel.standalone_agent.errors import AdmissionError
 from kernel.standalone_agent.families import build_authors, build_checks, profiles
 from kernel.standalone_agent.families.build_case import BuildCase
 from tests.kernel.integration.build_run import _answers
@@ -250,20 +250,19 @@ def _content(producer, name, text, writes="targets"):
     admitted = SimpleNamespace(
         detail=SimpleNamespace(ac=_answers.AC_ID, producer=producer),
         profile=SimpleNamespace(writes=writes))
-    build_checks._check_content(admitted, name, text)
+    return build_checks._lacks(admitted, name, text)
 
 
 def test_the_parse_rule_follows_the_producer_not_the_file_name():
     # covers: BO-3500e-1
     # angle: discrimination
     text = f"// {_answers.AC_ID}\nconst a = ;\n"
-    with pytest.raises(OutputRejectedError, match="not valid Python"):
-        _content("python-coder", "web/badge.ts", text)
-    _content("frontend-coder", "scripts/badge.py", text)
+    assert "not valid Python" in _content("python-coder", "web/badge.ts", text)
+    assert _content("frontend-coder", "scripts/badge.py", text) is None
     proof = f"# {_answers.AC_ID}\ndef test_badge():\n    pass\n"
-    _content("python-coder", "unit_tests/test_badge.py", proof, writes="new-tests")
-    with pytest.raises(OutputRejectedError, match="vitest"):
-        _content("frontend-coder", "unit_tests/test_badge.py", proof, writes="new-tests")
+    assert _content("python-coder", "unit_tests/test_badge.py", proof, writes="new-tests") is None
+    assert "vitest" in _content(
+        "frontend-coder", "unit_tests/test_badge.py", proof, writes="new-tests")
 
 
 @pytest.mark.parametrize("producer, target, rule", [

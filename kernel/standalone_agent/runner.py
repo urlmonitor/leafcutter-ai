@@ -36,7 +36,7 @@ from kernel.standalone_agent.families.admitted import AdmittedRun, Assignment, C
 from kernel.standalone_agent.ba.claude import LiveContext
 from kernel.standalone_agent.effective_rights import role_rights
 from kernel.standalone_agent.errors import (
-    AdmissionError, fail_admission, fail_output_rejected,
+    AdmissionError, fail_admission, fail_answer_incomplete, fail_output_rejected,
     usage_kept,
 )
 from kernel.standalone_agent.paths import resolve_output_target
@@ -191,6 +191,7 @@ def validate_candidate(admitted: AdmittedRun, candidate: Candidate, provider: st
         OutputRejectedError: If the time limit passed or the result, manifest, receipt or a
             proposed file is invalid.
     """
+    family = _FAMILIES[admitted.profile.family]
     with usage_kept(candidate.result.usage):
         result = candidate.result
         if monotonic() - admitted.started >= admitted.request["limits"]["seconds"]:
@@ -203,10 +204,13 @@ def validate_candidate(admitted: AdmittedRun, candidate: Candidate, provider: st
             jsonschema.validate({"status": "completed", "provider": provider,
                                  "files": result_files, "error": None}, admitted.schemas["cli-result"])
         except jsonschema.ValidationError as exc:
-            fail_output_rejected(f"Invalid output manifest or receipt: {exc.message}")
+            message = f"Invalid output manifest or receipt: {exc.message}"
+            if exc.validator in getattr(family, "INCOMPLETE_RULES", ()):
+                fail_answer_incomplete(message)
+            fail_output_rejected(message)
         except RecursionError:
             fail_output_rejected("The output is nested too deeply to check")
-        _FAMILIES[admitted.profile.family].check(admitted, candidate, result_files)
+        family.check(admitted, candidate, result_files)
         return result_files
 
 
@@ -294,4 +298,6 @@ def run_assignment(
 #   because the provider had already run. (#DK-700a-5-vii)
 # - 2026-12-25 [python-coder]: A caller's allowance is passed to the provider call. (#DK-900b-2-i)
 # - 2026-12-25 18:00 [python-coder]: A refused candidate keeps its usage. (#DK-900b-1)
+# - 2026-12-31 [python-coder]: A build answer without a required part is refused as incomplete.
+#   (#DK-900b-2-ix)
 # ====================================================================
