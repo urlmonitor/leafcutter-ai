@@ -6,7 +6,7 @@ components:
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -41,7 +41,7 @@ expects_from:
       The parent step and the stage list in the answer, and the rule that the writer never
       stages, commits or edits the parent.
 declared_files:
-  - path: docs/architecture/diagrams/c3-ac-record-writer-change-sequence.md
+  - path: docs/architecture/diagrams/c3-048-ac-record-writer-change-sequence.md
     state: to_be_created
 it_requirements:
   - >-
