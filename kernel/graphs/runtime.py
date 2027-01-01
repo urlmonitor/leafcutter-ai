@@ -245,7 +245,7 @@ def run_model_step_once(
 ) -> StepRun:
     """Run one model step and record it; an attempt already completed is not repeated.
 
-    An answer refused as damaged, incomplete or for what its files hold (repeated_step decides) is
+    An answer refused as damaged, incomplete or for its files (repeated_step decides) is
     asked for once more: same step, settings and wanted attempt, a new call record and the one
     further key refused_answer. A second refusal, any other refusal, a cancelled run or a context
     over the allowance ends it.

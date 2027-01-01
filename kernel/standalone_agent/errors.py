@@ -113,7 +113,8 @@ def fail_output_rejected(message: str, damaged_json: str | None = None) -> NoRet
 
 
 def fail_answer_incomplete(message: str, findings: str | None = None) -> NoReturn:
-    """Refuse an answer that lacks something or whose parts do not fit together.
+    """Refuse an answer that lacks something, whose parts do not fit together or, from a coder,
+    that names a file it may not give.
 
     A model step whose answer is refused this way is asked once more and told the findings.
 

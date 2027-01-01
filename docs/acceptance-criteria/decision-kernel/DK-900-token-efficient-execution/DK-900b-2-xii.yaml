@@ -1,0 +1,192 @@
+id: DK-900b-2-xii
+title: A coder that names a file it may not give is told so and asked once more
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a model step of a build run in which a Python or front-end coder has given an answer,
+  When the answer is refused because it names a file that is not declared for the coder or not allowed at all,
+  Then the same step is asked once more by itself, with the same assignment, model and allowance, and is told the reason and the names of the files concerned,
+  And when the second answer passes, the run goes on with it, and both calls are recorded with their own usage,
+  And when the second answer is refused too, whatever the reason, the step stops as today and no third call is made,
+  And nothing is dropped from an answer, no file becomes allowed by this, and no other refusal is asked for again because of it,
+  And no second call is made when the run has been cancelled meanwhile or the context with the added message is over the step's allowance.
+depends_on:
+- DK-900b-2-ix
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-ix.yaml
+  relationship: related
+  status: exists
+  relevance: The one repeat of an incomplete answer; it names this record as an exception.
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-v.yaml
+  relationship: related
+  status: exists
+  relevance: The one repeat after damaged JSON; it names this record as an exception.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/standalone_agent/families/build_checks.py
+  state: existing
+- path: kernel/graphs/model_step_repeat.py
+  state: existing
+- path: kernel/graphs/runtime.py
+  state: existing
+- path: kernel/standalone_agent/errors.py
+  state: existing
+- path: tests/kernel/integration/build_run/asked_again/test_dk_900b_2_xii_refused_file.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/asked_again/test_dk_900b_2_xii_run.py
+  state: to_be_created
+- path: tests/kernel/integration/model_step/test_dk_900b_2_ix_incomplete_answer.py
+  state: existing
+- path: tests/kernel/integration/model_step/test_dk_900b_2_v_asked_once_more.py
+  state: existing
+- path: tests/kernel/observability/test_dk_900b_2_iv_refused_answer_kept.py
+  state: existing
+- path: unit_tests/standalone_agent/build_pair/test_dk_900b_2_vi_answer_schema.py
+  state: existing
+- path: tests/kernel/integration/build_run/producers/test_bo_3500e_2_frontend.py
+  state: existing
+it_requirements:
+- build_checks raises the refusal of a coder's path with content_findings, which repeated_step already repeats. No second mechanism;
+  in model_step_repeat.py and runtime.py only the texts that describe it change.
+- 'Only a coder: the test writer and the page authors are refused as before. A forbidden destination is not asked for again.'
+- All refused files are named at once, with the files the coder may give.
+test_intent:
+- clause: the same step is asked once more by itself, with the same assignment, model and allowance, and is told the reason and the
+    names of the files concerned
+  needs_test: true
+  reason: Build run gr-build-85053841 stopped after an undeclared new module and the coder was never told why.
+- clause: when the second answer passes, the run goes on with it, and both calls are recorded with their own usage
+  needs_test: true
+  reason: Both calls cost money.
+- clause: when the second answer is refused too, whatever the reason, the step stops as today and no third call is made
+  needs_test: true
+  reason: No loop.
+- clause: nothing is dropped from an answer, no file becomes allowed by this, and no other refusal is asked for again because of it
+  needs_test: true
+  reason: The repeat must not widen what an answer may write.
+- clause: no second call is made when the run has been cancelled meanwhile or the context with the added message is over the step's
+    allowance
+  needs_test: true
+  reason: The repeat must not pass the run's limits.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2027-01-01'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Seen in build run gr-build-85053841: the coder twice returned kernel/standalone_agent/families/planning/folder_density.py,
+  which was not declared; the run stopped, and after it was continued the coder was not told why.
+  Cost: one further call of the step, only after such an answer.
+  Not covered: a step continued by a person after the second refusal starts without the reason.
+test_spec:
+- name: test_a_coder_is_asked_once_more_with_the_reason_and_the_names
+  target_dir: tests/kernel/integration/build_run/asked_again/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Through run_model_step_once, one case per kind of refused file: two calls, the second input holds the names, only the
+    target is published.'
+  proves_clause: the same step is asked once more by itself, with the same assignment, model and allowance, and is told the reason and
+    the names of the files concerned
+  code_file: kernel/standalone_agent/families/build_checks.py
+  convention_test_file: tests/kernel/integration/model_step/test_dk_900b_2_ix_incomplete_answer.py
+  must_catch:
+  - ask again without naming the files
+  - publish an undeclared file
+- name: test_the_run_goes_on_after_one_undeclared_file
+  target_dir: tests/kernel/integration/build_run/asked_again/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Through start_build_run with only the claude process replaced: the run waits for the merge.'
+  proves_clause: when the second answer passes, the run goes on with it, and both calls are recorded with their own usage
+  code_file: kernel/standalone_agent/families/build_checks.py
+  convention_test_file: tests/kernel/integration/model_step/test_dk_900b_2_ix_incomplete_answer.py
+  must_catch:
+  - stop the run at the first undeclared file
+  - drop the undeclared file instead of asking
+- name: test_a_second_refusal_of_any_kind_stops_without_a_third_call
+  target_dir: tests/kernel/integration/build_run/asked_again/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'The second answer is refused for the same file, another one, an incomplete file and damaged JSON: two calls.'
+  proves_clause: when the second answer is refused too, whatever the reason, the step stops as today and no third call is made
+  code_file: kernel/graphs/runtime.py
+  convention_test_file: tests/kernel/integration/model_step/test_dk_900b_2_ix_incomplete_answer.py
+  must_catch:
+  - ask as long as a file is refused
+- name: test_a_first_refusal_of_another_kind_keeps_the_one_repeat
+  target_dir: tests/kernel/integration/build_run/asked_again/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'An incomplete answer and then an undeclared file: two calls.'
+  proves_clause: when the second answer is refused too, whatever the reason, the step stops as today and no third call is made
+  code_file: kernel/graphs/runtime.py
+  convention_test_file: tests/kernel/integration/model_step/test_dk_900b_2_ix_incomplete_answer.py
+  must_catch:
+  - allow one repeat per kind of refusal
+- name: test_a_second_undeclared_file_stops_the_run
+  target_dir: tests/kernel/integration/build_run/asked_again/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'A whole run: a restartable stop with output_rejected that names the file.'
+  proves_clause: when the second answer is refused too, whatever the reason, the step stops as today and no third call is made
+  code_file: kernel/graphs/runtime.py
+  convention_test_file: tests/kernel/integration/model_step/test_dk_900b_2_ix_incomplete_answer.py
+  must_catch:
+  - accept the undeclared file the second time
+- name: test_no_other_refusal_gains_a_second_call
+  target_dir: tests/kernel/integration/build_run/asked_again/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'A test writer outside its folders, a claimed run and an unknown field: one call.'
+  proves_clause: nothing is dropped from an answer, no file becomes allowed by this, and no other refusal is asked for again because
+    of it
+  code_file: kernel/standalone_agent/families/build_checks.py
+  convention_test_file: tests/kernel/integration/model_step/test_dk_900b_2_ix_incomplete_answer.py
+  must_catch:
+  - ask every author again for a refused file
+  - ask again after every refused answer
+- name: test_no_second_call_when_cancelled_or_over_the_allowance
+  target_dir: tests/kernel/integration/build_run/asked_again/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: As the test of the same purpose of DK-900b-2-ix, with a refused file.
+  proves_clause: no second call is made when the run has been cancelled meanwhile or the context with the added message is over the
+    step's allowance
+  code_file: kernel/graphs/runtime.py
+  convention_test_file: tests/kernel/integration/model_step/test_dk_900b_2_ix_incomplete_answer.py
+  must_catch:
+  - drop the cancelled condition
+test_design_authorship:
+  step: python-coder
+  date: '2027-01-01'
+test_design_opened_files:
+- kernel/standalone_agent/families/build_checks.py
+- kernel/graphs/model_step_repeat.py
+- kernel/graphs/runtime.py
+- tests/kernel/integration/model_step/test_dk_900b_2_ix_incomplete_answer.py
+- tests/kernel/integration/build_run/asked_again/test_dk_900b_2_ix_run.py

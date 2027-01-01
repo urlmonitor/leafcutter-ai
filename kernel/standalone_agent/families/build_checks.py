@@ -13,12 +13,15 @@ ARCHITECTURE: Called by kernel.standalone_agent.runner.validate_candidate throug
     plain form, because vitest counts a file as passed whose tests are skipped.
     BO-3500e-3: a page is prose: it is not parsed and need not name the criterion.
     DK-900b-2-ix: a file that lacks something is refused as incomplete, so its step is asked
-    once more; a forbidden path, a claimed run and a disallowed test call are not.
+    once more; a claimed run and a disallowed test call are not.
+    DK-900b-2-xii: so is a coder's answer that names a forbidden or undeclared file; such a
+    file of a test writer or a page author is not.
 """
 
 # criterion: BO-3500e-1
 # criterion: BO-3500e-2
 # criterion: BO-3500e-3
+# criterion: DK-900b-2-xii
 from __future__ import annotations
 
 import ast
@@ -174,30 +177,42 @@ def _names_criterion(text: str, ac: str) -> bool:
     return re.search(pattern, text) is not None
 
 
-def _in_scope(admitted: AdmittedRun, name: str) -> None:
-    """Refuse a proposed path outside this role's write scope."""
+def _out_of_scope(admitted: AdmittedRun, name: str) -> str | None:
+    """Say why a path lies outside this role's write scope; None when it lies inside."""
     case: BuildCase = admitted.detail
     if admitted.profile.writes == "new-tests":
         if name.endswith(".py") is not writes_python(case.producer) or not is_new_test_file(
                 name, designed_folders(case.design)):
-            fail_output_rejected(f"Only designed test files may be proposed, not {name}")
+            return f"Only designed test files may be proposed, not {name}"
         if name not in case.targets and (admitted.workspace / name).exists():
-            fail_output_rejected(f"An existing file outside the targets may not change: {name}")
+            return f"An existing file outside the targets may not change: {name}"
     elif writes_page(case.producer):
         if name not in case.targets:
-            fail_output_rejected(f"Only the declared page may be written, not {name}")
+            return f"Only the declared page may be written, not {name}"
     elif name not in case.targets or is_test_path(name):
-        fail_output_rejected(f"Only the assigned non-test targets may change, not {name}")
+        return f"Only the assigned non-test targets may change, not {name}"
+    return None
 
 
-def _check_path(admitted: AdmittedRun, name: str) -> None:
-    """Check the proposed path as a source file and as the destination it is published to."""
-    if not is_permitted(admitted.workspace, name):
-        fail_output_rejected(f"Forbidden proposal path: {name!r}")
-    destination = (admitted.output_target.relative_to(admitted.workspace) / name).as_posix()
-    if not is_permitted(admitted.workspace, destination):
-        fail_output_rejected(f"Forbidden destination: {destination!r}")
-    _in_scope(admitted, name)
+def _check_paths(admitted: AdmittedRun, names: list[str]) -> None:
+    """Check each proposed path as a source file, then as the destination it is published to.
+
+    A coder's refused files are all named at once and carry content_findings, so the step is
+    asked once more; nothing of the answer is published.
+    """
+    case: BuildCase = admitted.detail
+    faults = [fault for name in names if (fault := (
+        _out_of_scope(admitted, name) if is_permitted(admitted.workspace, name)
+        else f"Forbidden proposal path: {name!r}"))]
+    if faults:
+        if admitted.profile.writes != "targets" or writes_page(case.producer):
+            fail_output_rejected(faults[0])
+        fail_answer_incomplete(faults[0], "\n".join([
+            *faults, f"The only files you may give are: {', '.join(sorted(case.targets))}"]))
+    for name in names:
+        destination = (admitted.output_target.relative_to(admitted.workspace) / name).as_posix()
+        if not is_permitted(admitted.workspace, destination):
+            fail_output_rejected(f"Forbidden destination: {destination!r}")
 
 
 def _web_test_lacks(name: str, text: str, ac: str) -> str | None:
@@ -237,13 +252,14 @@ def _lacks(admitted: AdmittedRun, name: str, text: object) -> str | None:
 def check(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) -> None:
     """Check the whole proposed batch against the role's boundaries before any write.
 
-    Every path is checked before any content, so that an answer that names a forbidden place is
-    never asked for again; all incomplete files are named at once.
+    Every path is checked before any content, so that the reason of an answer that names a
+    forbidden place is that place; all refused or incomplete files are named at once.
 
     Raises:
         OutputRejectedError: On an unobserved run claim, a manifest that disagrees with the
             files, a path or destination outside the role's scope, or content unlinked to the
-            criterion. An answer that only lacks something carries content_findings.
+            criterion. An answer that only lacks something, or a coder's that names a file out
+            of scope, carries content_findings.
     """
     profile, case = admitted.profile, admitted.detail
     payload: dict[str, Any] = dict(candidate.result.output_payload or {})
@@ -252,8 +268,7 @@ def check(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) 
         fail_output_rejected("No run was observed, so no execution evidence may be claimed")
     if sorted(result_files) != sorted(item.filename for item in candidate.proposals):
         fail_output_rejected("The result and the proposed files disagree")
-    for item in candidate.proposals:
-        _check_path(admitted, item.filename)
+    _check_paths(admitted, [item.filename for item in candidate.proposals])
     if profile.needs_supplied_tests and sorted(payload.get("consumed_tests", [])) != sorted(
             case.supplied_tests):
         fail_answer_incomplete(
@@ -283,4 +298,6 @@ def check(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) 
 # - 2026-12-30 [python-coder]: The rules of a page proposal. (#BO-3500e-3)
 # - 2026-12-31 [python-coder]: What an answer lacks is refused as incomplete, after every path
 #   was checked, so the step is asked once more. (#DK-900b-2-ix)
+# - 2027-01-01 [python-coder]: A coder's forbidden or undeclared files are all named and asked
+#   for once more. (#DK-900b-2-xii)
 # ====================================================================

@@ -147,7 +147,7 @@ def test_it_po_enriches_a_stored_record_with_doc_links_and_null_contracts(
     # covers: DK-700a-5-x
     # angle: criterion
     record = real.enriched(ws)
-    record["declared_files"] = [{"path": "config/ac_store_schema.json", "state": "existing"}]
+    record["declared_files"] = [{"path": "scripts/ac_store/new_rule.py", "state": "to_be_created"}]
     code, receipt, calls, _ = real.call(
         deployed, ws, st.ITPO, {"handoff": real.handoff(ws, st.BA, [real.BA_RECORD])},
         checks.reply_text(ws, st.ITPO, (

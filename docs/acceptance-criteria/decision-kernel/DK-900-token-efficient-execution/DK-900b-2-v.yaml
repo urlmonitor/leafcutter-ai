@@ -17,7 +17,7 @@ criteria: |
   Then the same step is asked once more by itself, with the same assignment, model and allowance, and is told what was wrong and where,
   And when the second answer passes, the run goes on with it, and both calls are recorded with their own usage,
   And when the second answer is damaged too, the step stops as before and can be continued by a person, and no third call is made,
-  And an answer that holds no JSON object at all, or that is refused for any other reason, is not asked for again, except as DK-900b-2-vii says for planning authors, and DK-900b-2-ix for incomplete answers of build steps,
+  And an answer that holds no JSON object at all, or that is refused for any other reason, is not asked for again, except as DK-900b-2-vii says for planning authors, DK-900b-2-ix for incomplete answers of build steps, and DK-900b-2-xii for a coder's file that is undeclared or not allowed,
   And no second call is made when the run has been cancelled meanwhile or the context with the added message is over the step's allowance.
 depends_on:
   - DK-900b-2-iv
@@ -96,7 +96,7 @@ test_intent:
     needs_test: true
     reason: An unlimited repeat would spend money without a person knowing.
   - clause: an answer that holds no JSON object at all, or that is refused for any other reason, is not asked for
-      again, except as DK-900b-2-vii says for planning authors, and DK-900b-2-ix for incomplete answers of build steps
+      again, except as DK-900b-2-vii says for planning authors, DK-900b-2-ix for incomplete answers of build steps, and DK-900b-2-xii for a coder's file that is undeclared or not allowed
     needs_test: true
     reason: A prose answer says something a person has to read; other refusals have their own handling.
   - clause: no second call is made when the run has been cancelled meanwhile or the context with the added message
@@ -125,6 +125,10 @@ amended_by:
 - reason: 'Exception added for incomplete answers of build steps, which are asked for once more (DK-900b-2-ix). What this record
     built stays as it is. The user approved the exception on 2026-12-31.'
   date: '2026-12-31'
+  by: orchestrator
+- reason: Exception added for a coder's undeclared or not allowed file, which is asked for once more (DK-900b-2-xii). What
+    this record built stays as it is. The user approved the exception on 2027-01-01.
+  date: '2027-01-01'
   by: orchestrator
 superseded_by: null
 covered_by: []
@@ -215,7 +219,7 @@ test_spec:
       1}) (both raise OutputRejectedError), and an envelope with ''is_error'': True and ''result'': ''boom'' (raises
       ProviderUnavailableError). Each: exactly one process start and one ''failed'' step run.'
     proves_clause: an answer that holds no JSON object at all, or that is refused for any other reason, is not asked
-      for again, except as DK-900b-2-vii says for planning authors, and DK-900b-2-ix for incomplete answers of build steps
+      for again, except as DK-900b-2-vii says for planning authors, DK-900b-2-ix for incomplete answers of build steps, and DK-900b-2-xii for a coder's file that is undeclared or not allowed
     code_file: kernel/standalone_agent/ba/claude.py
     to_be_created: true
     convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py

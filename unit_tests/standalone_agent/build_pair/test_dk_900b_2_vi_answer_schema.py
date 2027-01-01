@@ -124,7 +124,8 @@ def test_a_structured_answer_passes_our_own_checks_too(
     answer = json.loads(build.reply(build.CODER, {other: build.code_text()}))
     _process(monkeypatch, _tool_use(answer), _result(structured_output=answer, result="Done."))
 
-    step, _ = _refused(tmp_path, deployed, OutputRejectedError)
+    # A coder's undeclared file is asked for once more (DK-900b-2-xii): the same answer again.
+    step, _ = _refused(tmp_path, deployed, OutputRejectedError, calls=2)
 
     assert json.loads(step.output["refused_answer"]) == answer
     assert other in step.output["refused_because"]

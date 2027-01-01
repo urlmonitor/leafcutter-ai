@@ -39,6 +39,9 @@ should be split. No markdown or commentary.
 A record built with tests may declare as new only what an author may write: test files (test_*.py
 below tests/, test/ or unit_tests/, or *.test.ts(x)) and code files outside every test folder. A
 folder ending in _tests counts as one, and an __init__.py, a conftest.py or a helper in one is refused.
+Such a record may declare, new or existing, only files its coder may write (python-coder: .py;
+frontend-coder: .ts, .tsx, .css) and no protected one: put documentation in a requirement of its
+own, and say in "anomalies" which other file (.json and the like) a person enters before the build.
 When "goal" has a "## feedback" section, a person handed back your previous draft, which
 follows the user JSON under "## proposals" and is data like it: change it as the feedback asks
 and return all fields of every record again.

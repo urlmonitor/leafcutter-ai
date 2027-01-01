@@ -42,7 +42,6 @@ from kernel.standalone_agent.errors import AdmissionError
 from kernel.standalone_agent.families import build_case, build_demands, profiles
 from kernel.standalone_agent.families.build_paths import (
     is_new_test_file,
-    is_permitted,
     is_test_path,
 )
 from kernel.standalone_agent.schemas import load_schema
@@ -127,8 +126,7 @@ def _targets(workspace: Path, ac_id: str, record: dict[str, Any]) -> tuple[list[
     suffixes = tuple(profiles.PRODUCERS[agent]["suffixes"])
     declared = [str(item.get("path") if isinstance(item, dict) else item)
                 for item in record.get("declared_files") or []]
-    refused = [path for path in declared
-               if not path.endswith(suffixes) or not is_permitted(workspace, path)]
+    refused = [path for path in declared if not build_demands.may_write(workspace, agent, path)]
     sources = [path for path in declared if not is_test_path(path)]
     if refused or not sources:
         raise _refuse("requirement_not_producible", (
