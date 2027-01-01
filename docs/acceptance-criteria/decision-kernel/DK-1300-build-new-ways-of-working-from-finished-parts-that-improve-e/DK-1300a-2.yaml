@@ -1,0 +1,208 @@
+id: DK-1300a-2
+origin_agent: business-analyst
+title: Build run is put together from the test block and behaves as before
+level: L2
+component: decision-kernel
+components:
+- decision_kernel
+status: active
+priority: high
+work_status: todo
+req_status: draft
+readiness: approved
+created: '2026-12-31'
+implemented_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given the test block exists with its own written input and output, and
+  the build run is put together from it, with one requirement that has tests and one
+  requirement for a documentation page that has no tests,
+
+  When both runs are driven to the end, and separately a build run that was started
+  before the change is continued after the change,
+
+  Then the steps run in the same order as before the change,
+
+  And the number of model calls, returns and questions is the same as before the change,
+
+  And each step leaves the same records as before the change,
+
+  And the runs page shows the same view as before the change,
+
+  And the documentation page run still finishes without the test block asking for
+  tests,
+
+  And the continue of the run started before the change is refused,
+
+  And the refusal states the reason, as it does today for a changed flow,
+
+  And no file in the workspace of that run is changed,
+
+  And no model call is made for that run.'
+depends_on:
+- DK-1300a
+- DK-1300a-1
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: the steps run in the same order as before the change
+  needs_test: true
+  reason: A new test shows the build run's test steps now run inside the block in the same order, which
+    fails before the change.
+- clause: the number of model calls, returns and questions is the same as before the change
+  needs_test: false
+  reason: The existing tests under tests/kernel/integration/build_run/ cover it and must stay green unchanged;
+    a new test would be green from the start.
+- clause: each step leaves the same records as before the change
+  needs_test: false
+  reason: The existing tests under tests/kernel/integration/build_run/ cover it and must stay green unchanged;
+    a new test would be green from the start.
+- clause: the runs page shows the same view as before the change
+  needs_test: false
+  reason: The existing tests under tests/kernel/integration/build_run/ cover it and must stay green unchanged;
+    a new test would be green from the start.
+- clause: the documentation page run still finishes without the test block asking for tests
+  needs_test: false
+  reason: The existing documentation-page tests under tests/kernel/integration/build_run/ cover it and
+    must stay green unchanged; a new test would be green from the start.
+- clause: the continue of the run started before the change is refused
+  needs_test: true
+  reason: A new test shows that even a change only inside the block makes the continue be refused, which
+    fails before the change.
+- clause: the refusal states the reason, as it does today for a changed flow
+  needs_test: false
+  reason: The existing changed-flow refusal tests under tests/kernel/integration/build_run/ cover it and
+    must stay green unchanged; a new test would be green from the start.
+- clause: no file in the workspace of that run is changed
+  needs_test: false
+  reason: The existing refusal tests under tests/kernel/integration/build_run/ cover it and must stay
+    green unchanged; a new test would be green from the start.
+- clause: no model call is made for that run
+  needs_test: false
+  reason: The existing refusal tests under tests/kernel/integration/build_run/ cover it and must stay
+    green unchanged; a new test would be green from the start.
+notes: 'Repairs or overlaps: DK-1300a, DK-1300.'
+declared_files:
+- path: kernel/graphs/build_run/graph.py
+  state: existing
+- path: kernel/graphs/build_run/state.py
+  state: existing
+- path: kernel/graphs/build_run/author_steps.py
+  state: existing
+- path: kernel/graphs/build_run/gate_steps.py
+  state: existing
+- path: kernel/graphs/build_run/answer.py
+  state: existing
+- path: kernel/graphs/build_run/drive.py
+  state: existing
+- path: kernel/graphs/routes.py
+  state: existing
+it_requirements:
+- This requirement is built only after DK-1300a-1, because it composes the test block that one delivers.
+- The build run must compose the test block and keep step order, model call count, returns, questions,
+  per-step records and the runs page view identical to before the change.
+- The route fingerprint (route_fingerprint in kernel/graphs/routes.py) must count the steps and transitions
+  inside the test block as well as those of the outer flow, so that a change inside the block makes a
+  run started earlier be refused on continue instead of silently running on.
+- A run started before the change must be refused on continue with a stated reason through the existing
+  changed-flow refusal, without any workspace change or model call.
+- The documentation-page route without tests must keep finishing without the block asking for tests.
+- Existing tests under tests/kernel/integration/build_run/ may be adapted only where they name the location
+  of a moved function, never in what they check, and must stay green.
+test_spec:
+- name: test_build_run_steps_run_in_same_order_inside_the_block
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A build run is driven to the end; the recorded step order matches the ORDER list and the
+    test writer and red gate steps run inside the test block graph.
+  proves_clause: the steps run in the same order as before the change
+  code_file: kernel/graphs/build_run/graph.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_build_run_is_reachable_through_start_build_run
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: start_build_run on a real workspace reaches waiting_host and records the steps in order.
+  proves_clause: the steps run in the same order as before the change
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_change_inside_the_block_makes_continue_be_refused
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A run waits at a gate; a step is added inside the test block graph; route_fingerprint differs
+    and the continue is refused with a reason.
+  proves_clause: the continue of the run started before the change is refused
+  code_file: kernel/graphs/routes.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900f_answer_refusals.py
+test_design_opened_files:
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/routes.py
+- tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- tests/kernel/integration/build_run/answer/test_dk_900f_answer_refusals.py
+test_design_authorship:
+  step: test-designer
+  date: '2027-01-01'
+file_findings:
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It builds the one graph with all steps and edges that the blocks replace.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds BuildState the composed run keeps sharing.
+  decision: null
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the test writer step that moves into the block.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the red gate steps that move into the block.
+  decision: null
+- file: kernel/graphs/build_run/answer.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the answer entry that reaches the waiting node.
+  decision: null
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It starts, drives and continues the compiled graph.
+  decision: null
+- file: kernel/graphs/routes.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: route_fingerprint hashes graph.nodes and edges, the place to count the block's steps.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/routes.py

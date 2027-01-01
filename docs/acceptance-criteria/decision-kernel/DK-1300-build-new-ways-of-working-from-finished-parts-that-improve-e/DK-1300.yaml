@@ -1,0 +1,32 @@
+id: DK-1300
+title: "Build new ways of working from finished parts that improve everywhere at once"
+component: decision-kernel
+components: [decision_kernel]
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+criteria: |
+  Put a new way of working together from finished parts, not from scratch.
+
+  Each kind of work Leafcutter does for you, such as writing tests or writing
+  code, becomes one finished part with its own checks, retries and questions to
+  you. A new way of working, for example a short quick fix, is assembled from
+  these parts instead of rebuilding the same steps. When a part gets better, every
+  way of working that uses it gets better at once, and what you see and answer
+  stays the same.
+depends_on: [DK-900]
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-31
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
+superseded_by: null
+covered_by: [DK-1300a]
+implemented_by: []
