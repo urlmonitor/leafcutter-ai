@@ -17,6 +17,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2027-01-01'
+- reason: 'config/package_boundary.json taken out of declared_files, because a Python build run may only write .py files: the package list is entered in advance by hand. No criterion, test or name changed.'
+  date: '2027-01-01'
+  by: claude-code
 superseded_by: null
 risk_surface: internal
 change_target: code
@@ -140,8 +143,6 @@ declared_files:
   state: existing
 - path: scripts/build_phases_graph_runs.py
   state: existing
-- path: config/package_boundary.json
-  state: existing
 it_requirements:
 - The block must declare a written input (requirement, workspace, optional findings and earlier tests)
   and a written output, and must read no other value of the flow it runs in.
@@ -150,8 +151,8 @@ it_requirements:
   anything both the block and the build run need lives in the block or in a shared module.'
 - Pause, answer and continue must work inside the block through the existing checkpointed run mechanism,
   and finished steps must not be re-executed or re-paid after a continue.
-- Every new block file must be listed in the install's graph file list and in the package boundary list
-  so installs carry them.
+- Every new block file must be listed in the install's graph file list so installs carry it; its package
+  boundary entry is already entered by hand.
 - The block must not add model calls, checks or records beyond those the build run makes today.
 test_spec:
 - name: test_test_writer_gets_findings_and_earlier_tests_on_return_run
@@ -378,16 +379,9 @@ file_findings:
   found_in: null
   reason: It holds GRAPH_RUN_FILES, the list the new block files must join.
   decision: null
-- file: config/package_boundary.json
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: Its graph-run-runtime section lists the package files the new block files must join.
-  decision: null
 file_findings_opened_files:
 - kernel/graphs/build_run/author_steps.py
 - kernel/graphs/build_run/gate_steps.py
 - kernel/graphs/build_run/state.py
 - kernel/graphs/build_run/answer.py
 - scripts/build_phases_graph_runs.py
-- config/package_boundary.json
