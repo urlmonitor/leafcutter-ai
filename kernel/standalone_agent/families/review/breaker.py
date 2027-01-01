@@ -3,12 +3,14 @@ MODULE: kernel.standalone_agent.families.review.breaker
 GOAL: The test-breaker: what it is sent, what its reply must satisfy and the offline stand-in.
 BUSINESS CONTEXT: DK-700a-5 / TQ-500g-1-iv. Every named wrong version gets exactly one answer
     and every replacement passes the writer's own checks. One bad entry refuses the whole
-    reply. No test file is ever sent.
+    reply. No test file is ever sent. DK-900b-1-xvi: a wrong version asked for again is sent
+    with the alteration planted before and the words that the tests passed with it.
 ARCHITECTURE: One gather / check / stand-in set, listed in family.STAGES. The reply is checked
     by wrong_version_check.py, a separate process that runs the installed writer modules of
     scripts/build_orchestration.
 """
 
+# criterion: DK-900b-1-xvi
 from __future__ import annotations
 
 from pathlib import Path
@@ -26,6 +28,11 @@ the supplied file text so that it occurs exactly once, and change only files lis
 name. A name whose file is not supplied is could_not_prepare. Your role describes one bare
 object as the reply: that object goes under "output", and "contents" is empty.
 """
+#: Said to the preparer about a name it prepared before.
+PREVIOUS_NOTICE = (
+    "For the names in previous_alterations you prepared the alteration shown before, and the "
+    "tests passed with it: they did not notice it. Do not plant the same thing again; prepare "
+    "a different alteration that changes what the checked program does.")
 #: The writer's spellings of "the fix undone": such a name needs no entry.
 ALIASES = frozenset({"revert the fix", "the fix undone"})
 _WRITER = "scripts/build_orchestration"
@@ -65,6 +72,16 @@ def _scope(wrong_versions: object) -> dict[str, list[str]]:
     return scope
 
 
+def _previous(wrong_versions: list[Any]) -> dict[str, list[dict[str, Any]]]:
+    """The alteration planted before, by name, for the entries that carry one."""
+    found: dict[str, list[dict[str, Any]]] = {}
+    for item in wrong_versions:
+        before = item.get("previous_alteration") if isinstance(item, dict) else None
+        if isinstance(before, list) and before:
+            found[item["name"]] = before
+    return found
+
+
 def _contents(gathering: Gathering, paths: list[str]) -> tuple[dict[str, str], list[str]]:
     """The text of each in-scope file, and the ones not supplied (test, absent or not text)."""
     files: dict[str, str] = {}
@@ -95,6 +112,10 @@ def gather_breaker(gathering: Gathering) -> PlanningCase:
     files, withheld = _contents(
         gathering, list(dict.fromkeys(path for paths in scope.values() for path in paths)))
     evidence = {**inputs, "files": files, "files_not_supplied": withheld}
+    previous = _previous(inputs["wrong_versions"])
+    if previous:
+        evidence["previous_alterations"] = previous
+        evidence["previous_alteration_notice"] = PREVIOUS_NOTICE
     facts = {"work_key": work_key, "scope": scope, "workspace": gathering.sources.workspace}
     return PlanningCase(evidence, facts)
 
@@ -135,4 +156,6 @@ def stand_in_breaker(case: PlanningCase) -> dict[str, Any]:
 # ====================================================================
 # - 2026-12-28 [python-coder]: The note says where the role's reply object goes. (#DK-900b-2-vi)
 # - 2026-12-25 [python-coder]: New module. (#DK-700a-5)
+# - 2027-01-01 [python-coder]: The preparer is told the earlier alteration and that the tests
+#   passed with it. (#DK-900b-1-xvi)
 # ====================================================================

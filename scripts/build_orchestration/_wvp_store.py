@@ -8,6 +8,8 @@ BUSINESS CONTEXT: TQ-500g-1-xi (ADR-081). Once a named wrong version is prepared
     replacements (path, old text, new text) are kept: never an altered copy, never the
     preparer's raw reply. Pins are private to the workspace (inside the git directory, never
     committed) and are keyed by work key and then by the shared name normaliser.
+    DK-900b-1-xvi: the build run may clear a pin it prepared itself; its reset marker alone
+    carries ``triggered_by``. A marker without it is the operator's.
 ARCHITECTURE: One location rule (``pin_path``): ``<git-dir>/leafcutter/pins/<work-key>.json``,
     outside ``leafcutter/work/<work-key>/`` so nothing that clears the work folder reaches
     it. One identity function (``alteration_id``). Writes are atomic (``atomic_write_bytes``)
@@ -15,6 +17,7 @@ ARCHITECTURE: One location rule (``pin_path``): ``<git-dir>/leafcutter/pins/<wor
     when every verdict row of that name is caught or survived. Logging goes to stderr only.
 """
 
+# criterion: DK-900b-1-xvi
 from __future__ import annotations
 
 import hashlib
@@ -28,9 +31,12 @@ from _wvr_scope import UNDONE_NAME, norm_name, wrong_version_key
 
 _LOG = logging.getLogger("wrong_version_writer")
 PIN_KEYS = ("name", "replacements", "alteration_id", "failed_check", "reset", "cleared_alteration_id")
+OPERATOR = "operator"
+BUILD_RUN = "build-run"
 PINNED = "pinned"
 NOT_PINNED = "prepared: not pinned"
 RE_PREPARED = "re-prepared"
+RUN_RESET_SOURCE = f"{RE_PREPARED}: pin reset by the build run"
 RESET_SOURCE = f"{RE_PREPARED}: pin reset by the operator"
 CHANGES_NOTHING = "changes nothing"
 DID_NOT_LOAD = "did not load"
@@ -296,14 +302,15 @@ def run_pin(work_key: str, manifest_path: str, test_root: Path, verdict_text: st
         return {"pinned": [], "kept": [], "error": str(exc)}, 1
 
 
-def _marker(pin: dict) -> dict:
-    """The reset marker left in place of *pin*, in the fixed key order."""
+def _marker(pin: dict, trigger: str = OPERATOR) -> dict:
+    """The reset marker left in place of *pin*, in the fixed key order; the build run's names it."""
     cleared = pin.get("alteration_id") or alteration_id(pin["replacements"])
-    return dict(zip(PIN_KEYS, (pin["name"], [], None, None, True, cleared), strict=True))
+    marker: dict = dict(zip(PIN_KEYS, (pin["name"], [], None, None, True, cleared), strict=True))
+    return marker if trigger == OPERATOR else {**marker, "triggered_by": trigger}
 
 
-def reset(git_directory: Path, work_key: str, name: str | None) -> dict:
-    """The operator's reset: leave a reset marker in place of one name's pin, or of every pin of the work.
+def reset(git_directory: Path, work_key: str, name: str | None, trigger: str = OPERATOR) -> dict:
+    """Leave a reset marker in place of one name's pin, or of every pin of the work.
 
     Only the pin file of *work_key* is rewritten (atomically), and only when a pin was cleared. A name
     the work holds no usable pin for (or only a marker) clears nothing and is listed under ``not_pinned``.
@@ -312,6 +319,7 @@ def reset(git_directory: Path, work_key: str, name: str | None) -> dict:
         git_directory: The absolute git directory.
         work_key: The work key (one plain path segment).
         name: The name to clear (trim and case-fold, like the plan's lookup), or ``None`` for every pin.
+        trigger: Who triggered the clearing: ``operator`` (default) or ``build-run``.
 
     Returns:
         ``{work_key, cleared: [{name, alteration_id}], not_pinned: [name], error: None}``.
@@ -325,17 +333,17 @@ def reset(git_directory: Path, work_key: str, name: str | None) -> dict:
     stored = parse(read_bytes(git_directory, work_key))
     keys = [k for k, p in stored.items() if usable(p)] if name is None else [norm_name(name)]
     hits = [k for k in keys if usable(stored.get(k))]
-    markers = {k: _marker(stored[k]) for k in hits}
+    markers = {k: _marker(stored[k], trigger) for k in hits}
     if markers:
         _write(git_directory, work_key, {**stored, **markers})
     return {"work_key": work_key, "cleared": [{"name": m["name"], "alteration_id": m["cleared_alteration_id"]} for m in markers.values()],
             "not_pinned": [name] if name is not None and not hits else [], "error": None}
 
 
-def run_reset(work_key: str, name: str | None, test_root: Path) -> tuple[dict, int]:
+def run_reset(work_key: str, name: str | None, test_root: Path, trigger: str = OPERATOR) -> tuple[dict, int]:
     """Run the reset step: return ``(payload, exit code)``; exit 1 only when the step could not run."""
     try:
-        return reset(git_dir(test_root), work_key, name), 0
+        return reset(git_dir(test_root), work_key, name, trigger), 0
     except PinError as exc:
         return {"work_key": work_key, "cleared": [], "not_pinned": [], "error": str(exc)}, 1
 
@@ -349,3 +357,4 @@ def run_reset(work_key: str, name: str | None, test_root: Path) -> tuple[dict, i
 # - 2026-10-25 22:00 [python-coder]: A pin the run could not use gets failed_check {check, files_sha256}; a passing
 #   re-preparation replaces the pin. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-081)
 # - 2026-10-26 09:00 [python-coder]: Added reset/run_reset: the operator command leaves a reset marker in place of a pin, touching only that work's pin file. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/07) (ADR-081)
+# - 2027-01-01 [python-coder]: A reset marker left by the build run names it; the operator's marker and the answer are unchanged. (#DK-900b-1-xvi)

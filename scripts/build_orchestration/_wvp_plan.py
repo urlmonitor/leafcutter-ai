@@ -28,7 +28,20 @@ from pathlib import Path
 
 import _wvr_gate as gate_mod
 from _wvp_checks import NOT_IN_SCOPE, Item, Verdict, check_candidates
-from _wvp_store import NOT_PINNED, PINNED, RE_PREPARED, RESET_SOURCE, PinError, alteration_id, known_failure, parse, read_bytes, usable
+from _wvp_store import (
+    BUILD_RUN,
+    NOT_PINNED,
+    PINNED,
+    RE_PREPARED,
+    RESET_SOURCE,
+    RUN_RESET_SOURCE,
+    PinError,
+    alteration_id,
+    known_failure,
+    parse,
+    read_bytes,
+    usable,
+)
 from _wvr_scope import OwedName, ScopedTest, declared_text, norm_name
 
 _LOG = logging.getLogger("wrong_version_writer")
@@ -70,8 +83,10 @@ class Decision:
 def _pin_decision(item: OwedName, pins: dict[str, dict], verdict: Verdict | None) -> Decision:
     """The decision of a name without a declaration: its checked pin, or the preparer (TQ-500g-1-xi, -xiii)."""
     if verdict is None:
-        marked = isinstance(pins.get(norm_name(item.name)), dict) and pins[norm_name(item.name)].get("reset") is True
-        return Decision(item.name, RESET_SOURCE if marked else NOT_PINNED)
+        pin = pins.get(norm_name(item.name))
+        if not isinstance(pin, dict) or pin.get("reset") is not True:
+            return Decision(item.name, NOT_PINNED)
+        return Decision(item.name, RUN_RESET_SOURCE if pin.get("triggered_by") == BUILD_RUN else RESET_SOURCE)
     if verdict.reason:
         return Decision(item.name, f"{RE_PREPARED}: {verdict.reason}", f"the pinned replacement failed a check: {verdict.detail}")
     repls = [dict(r) for r in pins[norm_name(item.name)]["replacements"]]
@@ -200,4 +215,5 @@ def plan_for_write(work_dir: Path, git_directory: Path, work_key: str, owed: lis
 # - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-081)
 # - 2026-10-25 22:00 [python-coder]: decide() runs the five checks on every pin; a failing pin becomes "re-prepared: <check>". (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-081)
 # - 2026-10-26 09:00 [python-coder]: A reset marker is decided as "re-prepared: pin reset by the operator", not "prepared: not pinned". (#EPIC-OnceANamedWrongVersionIsPreparedAnd/07) (ADR-081)
+# - 2027-01-01 [python-coder]: A marker the build run left is named as such, not as the operator's reset. (#DK-900b-1-xvi)
 # - 2026-10-30 12:00 [python-coder]: Precedence declared > pinned > prepared: a name with a declaration is checked like a pin and is never sent to the preparer, never reads its pin; a failing one is refused (unfinished). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-082)

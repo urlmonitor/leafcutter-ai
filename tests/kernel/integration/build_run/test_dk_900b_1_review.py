@@ -180,7 +180,7 @@ def test_a_surviving_wrong_version_redrafts_the_code_once_and_then_asks(
         project, monkeypatch):
     # covers: DK-900b-1
     # angle: failure
-    """The survivor stays pinned to the work, so it is replayed and not bought again."""
+    """The survivor stays pinned and is replayed; DK-900b-1-xvi buys it again once."""
     sup.scenario(project, monkeypatch)
     _surviving_versions(monkeypatch, 99)
 
@@ -190,7 +190,7 @@ def test_a_surviving_wrong_version_redrafts_the_code_once_and_then_asks(
     assert waiting.gate.gate_id == WRONG_GATE
     roles = _roles(project)  # DK-900b-1-vii: the tests go back three times, the coder is not asked
     assert [roles.count(role) for role in ("test-writer", "python-coder", "test-breaker")] == [
-        4, 1, 1]
+        4, 1, 2]
     assert "survivors" in [c for c in project.calls if c["role"] == "test-writer"][1]["goal"]
 
 

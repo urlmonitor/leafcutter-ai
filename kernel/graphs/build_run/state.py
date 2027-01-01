@@ -11,6 +11,7 @@ ARCHITECTURE: The state holds plain JSON values only. requirement, red_gate_answ
 """
 
 # criterion: DK-900b-1-v
+# criterion: DK-900b-1-xvi
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -80,6 +81,10 @@ class BuildState(TypedDict, total=False):
     review_attempt: int
     wrong_version_reply: dict[str, Any] | None
     wrong_version_attempt: int
+    #: DK-900b-1-xvi, per folded wrong-version name: the alteration that went unnoticed with
+    #: the test drafts it did so under, and of one prepared again both alterations.
+    unnoticed: dict[str, dict[str, Any]]
+    re_prepared: dict[str, Any]
     #: The opened pull request (merge watch); pr_head is the run's commit in it, for the merge
     #: question (BO-4600i-1-vii).
     pr_number: int
@@ -123,4 +128,5 @@ class RunEnv:
 # - 2026-12-29 [python-coder]: State of the test redraft. (#DK-900b-1-iii)
 # - 2026-12-29 [python-coder]: Count of the returns of the tests. (#DK-900b-1-v)
 # - 2026-12-30 [python-coder]: What a page run leaves out. (#BO-3500e-3)
+# - 2027-01-01 [python-coder]: State of the re-preparation of a wrong version. (#DK-900b-1-xvi)
 # ====================================================================

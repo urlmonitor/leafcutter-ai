@@ -1,10 +1,10 @@
 ---
 title: "Reference: Wrong-Version Pins"
-description: "Lookup for the wrong-version pin store: when a name goes back to the preparer, the checks every pin passes before it is used, what each verdict row names, the kept manifests, and how an operator clears a pin."
+description: "Lookup for the wrong-version pin store: when a name goes back to the preparer, the checks every pin passes before it is used, what each verdict row names, the kept manifests, and how a pin is cleared."
 type: reference
 status: active
 created: 2026-10-29
-last_updated: 2026-10-29
+last_updated: 2027-01-01
 components:
   - testing_quality
   - build_orchestration
@@ -40,7 +40,7 @@ owed name is rebuilt from its pin and its decision reads `pinned`:
   never matched to a pin by entry position or similarity.
 - **The row and the manifest carry the name as the requirement now spells it**, not as the pin
   stored it.
-- **A pin no run owes any more is left in the store untouched.** Nothing but the operator's reset
+- **A pin no run owes any more is left in the store untouched.** Nothing but the reset command
   removes a pin.
 - **A pin with several replacements** is judged in order, each against the result of the one
   before.
@@ -96,7 +96,7 @@ never falls back to `history/`.
 ## Clearing a pin (TQ-500g-1-xvi)
 
 ```
-python scripts/build_orchestration/wrong_version_writer.py reset --work-key <key> [--name "<must_catch name>"] --test-root <root>
+python scripts/build_orchestration/wrong_version_writer.py reset --work-key <key> [--name "<must_catch name>"] [--trigger operator|build-run] --test-root <root>
 ```
 
 - **With `--name`**, only that name's pin of that work is cleared, matched by trim and case-fold
@@ -105,14 +105,35 @@ python scripts/build_orchestration/wrong_version_writer.py reset --work-key <key
   written atomically. Only `<git-dir>/leafcutter/pins/<work-key>.json` of the named work changes:
   no other work's pins, no kept manifests, current manifest, copies or working tree.
 - **The next plan sends the name to the preparer** with the decision
-  `re-prepared: pin reset by the operator`; a re-preparation that passes every check replaces the
+  `re-prepared: pin reset by the operator` (`... by the build run` after a build run's reset); a re-preparation that passes every check replaces the
   marker.
 - **Output:** one JSON object `{work_key, cleared: [{name, alteration_id}], not_pinned: [name], error}`.
   A name the work holds no pin for clears nothing and is listed under `not_pinned`. Exit 0 whenever
   the step ran; exit 1 when the work key, git directory or pin file cannot be used.
-- **Nothing else clears a pin:** not list, write, pin or finish, not `wrong_version_runner.py
+- **Nothing else clears a pin**, with the one exception below: not list, write, pin or finish, not `wrong_version_runner.py
   recover` or the put-back after a cut-short run, not a new or resumed workflow, not a code change.
   A reset made while a gate run of the same work is in progress takes effect from the next run.
+
+### The one exception: a build run (DK-900b-1-xvi)
+
+The Python build run may clear one stored wrong version itself, with `reset --name` and
+`--trigger build-run` (the default is `operator`). All of these must hold:
+
+- The preparer prepared that replacement in this run. A declared replacement, a pin from another
+  run and a pin someone else put there are never cleared.
+- No test noticed this same alteration at two checks under different drafts of the tests, and the
+  run is about to give the tests back to the test writer. Another alteration of the same name
+  starts the count again.
+- The run has not cleared this wrong version before. The limit is one per wrong version and run,
+  also after the run is continued.
+
+The marker of such a reset also holds `triggered_by: build-run`; the operator's marker and the
+command's output are unchanged. The run then asks the preparer again, tells it for that name the
+earlier alteration and that the tests passed with it, and checks the new one as usual. A further
+name without a stored form at that moment is asked for in the same reply. If the
+reset or the preparation fails, the run stops, the name does not count as noticed, and a continued
+run takes up the same step. A question about a wrong version prepared this way shows both
+alterations.
 
 ## Declared replacements (TQ-500g-1-xvii)
 
