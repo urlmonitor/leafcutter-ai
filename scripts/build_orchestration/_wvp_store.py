@@ -305,7 +305,7 @@ def run_pin(work_key: str, manifest_path: str, test_root: Path, verdict_text: st
 def _marker(pin: dict, trigger: str = OPERATOR) -> dict:
     """The reset marker left in place of *pin*, in the fixed key order; the build run's names it."""
     cleared = pin.get("alteration_id") or alteration_id(pin["replacements"])
-    marker = dict(zip(PIN_KEYS, (pin["name"], [], None, None, True, cleared), strict=True))
+    marker: dict = dict(zip(PIN_KEYS, (pin["name"], [], None, None, True, cleared), strict=True))
     return marker if trigger == OPERATOR else {**marker, "triggered_by": trigger}
 
 
