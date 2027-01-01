@@ -164,7 +164,7 @@ def test_a_survivor_the_tests_never_catch_asks_after_three_returns_of_any_kind(
 
     assert roles.count("test-writer") == 4
     assert roles.count("python-coder") == 1
-    assert roles.count("test-breaker") == 1
+    assert roles.count("test-breaker") == 2  # DK-900b-1-xvi: prepared again once
 
 
 def test_a_return_for_a_survivor_keeps_the_coders_own_redraft(install, tmp_path_factory):

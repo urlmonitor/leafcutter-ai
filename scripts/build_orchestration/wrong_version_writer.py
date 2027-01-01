@@ -18,14 +18,15 @@ ARCHITECTURE: Public module with its own CLI (flags only; the runner's CLI is un
     to be prepared and ``reply_file``
     names a new, empty reply file for this round (``_wvg_rounds``; ``null`` otherwise). ``write`` exits 0 when the manifest was written and 1 when the step stopped. ``pin
     --work-key <key> --manifest <path> --test-root <path>`` (runner JSON on stdin) prints ``{pinned, kept,
-    error}`` and exits 1 when the pins could not be saved. ``reset --work-key <key> [--name <n>] --test-root <path>``
-    (TQ-500g-1-xvi) prints ``{work_key, cleared, not_pinned, error}``, leaves a reset marker for each cleared pin and
-    exits 1 only when the step could not run. Logging goes to stderr only. Never uses git stash.
+    error}`` and exits 1 when the pins could not be saved. ``reset --work-key <key> [--name <n>] [--trigger operator|build-run] --test-root <path>``
+    (TQ-500g-1-xvi, DK-900b-1-xvi) prints ``{work_key, cleared, not_pinned, error}``, leaves a reset marker for each cleared pin (one the build run
+    triggered names it) and exits 1 only when the step could not run. Logging goes to stderr only. Never uses git stash.
     Test runs of ``write`` and ``list --work-key`` report progress on stderr as the preparation step
     (``_wvg_progress``, TQ-500g-1-xxv); ``write`` leaves its start and end lines to the gate. A throwaway copy
     that could not be removed adds ``copy_not_removed`` (its paths) to any answer and changes nothing else.
 """
 
+# criterion: DK-900b-1-xvi
 from __future__ import annotations
 
 import argparse
@@ -39,7 +40,7 @@ from pathlib import Path
 import _wvg_progress as progress
 import _wvr_copy as copy_mod
 from _wvg_rounds import new_reply_file
-from _wvp_store import PinError, run_pin, run_reset
+from _wvp_store import BUILD_RUN, OPERATOR, PinError, run_pin, run_reset
 from _wvw_list import Derived, derive_owed, keyed_decisions, list_payload
 from _wvw_write import run_write
 
@@ -66,9 +67,11 @@ def _parser() -> argparse.ArgumentParser:
     pin.add_argument("--work-key", required=True)
     pin.add_argument("--manifest", required=True)
     pin.add_argument("--test-root", required=True)
-    rst = sub.add_parser("reset", help="Clear one work's pins, all of them or one name's (operator command)")
+    rst = sub.add_parser("reset", help="Clear one work's pins, all of them or one name's")
     rst.add_argument("--work-key", required=True)
     rst.add_argument("--name", default=None, help="the name to clear (default: every pin of the work)")
+    rst.add_argument("--trigger", choices=(OPERATOR, BUILD_RUN), default=OPERATOR,
+                     help="who triggered the clearing (default: the operator)")
     rst.add_argument("--test-root", required=True)
     return parser
 
@@ -142,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "pin":
             payload, code = _guarded(lambda: _run_pin(args), "pin")
         elif args.command == "reset":
-            payload, code = _guarded(lambda: run_reset(args.work_key, args.name, Path(args.test_root)), "reset", args.work_key)
+            payload, code = _guarded(lambda: run_reset(args.work_key, args.name, Path(args.test_root), args.trigger), "reset", args.work_key)
         else:
             payload, code = _guarded(lambda: _run_write(args), "write")
     if copy_mod.stuck_copies():
@@ -163,3 +166,4 @@ if __name__ == "__main__":
 # - 2026-12-24 [python-coder]: write and list --work-key run their tests inside the preparation step. (#fast-lane/TQ-500g-1-xxv)
 # - 2026-12-24 14:25 [python-coder]: list --work-key names a new, empty reply file for each round. (#fast-lane/TQ-500g-1-xxii)
 # - 2026-12-25 [python-coder]: Every answer names a throwaway copy that could not be removed. (#fast-lane/TQ-500g-1-xxvii)
+# - 2027-01-01 [python-coder]: reset takes --trigger (operator or build-run). (#DK-900b-1-xvi)

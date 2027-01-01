@@ -6,7 +6,11 @@ BUSINESS CONTEXT: DK-900b-1. Routine steps cost nothing and use the fast lane's 
 ARCHITECTURE: claim, emit_entry and mark_done (done_mark.rehearsal) run on a copy in the run's
     own folder; the run then writes the result through its ledger, so a killed process leaves no
     file it cannot recognise. The knowledge and wrong-version scripts need the workspace itself.
+    DK-900b-1-xvi: the wrong-version check has re_preparation clear and prepare again a version
+    that went unnoticed twice, and checks again, before it gives the tests back.
 """
+
+# criterion: DK-900b-1-xvi
 
 from __future__ import annotations
 
@@ -15,7 +19,13 @@ from pathlib import Path
 from typing import Any
 
 from kernel.graphs import runtime
-from kernel.graphs.build_run import author_steps, gate_steps, preflight, scripts
+from kernel.graphs.build_run import (
+    author_steps,
+    gate_steps,
+    preflight,
+    re_preparation,
+    scripts,
+)
 from kernel.graphs.build_run.done_mark import rehearsal
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import AC_ROOT, WRONG_CHECK, BuildState, RunEnv
@@ -149,22 +159,12 @@ def _reply(env: RunEnv, state: BuildState) -> tuple[int, Any]:
     return attempt, author_steps.prepare(env, state, attempt)
 
 
-def wrong_version_check(env: RunEnv, state: BuildState) -> dict[str, Any]:
-    """Code step: the named tests must fail on each prepared wrong version."""
+def _checked(
+    env: RunEnv, state: BuildState, attempt: int, reply: Any,
+) -> tuple[str, dict[str, Any], bool, list[Any]]:
+    """One run of the wrong-version gate: what it said, its answer, passed and the survivors."""
     node = WRONG_CHECK
-    number = state.get("check_runs", 0) + 1
-    if runtime.completed_step(env.store, env.run_id, node, number) is not None:
-        return {"check_runs": number, **gate_steps.gate_result(state, node, True, {})}
     root = Path(state["workspace"])
-    recover = scripts.call(env, node, scripts.WV_RUNNER, ["recover", "--test-root", str(root)],
-                           cwd=root)
-    if recover.exit_code != 0:
-        raise StageStop(node, kind="step_answer", code="wrong_version_recover_failed",
-                        remedy=f"an interrupted wrong-version run was not undone: "
-                               f"{scripts.said(recover)}")
-    ledger = _ledger(env, state)
-    ledger.verify(node)
-    attempt, reply = _reply(env, state)
     done = scripts.call(env, node, scripts.WV_GATE, [
         "finish", "--work-key", state["ac_id"], "--reply", "-", "--ac-ids", state["ac_id"],
         "--ac-root", str(root / AC_ROOT), "--test-root", str(root), "--base-ref", "HEAD"],
@@ -176,15 +176,51 @@ def wrong_version_check(env: RunEnv, state: BuildState) -> dict[str, Any]:
         runtime.record_step(env.store, env.run_id, author_steps.REJECTED, "code",
                             outcome="failed", attempt=attempt, output=answer)
         survivors = []
+    return done.stdout, answer, passed, survivors
+
+
+def wrong_version_check(env: RunEnv, state: BuildState) -> dict[str, Any]:
+    """Code step: the named tests must fail on each prepared wrong version."""
+    node = WRONG_CHECK
+    number = state.get("check_runs", 0) + 1
+    if runtime.completed_step(env.store, env.run_id, node, number) is not None:
+        return {"check_runs": number, **re_preparation.settled(env, state, None, {}),
+                **gate_steps.gate_result(state, node, True, {})}
+    root = Path(state["workspace"])
+    recover = scripts.call(env, node, scripts.WV_RUNNER, ["recover", "--test-root", str(root)],
+                           cwd=root)
+    if recover.exit_code != 0:
+        raise StageStop(node, kind="step_answer", code="wrong_version_recover_failed",
+                        remedy=f"an interrupted wrong-version run was not undone: "
+                               f"{scripts.said(recover)}")
+    ledger = _ledger(env, state)
+    ledger.verify(node)
+    plan = re_preparation.interrupted(env, number)
+    if plan is None:  # otherwise the first check already ran and its names are recorded
+        attempt, reply = _reply(env, state)
+        said, answer, passed, survivors = _checked(env, state, attempt, reply)
+        if survivors:
+            goes_back = gate_steps.gate_result(state, node, False, {})["gate_redraft"]
+            plan = re_preparation.due(env, state, number, answer, goes_back)
+    else:
+        reply = state.get("wrong_version_reply")
+    checked: dict[str, Any] = {}
+    if plan:
+        attempt, reply = re_preparation.prepare_again(env, state, number, plan, reply)
+        said, answer, passed, survivors = _checked(env, state, attempt, reply)
+        if not passed and not survivors:
+            raise re_preparation.failed(plan, said)
+        checked = {"wrong_version_reply": reply, "wrong_version_attempt": attempt}
     if not passed and not survivors:
         raise StageStop(node, kind="output_rejected", code="wrong_version_gate_failed",
-                        step_answer=done.stdout, remedy=(
+                        step_answer=said, remedy=(
                             f"the wrong-version runs did not pass (stopped at "
-                            f"{answer.get('stopped_at') or 'run'}): {done.stdout.strip()[-900:]}"))
+                            f"{answer.get('stopped_at') or 'run'}): {said.strip()[-900:]}"))
     ledger.verify(node)
     runtime.record_step(env.store, env.run_id, node, "code", attempt=number,
                         outcome="completed" if passed else "failed", output=answer)
-    return {"check_runs": number,
+    return {"check_runs": number, **checked,
+            **re_preparation.settled(env, state, plan, answer),
             **gate_steps.gate_result(state, node, passed, {"survivors": survivors})}
 
 
@@ -217,4 +253,6 @@ def mark_done(env: RunEnv, state: BuildState) -> dict[str, Any]:
 #   the claim. (#DK-900b-1)
 # - 2026-12-28 [python-coder]: The done mark runs in a repository of the run's own, so parents
 #   close and derived product truth follows. (#ACD-600c-3)
+# - 2027-01-01 [python-coder]: A run-prepared wrong version unnoticed twice is cleared and
+#   prepared again before the tests go back. (#DK-900b-1-xvi)
 # ====================================================================

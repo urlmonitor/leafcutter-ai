@@ -13,6 +13,7 @@ ARCHITECTURE: GRAPH_RUN_FILES is the whole carried set below kernel/, closed on 
     them; a carried file that imports such a name needs the module defining it.
 """
 
+# criterion: DK-900b-1-xvi
 from __future__ import annotations
 
 import ast
@@ -78,6 +79,7 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/build_run/pages/admission.py",
     "kernel/graphs/build_run/pages/gate.py",
     "kernel/graphs/build_run/preflight.py",
+    "kernel/graphs/build_run/re_preparation/__init__.py",
     "kernel/graphs/build_run/request.py",
     "kernel/graphs/build_run/scripts.py",
     "kernel/graphs/build_run/state.py",
@@ -384,6 +386,7 @@ def check_graph_run_closure(package_root: Path) -> int:
 
 
 # DECISION HISTORY
+# 2027-01-01 [DK-900b-1-xvi] Carry the re-preparation of a wrong version. (#DK-900b-1-xvi)
 # 2026-12-31 [DK-900b-1-xii] Carry the existing-tests run and the file search. (#DK-900b-1-xii)
 # 2026-12-31 [DK-900d-1-vii] Carry the file search and the file proposals. (#DK-900d-1-vii)
 # 2026-12-30 [DK-900f-1-v] Carry the passing on of an answer. (#DK-900f-1-v)

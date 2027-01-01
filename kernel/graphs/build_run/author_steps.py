@@ -10,12 +10,15 @@ ARCHITECTURE: Each function takes (env, state) and returns a state update. A red
     DK-900b-1-iv: a test writer asked again is given the text of its latest draft.
     BO-3500e-1: implement asks the author role the producer list names; no key means python-coder.
     BO-3500e-3: a page's author is the one of its folder, and it is given no tests.
+    DK-900b-1-xvi: the preparer can be asked again for named versions, with the alteration
+    it planted before.
 """
 
 # criterion: DK-900b-1-iii
 # criterion: BO-3500e-1
 # criterion: BO-3500e-2
 # criterion: BO-3500e-3
+# criterion: DK-900b-1-xvi
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -33,6 +36,8 @@ from kernel.standalone_agent.families.build_paths import is_permitted
 _FINDINGS = ("high_findings", "medium_findings")
 #: One record per preparer reply that could not be used; only these call for a new reply.
 REJECTED = "wrong_version_reply_rejected"
+#: One record per check that cleared a stored wrong version; it also calls for a new reply.
+RE_PREPARATION = "wrong_version_re_preparation"
 _REPAIR_ASK = ("Repair what the answer above shows is faulty, leave the rest as it is "
                "and give every file again, each in full.")
 
@@ -205,14 +210,25 @@ def _owed(env: RunEnv, state: BuildState, node: str) -> list[Mapping[str, Any]]:
     return list(listed.get("to_prepare") or [])
 
 
-def prepare(env: RunEnv, state: BuildState, attempt: int) -> dict[str, Any] | None:
-    """Ask the preparer for the owed wrong versions; None when nothing is owed, without a call."""
+def prepare(
+    env: RunEnv, state: BuildState, attempt: int,
+    before: Mapping[str, list[dict[str, Any]]] | None = None,
+) -> dict[str, Any] | None:
+    """Ask the preparer for the owed wrong versions; None when nothing is owed, without a call.
+
+    ``before`` (folded name -> alteration) gives each of those names the alteration planted
+    before.
+    """
     node = "prepare_wrong_versions"
     _ledger(env, state).verify(node)
     done = runtime.completed_step(env.store, env.run_id, node, attempt)
     owed: list[Mapping[str, Any]] = []
     if done is None:
         owed = _owed(env, state, node)
+        if before is not None:
+            owed = [{**item, "previous_alteration": before[key]}
+                    if (key := item["name"].strip().casefold()) in before else item
+                    for item in owed]
     if (done is None and not owed) or (done is not None and done.node_kind == "code"):
         return None
     return models.run(env, {**state, "wrong_versions": owed}, node, "test-breaker",
@@ -223,13 +239,16 @@ def prepare(env: RunEnv, state: BuildState, attempt: int) -> dict[str, Any] | No
 
 def preparer_attempt(env: RunEnv, state: BuildState) -> int:
     """Which reply is wanted: a new one after each new draft of the code and each unusable one."""
-    rejected = sum(step.node_id == REJECTED for step in env.store.read_step_runs(env.run_id))
-    return state.get("code_attempt", 1) + rejected
+    again = sum(step.node_id in (REJECTED, RE_PREPARATION)
+                for step in env.store.read_step_runs(env.run_id))
+    return state.get("code_attempt", 1) + again
 
 
 def prepare_wrong_versions(env: RunEnv, state: BuildState) -> dict[str, Any]:
     """Model step: the preparer replies the named wrong versions."""
     attempt = preparer_attempt(env, state)
+    if state.get("re_prepared") and attempt == state.get("wrong_version_attempt"):
+        return {}  # the checked reply holds more than the one recorded for a second preparation
     reply = prepare(env, state, attempt)
     if reply is None:
         runtime.record_step(env.store, env.run_id, "prepare_wrong_versions", "code",
@@ -252,4 +271,6 @@ def prepare_wrong_versions(env: RunEnv, state: BuildState) -> dict[str, Any]:
 # - 2026-12-30 [python-coder]: A saved agent that is no producer is refused by name instead of
 #   ending in a KeyError. (#BO-3500e-2)
 # - 2026-12-30 [python-coder]: implement asks a page's author without tests. (#BO-3500e-3)
+# - 2027-01-01 [python-coder]: The preparer is asked again for a cleared wrong version.
+#   (#DK-900b-1-xvi)
 # ====================================================================

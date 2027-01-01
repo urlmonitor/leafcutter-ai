@@ -20,6 +20,7 @@ ARCHITECTURE: The gates are the fast lane's own commands and their answers are r
 # criterion: DK-900b-1-vii
 # criterion: DK-900b-1-viii
 # criterion: DK-900b-1-ix
+# criterion: DK-900b-1-xvi
 from __future__ import annotations
 
 import ast
@@ -35,7 +36,7 @@ from kernel.contracts import ActorKind, Choice, HumanQuestion, schema_ids
 from kernel.contracts.base import sha256_hex
 from kernel.contracts.enums import RunStatus
 from kernel.graphs import runtime
-from kernel.graphs.build_run import existing_test_runs, scripts
+from kernel.graphs.build_run import existing_test_runs, re_preparation, scripts
 from kernel.graphs.build_run.request import DecisionRefused, StageStop
 from kernel.graphs.build_run.state import (
     AC_ROOT,
@@ -347,13 +348,14 @@ def open_code_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
     stage = state["gate_stage"]
     node, code, what = _CODE_GATES[stage]
     what = _lint_reason(state["code_gate_answer"] or {}) or what
+    twice = re_preparation.twice_text(state.get("re_prepared"), state["code_gate_answer"])
     return ask(
         env, state, stage=stage, node=node, code=code,
         number=state.get("green_runs", 0) + state.get("check_runs", 0),
         answer=state["code_gate_answer"] or {}, consequences=_CODE_CONSEQUENCES,
         question=(f"The {node} failed again for {state['ac_id']}: {what}. "
                   f"{_first_reason(state['code_gate_answer'] or {})}"
-                  f"{json.dumps(state['code_gate_answer'])[:1500]} "
+                  f"{json.dumps(state['code_gate_answer'])[:1500]} {twice}"
                   "Retry the gate, redraft the code or cancel?"))
 
 
@@ -462,4 +464,6 @@ def record_decision(
 #   (#TQ-500f-3-viii)
 # - 2026-12-31 [python-coder]: A passed green gate also records the existing tests that use
 #   the drafted files. (#DK-900b-1-xii)
+# - 2027-01-01 [python-coder]: The code gate's question says a wrong version was prepared
+#   twice and shows both alterations in full. (#DK-900b-1-xvi)
 # ====================================================================

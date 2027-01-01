@@ -9,7 +9,7 @@ components:
 - build_orchestration
 status: active
 priority: high
-work_status: todo
+work_status: done
 req_status: draft
 readiness: approved
 created: '2026-12-31'
@@ -19,6 +19,12 @@ amended_by:
   agent: approve_acs
   date: '2027-01-01'
 - reason: 'docs/reference/wrong-version-pins.md and config/package_boundary.json taken out of declared_files, because a Python build run may only write .py files: the package list is entered in advance by hand, and the documentation page is updated after the build. No criterion, test or name changed.'
+  date: '2027-01-01'
+  by: claude-code
+- reason: 'declared_files: docs/reference/wrong-version-pins.md is back, now that the build is
+    finished by hand and the page describes the one exception. Two existing build-run tests are added:
+    each expected the preparer to be asked once for a wrong version that survives every check, and
+    this requirement makes that twice. No criterion or test name changed.'
   date: '2027-01-01'
   by: claude-code
 superseded_by: null
@@ -147,6 +153,12 @@ declared_files:
 - path: kernel/graphs/build_run/re_preparation/__init__.py
   state: to_be_created
 - path: scripts/build_phases_graph_runs.py
+  state: existing
+- path: docs/reference/wrong-version-pins.md
+  state: existing
+- path: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  state: existing
+- path: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_vii_survivors.py
   state: existing
 it_requirements:
 - Must reuse the existing wrong-version reset command (TQ-500g-1-xvi) and the stored form defined by ADR-081
