@@ -1,0 +1,281 @@
+id: DK-900d-1-xi
+origin_agent: business-analyst
+title: The planning run tells the test designer which folders are full and refuses
+  a design that puts a new test file into one
+level: L3
+component: decision-kernel
+components:
+- decision_kernel
+- ac_driven_dev
+status: active
+priority: high
+work_status: todo
+req_status: draft
+readiness: approved
+created: '2027-01-01'
+implemented_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given a planning run at its test design step, where the folder tests/kernel/integration/build_run/
+  already holds 15 files, the most the commit check for folder density allows, and
+  another offered test folder holds fewer files than that limit,
+
+  When the facts for the test design are collected, the test designer is started,
+  and its drafted design is then checked,
+
+  Then every test folder offered to the designer is shown with its current file count
+  and the number of files it may hold,
+
+  And a folder in which no further file fits is marked as full, and the designer is
+  told that a new folder directly below it is allowed,
+
+  And a design that places a new test file directly in tests/kernel/integration/build_run/
+  is refused,
+
+  And the refusal names the test, the folder, the 15 files it holds and the 15 it
+  may hold,
+
+  And the refused draft goes back to the designer as any other refused draft does,
+  with the refusal as feedback and under the same repair rounds,
+
+  And a test placed in a folder with room, in a new folder directly below the full
+  folder, or in an existing test file is not refused for folder density,
+
+  And what counts as a file and how many files a folder may hold are read from the
+  same place the commit check for folder density reads them, with no second copy of
+  either,
+
+  And the stored designs of other requirements stay unchanged, and the check of stored
+  records is not made stricter.'
+depends_on:
+- DK-900d-1
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: every test folder offered to the designer is shown with its current file
+    count and the number of files it may hold.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: a folder in which no further file fits is marked as full, and the designer
+    is told that a new folder directly below it is allowed.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: a design that places a new test file directly in tests/kernel/integration/build_run/
+    is refused.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the refusal names the test, the folder, the 15 files it holds and the 15
+    it may hold.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the refused draft goes back to the designer as any other refused draft does,
+    with the refusal as feedback and under the same repair rounds.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: a test placed in a folder with room, in a new folder directly below the
+    full folder, or in an existing test file is not refused for folder density.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: what counts as a file and how many files a folder may hold are read from
+    the same place the commit check for folder density reads them, with no second
+    copy of either.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the stored designs of other requirements stay unchanged, and the check of
+    stored records is not made stricter.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: DK-900d-1, DK-900d-1-x, DK-900d-1-vi, DK-900d.'
+declared_files:
+- path: kernel/standalone_agent/families/planning/design.py
+  state: existing
+- path: kernel/graphs/planning/checks/step.py
+  state: existing
+- path: kernel/graphs/planning/checks/scripts.py
+  state: existing
+- path: kernel/graphs/planning/checks/tree_limits.py
+  state: existing
+it_requirements:
+- The file-counting rule (what counts as a file) and the per-folder limit must be read from the single
+  source the commit check for folder density uses; neither may be restated or duplicated in the planning
+  code, so a change to that source changes both checks.
+- Where the commit check's counting logic is not yet reusable by the planning code, expose it from its
+  existing location (scripts/commit_guardian/check_folder_density.py) and have the commit check and the
+  planning check both call it, rather than copying it.
+- '"No further file fits" means what the commit check decides: it refuses a commit only when the new file
+  takes a folder from at most the limit to over the limit. A folder already over the limit is only warned
+  about by the commit check, so a new test there is not refused by the planning check and the folder is
+  not marked as full (for example unit_tests/ac_store).'
+- The design pre-pass report has a fixed form in docs/product-truth/schemas/design-prepass-report.schema.json,
+  which the build cannot change and which the build may not edit (the build writes only .py files); the
+  report stays as it is, and the counts, limit and full marker are added where the planning run hands
+  the offered test folders to the designer (kernel/standalone_agent/families/planning/design.py).
+- The folder-density refusal must run in the planning check of a drafted stage and be returned through
+  the same refusal and repair-round path as other refused drafts; it must not introduce a separate retry
+  budget.
+- The refusal message must contain the test, the folder, the current file count and the allowed count,
+  as values computed from the workspace at check time and not from fixed strings.
+- Only a new test file path placed directly in a full folder is refused; an existing test file, a folder
+  with room and a new folder below a full folder must pass, and the decision must derive from counted
+  files, not from folder names.
+- Facts given to the designer must show, for every offered test folder, the count, the limit and a full
+  marker with the note that a new folder directly below is allowed, computed on each run.
+- Stored designs of other requirements and the store check for stored records must be unchanged; the new
+  check applies only to drafted designs in a planning run.
+- Counting folders must stay fast for typical repository trees and must not fail the run when a folder
+  is absent; an absent folder counts as having room.
+test_spec:
+- name: test_every_offered_test_folder_is_shown_with_count_and_limit
+  target_dir: tests/kernel/integration/planning_run/folder_density/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A workspace has one offered test folder with 15 files and one with fewer. The designer's
+    gathered facts show, for each offered folder, its current file count and the number of files it may
+    hold, computed at gather time.
+  proves_clause: every test folder offered to the designer is shown with its current file count and the
+    number of files it may hold.
+  code_file: kernel/standalone_agent/families/planning/design.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+- name: test_a_full_folder_is_marked_full_with_the_new_folder_note
+  target_dir: tests/kernel/integration/planning_run/folder_density/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A folder at the commit check's limit is marked full in the designer's facts, with the note
+    that a new folder directly below is allowed. A folder with room carries no full marker, and a folder
+    already over the limit is not marked full, as the commit check only warns there. An absent folder
+    counts as having room.
+  proves_clause: a folder in which no further file fits is marked as full, and the designer is told that
+    a new folder directly below it is allowed.
+  code_file: kernel/standalone_agent/families/planning/design.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+- name: test_a_new_test_file_in_the_full_build_run_folder_is_refused
+  target_dir: tests/kernel/integration/planning_run/folder_density/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A design puts a new test file directly in a folder holding 15 files, the limit. check_design
+    refuses it as output_rejected.
+  proves_clause: a design that places a new test file directly in tests/kernel/integration/build_run/
+    is refused.
+  code_file: kernel/standalone_agent/families/planning/design.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+- name: test_the_folder_density_refusal_names_test_folder_and_counts
+  target_dir: tests/kernel/integration/planning_run/folder_density/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The refusal text contains the test name, the folder, the count of 15 files held and the
+    15 allowed. The values come from the files in the workspace, so a second folder with another file
+    count gives other numbers.
+  proves_clause: the refusal names the test, the folder, the 15 files it holds and the 15 it may hold.
+  code_file: kernel/standalone_agent/families/planning/design.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+- name: test_a_design_refused_for_folder_density_is_redrafted_with_the_refusal_as_feedback
+  target_dir: tests/kernel/integration/planning_run/folder_density/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: A planning run is started through start_planning_run with a scripted designer that first
+    places a test in a full folder and then in a new folder below it. The refusal goes back to the designer
+    as feedback in the same repair round path, no separate retry budget is used, and the second draft
+    is accepted. The test imports the install and project fixtures from the planning_run _support module.
+  proves_clause: the refused draft goes back to the designer as any other refused draft does, with the
+    refusal as feedback and under the same repair rounds.
+  code_file: kernel/standalone_agent/families/planning/design.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+- name: test_tests_in_room_new_folder_or_existing_file_are_not_refused
+  target_dir: tests/kernel/integration/planning_run/folder_density/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: check_design accepts a new test in a folder with room, in a new folder directly below a
+    full folder, in an existing test file of a full folder, and in a folder already over the limit. None
+    is refused for folder density.
+  proves_clause: a test placed in a folder with room, in a new folder directly below the full folder,
+    or in an existing test file is not refused for folder density.
+  code_file: kernel/standalone_agent/families/planning/design.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+- name: test_file_counting_and_limit_follow_the_commit_check_source
+  target_dir: tests/kernel/integration/planning_run/folder_density/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: The commit check's counting rule and limit are changed in its one source, for example by
+    monkeypatch. The planning facts and the refusal follow, and a file the commit check does not count
+    is not counted by the planning check. No second copy of the limit or counting rule exists in the planning
+    code.
+  proves_clause: what counts as a file and how many files a folder may hold are read from the same place
+    the commit check for folder density reads them, with no second copy of either.
+  code_file: kernel/standalone_agent/families/planning/design.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+- name: test_records_outside_the_batch_and_stored_records_are_unchanged
+  target_dir: tests/kernel/integration/planning_run/folder_density/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: A record outside the batch, or unchanged and not in the batch, passes check_design unchanged
+    even if its stored test_spec names a full folder. The check applies only to the drafted designs of
+    the batch.
+  proves_clause: the stored designs of other requirements stay unchanged, and the check of stored records
+    is not made stricter.
+  code_file: kernel/standalone_agent/families/planning/design.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+test_design_opened_files:
+- kernel/standalone_agent/families/planning/design.py
+- tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+- tests/kernel/integration/planning_run/_support.py
+test_design_authorship:
+  step: test-designer
+  date: '2027-01-01'
+file_findings:
+- file: kernel/standalone_agent/families/planning/design.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It gathers the facts given to the designer (gather_design) and refuses a drafted design (check_design),
+    the two places the criteria change.
+  decision: null
+- file: kernel/graphs/planning/checks/step.py
+  verdict: behaviour found elsewhere
+  line_range: null
+  found_in: kernel/standalone_agent/families/planning/design.py
+  reason: It trials the drafts in a copy and runs the store scripts, while the design refusal the criteria
+    add lives in check_design.
+  decision:
+    choice: assignment stands
+    reason: The refusal belongs in check_design in design.py, so step.py likely needs no change, and the work stays Python planning code for one agent with no boundary to split at.
+    by: it-po
+- file: kernel/graphs/planning/checks/scripts.py
+  verdict: behaviour found elsewhere
+  line_range: null
+  found_in: kernel/standalone_agent/families/planning/design.py
+  reason: It runs the store's validator, rule check and tree limits, which is not the test design check
+    the criteria change.
+  decision:
+    choice: assignment stands
+    reason: It shows the coder how planning code runs a helper in its own process and handles a missing answer, which is context for the same Python change, so no other agent owns any of it.
+    by: it-po
+- file: kernel/graphs/planning/checks/tree_limits.py
+  verdict: behaviour found elsewhere
+  line_range: null
+  found_in: kernel/standalone_agent/families/planning/design.py
+  reason: It asks the AC tree child limits, not folder density, so the behaviour sits in the designer's
+    facts and check in design.py.
+  decision:
+    choice: assignment stands
+    reason: It is the existing pattern for asking an installed commit hook from planning code in its own process and may host or model the folder-density question, which is the same Python work for the same agent.
+    by: it-po
+file_findings_opened_files:
+- kernel/standalone_agent/families/planning/design.py
+- kernel/graphs/planning/checks/step.py
+- kernel/graphs/planning/checks/scripts.py
+- kernel/graphs/planning/checks/tree_limits.py
