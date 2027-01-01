@@ -16,9 +16,11 @@ ARCHITECTURE: The kernel's resume step is simulated with the capability support 
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import datetime, timedelta
 
 import kernel
 from kernel.contracts import schema_ids
+from kernel.contracts.base import utc_now
 from kernel.contracts.enums import (
     ApprovalStatus,
     DecisionStatus,
@@ -36,12 +38,7 @@ from kernel.memory.file_store import FileColonyMemory, staged_files
 from kernel.memory.publish import rebuild_index
 from kernel.memory.validate import validate_store
 from kernel.providers.fakes import noul_answer
-from tests.kernel.capabilities.support import (
-    child,
-    decision_payload,
-    invocation,
-    resume,
-)
+from tests.kernel.capabilities.support import child, decision_payload, invocation, resume
 from tests.kernel.capabilities.test_decision_graph import DECISION, DecisionTestCase
 from tests.kernel.capabilities.test_design_ending import DesignCase
 from tests.kernel.helpers import as_json, narrow
@@ -330,7 +327,8 @@ class TestOnlyHumanApprovalStagesARecord(PrecedentCase, DesignCase):
         self.assertEqual(record.assessment.selected_rank, 2)
         self.assertEqual([r.option_id for r in record.assessment.ranking], ["B", "C", "A"])
         self.assertEqual(record.assessment.design_reason, "design_judgement")
-        self.assertEqual(record.approval.approved_at[:4], "2026")
+        approved = datetime.fromisoformat(record.approval.approved_at)
+        self.assertLess(abs(utc_now() - approved), timedelta(minutes=10))
         self.assertEqual(record.provenance.template_version, "decision.assess@1")
         # the staged file is publishable as it stands (schema, vocabularies, links)
         target = self.root / "published"
@@ -407,4 +405,5 @@ if __name__ == "__main__":
 # - 2026-10-01 [python-coder]: Every authority rule has a test: a precedent resolves nothing alone,
 #   reuse is approved by the CURRENT human, a host approver or an unanswered decision leaves no
 #   record, and staging never touches the repository's store. (#KernelDecisionStore)
+# - 2027-01-01 [python-coder]: The approval time is held to the test's own clock, not to a year.
 # ====================================================================
