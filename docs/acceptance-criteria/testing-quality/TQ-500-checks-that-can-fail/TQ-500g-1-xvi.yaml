@@ -210,6 +210,14 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-10-24'
+- reason: "One exception to 'no other step clears a pin', approved by the user"
+  by: claude-code
+  at: '2027-01-01'
+  note: >-
+    DK-900b-1-xvi: a build run may itself discard a wrong version that it prepared and that went
+    unnoticed twice, at most once per wrong version in a run, through this same reset command. The
+    record then names the build run as the trigger, not the operator. It holds only once
+    DK-900b-1-xvi is built; every other rule here stays as it is.
 superseded_by: null
 covered_by:
 - unit_tests/build_orchestration/test_tq_500g_1_xvi.py

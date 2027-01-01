@@ -8,13 +8,16 @@ components:
 - decision_kernel
 - build_orchestration
 status: active
-priority: medium
+priority: high
 work_status: todo
 req_status: draft
-readiness: reviewed
+readiness: approved
 created: '2026-12-31'
 implemented_by: []
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
 superseded_by: null
 risk_surface: internal
 change_target:
@@ -396,7 +399,11 @@ file_findings:
   line_range: 1-120
   found_in: null
   reason: It documents the reset command and its rules in prose but implements nothing.
-  decision: null
+  decision:
+    choice: assignment stands
+    reason: The page only needs its reset rules brought in line with the one build-run exception this record's
+      code introduces, a small edit that belongs with that code change and would be too thin as a record of its own.
+    by: it-po
 - file: scripts/build_phases_graph_runs.py
   verdict: consistent
   line_range: null
