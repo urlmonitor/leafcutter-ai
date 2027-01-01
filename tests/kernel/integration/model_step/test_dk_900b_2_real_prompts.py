@@ -126,13 +126,23 @@ def _record_step(tmp_path: Path, role: str, from_role: str, ids: list[str]):
           *(path for path in declared if path.is_file()))
     fields = {"role": role, "handoff": _handoff(from_role, ids)}
     if role == "test-designer":
-        report = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/ac_store/design_prepass.py"), "--ids",
-             ",".join(ids), "--store-root", str(RECORDS), "--repo-root", str(ROOT)],
-            capture_output=True, timeout=600, check=False)
-        (workspace / "pre-pass.json").write_bytes(report.stdout)
+        # DK-900d-1-x: the tests the pre-pass finds, and their helpers, are part of the prompt.
+        for entry in json.loads(_pre_pass(ROOT, ids))["records"]:
+            for test in entry.get("existing_tests", []):
+                _copy(workspace, *(ROOT / name for name in [test["path"], *test["helpers"]]))
+        (workspace / "pre-pass.json").write_bytes(_pre_pass(workspace, ids))
         fields["pre_pass_report"] = "pre-pass.json"
     return workspace, fields
+
+
+def _pre_pass(root: Path, ids: list[str]) -> bytes:
+    """The real pre-pass report over ``root``; admission takes it again over the same tree."""
+    report = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/ac_store/design_prepass.py"), "--ids",
+         ",".join(ids), "--store-root", str(root / "docs/acceptance-criteria"),
+         "--repo-root", str(root)],
+        capture_output=True, timeout=600, check=True)
+    return report.stdout
 
 
 STEPS = {

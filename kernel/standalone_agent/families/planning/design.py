@@ -11,6 +11,9 @@ ARCHITECTURE: One gather / check / stand-in triple, listed in family.STAGES. A d
     test files only the named ones and those mentioning a declared file are sent, up to
     DESIGN_CHARS in total. The case carries a shrink function that drops the largest
     mention-only test, names it as not supplied and removes it from the opened files.
+    DK-900d-1-x: the tests the pre-pass found by search, with their helpers, come after the
+    declared and named files and before the mention-only tests, within FOUND_FILES and
+    FOUND_CHARS; on shrinking they outlast the mention-only tests, the helpers longest.
 """
 
 # criterion: DK-900d-1-vi
@@ -33,6 +36,9 @@ _PENDING = design_answer.PENDING
 _ABSENT = "absent, not to-be-created"
 #: Most characters of source and test files sent to the designer.
 DESIGN_CHARS = 600_000
+#: Most tests and helpers found by the pre-pass's search that are sent, and their characters.
+FOUND_FILES = 12
+FOUND_CHARS = 150_000
 
 
 def _declared(report: dict[str, Any]) -> list[str]:
@@ -58,12 +64,24 @@ def _named_tests(stored: dict[str, dict[str, Any]]) -> list[str]:
             if isinstance(item, str) and item.split("::")[0].endswith(".py")]
 
 
+def _found(report: dict[str, Any]) -> tuple[list[str], set[str]]:
+    """The searched tests with their helpers, best of every record first; and which are helpers."""
+    listed = [entry.get("existing_tests", []) for entry in report["records"]]
+    ordered, helpers = [], set()
+    for rank in range(max(map(len, listed), default=0)):
+        for item in [tests[rank] for tests in listed if rank < len(tests)]:
+            ordered += [item["path"], *item["helpers"]]
+            helpers |= set(item["helpers"])
+    return list(dict.fromkeys(ordered)), helpers
+
+
 def _mentioning(gathering: Gathering, report: dict[str, Any]) -> list[str]:
     """The tests of the named folders that mention a declared file, smallest first."""
     workspace = gathering.sources.workspace
     words = {PurePosixPath(path).stem for path in _declared(report)} - {"__init__"}
     folders = {folder["path"] for entry in report["records"]
-               for folder in entry["test_dirs"] if folder.get("exists")}
+               for folder in entry["test_dirs"]
+               if folder.get("exists") and not folder.get("found")}
     found: list[Path] = []
     for folder in sorted(folders):
         for path in sorted((workspace / folder).glob("test_*.py")):
@@ -85,31 +103,51 @@ def _mentions(path: Path, words: set[str]) -> bool:
                for word in words)
 
 
-def _openable(
-    gathering: Gathering, report: dict[str, Any], stored: dict[str, dict[str, Any]],
-) -> tuple[dict[str, str], list[str], list[str]]:
-    """The files sent, the ones named but not supplied, and the sent mention-only tests.
+def _supplied(
+    gathering: Gathering, wanted: list[str], bounded: set[str],
+) -> tuple[dict[str, str], list[str]]:
+    """Read the wanted files in order while they fit; name the others.
 
-    The last list is smallest first; only these may be left out of an oversized context.
+    The ``bounded`` ones (found by search) also have their own number and size.
     """
     workspace = gathering.sources.workspace
-    pending = [path for entry in report["records"]
-               if stored[entry["id"]].get("hold_reason") == _PENDING for path in _candidates(entry)]
-    mentioning = _mentioning(gathering, report)
-    firm = {*_declared(report), *pending, *_named_tests(stored)}
-    wanted = [*_declared(report), *pending, *_named_tests(stored), *mentioning]
     sent: dict[str, str] = {}
     withheld, left = [], DESIGN_CHARS
+    files_left, chars_left = FOUND_FILES, FOUND_CHARS
     for path in dict.fromkeys(wanted):
         file = workspace / path
         if not guard.may_open(gathering.install_root, workspace, path) or not file.is_file() \
-                or file.stat().st_size > left:
+                or file.stat().st_size > left \
+                or (path in bounded and (not files_left or file.stat().st_size > chars_left)):
             withheld.append(path)
             continue
         sent[path] = gathering.sources.read(path, "source file")
         left -= len(sent[path])
-    leavable = [path for path in dict.fromkeys(mentioning) if path in sent and path not in firm]
-    return sent, withheld, leavable
+        if path in bounded:
+            files_left, chars_left = files_left - 1, chars_left - len(sent[path])
+    return sent, withheld
+
+
+def _openable(
+    gathering: Gathering, report: dict[str, Any], stored: dict[str, dict[str, Any]],
+) -> tuple[dict[str, str], list[str], list[str]]:
+    """The files sent, the ones named but not supplied, and the ones that may be left out.
+
+    The last list holds no declared, pending or named file; the next to leave out is at its end.
+    """
+    pending = [path for entry in report["records"]
+               if stored[entry["id"]].get("hold_reason") == _PENDING for path in _candidates(entry)]
+    mentioning = _mentioning(gathering, report)
+    searched, helpers = _found(report)
+    firm = {*_declared(report), *pending, *_named_tests(stored)}
+    wanted = [*_declared(report), *pending, *_named_tests(stored), *searched, *mentioning]
+    sent, withheld = _supplied(gathering, wanted, set(searched) - firm)
+    others = [path for path in sent if path not in firm and path in mentioning]
+    # Dropped from the end: mention-only tests first, then searched tests, their helpers last.
+    leavable = sorted((path for path in sent if path not in firm and path in searched),
+                      key=lambda p: (p not in helpers, len(sent[p])))
+    return sent, withheld, leavable + sorted(
+        (path for path in others if path not in searched), key=lambda p: len(sent[p]))
 
 
 def _leave_out(case: PlanningCase) -> PlanningCase | None:
@@ -299,4 +337,6 @@ def stand_in_design(case: PlanningCase) -> dict[str, str]:
 #   text of each record and design_fields writes into it. (#DK-900d-2-v)
 # - 2026-12-31 [python-coder]: A design that asks for a file the test writer may not write is
 #   refused with the way out. (#DK-900d-1-vi)
+# - 2026-12-31 [python-coder]: The tests the pre-pass finds by search are sent with their
+#   helpers, within their own bound. (#DK-900d-1-x)
 # ====================================================================

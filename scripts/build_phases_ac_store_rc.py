@@ -31,5 +31,6 @@ RULE_CHECK_DEPLOY_MAP: tuple[tuple[str, str], ...] = tuple(
         "_rc_declared", "_rc_changed", "_rc_test_intent", "_test_intent",
         "design_prepass", "_rc_design_grounding", "approval_hold_report", "_approval_holds",
         "approve_acs", "_approve_support", "_file_findings", "_rc_file_findings", "_rc_protected_fields",
+        "prepass_search/__init__", "prepass_search/found_tests",
     )
 )
