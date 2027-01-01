@@ -1,0 +1,187 @@
+id: DK-900d-1-xii
+title: Planning refuses a declared file that the assigned coder may not write
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a planning run whose technical planner answers for a requirement that a Python or front-end coder builds,
+  When code checks that answer,
+  Then a declared file, new or existing, that its coder may not write is refused with the file names and a way out,
+  And the way out for a documentation page is a requirement of its own or writing it after the build, and for a .json file entering it by hand before the build,
+  And a refused answer is asked for once more with that message, as every answer refused for its content is,
+  And what a coder may write is judged by the rule the start of a build run holds, written in one place,
+  And an answer whose declared files its coder may write, and a requirement that no coder builds, are taken as before.
+depends_on:
+- DK-900d-1-vi
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900d-1-vi.yaml
+  relationship: related
+  status: exists
+  relevance: Refuses new files no author may write; this record adds the files the coder may not write.
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-xvii.yaml
+  relationship: related
+  status: exists
+  relevance: The start of a build run, whose rule for declared files is used here.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/standalone_agent/families/build_demands.py
+  state: existing
+- path: kernel/graphs/build_run/preflight.py
+  state: existing
+- path: kernel/standalone_agent/families/planning/enrich_answer.py
+  state: existing
+- path: unit_tests/standalone_agent/planning_roles/dk_900d_1_xii/test_dk_900d_1_xii_producer_files.py
+  state: to_be_created
+- path: unit_tests/standalone_agent/planning_roles/dk_900d_1_xii/__init__.py
+  state: to_be_created
+- path: tests/kernel/integration/planning_run/gives_back/test_dk_900d_1_xii_asked_once_more.py
+  state: to_be_created
+- path: unit_tests/standalone_agent/planning_roles/test_planning_roles_real_store.py
+  state: existing
+it_requirements:
+- build_demands.may_write holds the one rule (the producer's suffixes of profiles.PRODUCERS and build_paths.is_permitted); preflight._targets
+  and declared_faults ask it. No new module.
+- Only requirements built with tests are judged, as in DK-900d-1-vi; the page producers are not.
+- The planner's frame says beforehand which files a record may declare.
+test_intent:
+- clause: a declared file, new or existing, that its coder may not write is refused with the file names and a way out
+  needs_test: true
+  reason: Build run gr-build-70158417 was refused at its start for a .md and a .json.
+- clause: the way out for a documentation page is a requirement of its own or writing it after the build, and for a .json file entering
+    it by hand before the build
+  needs_test: true
+  reason: A refusal without a way out is answered with the same files again.
+- clause: a refused answer is asked for once more with that message, as every answer refused for its content is
+  needs_test: true
+  reason: The planner can put it right itself; a person need not.
+- clause: what a coder may write is judged by the rule the start of a build run holds, written in one place
+  needs_test: true
+  reason: Two copies of the rule would drift and the run would be refused at its start again.
+- clause: an answer whose declared files its coder may write, and a requirement that no coder builds, are taken as before
+  needs_test: true
+  reason: A rule that refuses buildable work would stop planning.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2027-01-01'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Seen in build run gr-build-70158417 (DK-900b-1-xvi): declared_files held docs/reference/wrong-version-pins.md and config/package_boundary.json.
+  Not covered: the requirements of page producers (how-to-author, reference-author, documentation-expert), and records written by hand,
+  which are judged at the start of their build.
+test_spec:
+- name: test_a_page_and_a_json_file_are_refused_by_name_with_the_way_out
+  target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_xii/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Through the installed technical planner with a fake claude: existing and new .md and .json files are refused by name.'
+  proves_clause: a declared file, new or existing, that its coder may not write is refused with the file names and a way out
+  code_file: kernel/standalone_agent/families/build_demands.py
+  convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/test_dk_900d_1_vi_unwritable_files.py
+  must_catch:
+  - name only new files
+- name: test_the_planner_is_asked_once_more_with_the_files_and_the_way_out
+  target_dir: tests/kernel/integration/planning_run/gives_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'A whole planning run: the second call names the files and the ways out, and the run goes on.'
+  proves_clause: a refused answer is asked for once more with that message, as every answer refused for its content is
+  code_file: kernel/standalone_agent/families/build_demands.py
+  convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_1_vi_asked_once_more.py
+  must_catch:
+  - refuse without asking again
+- name: test_declared_code_and_test_files_are_taken
+  target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_xii/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: A new code file and a new test file are taken.
+  proves_clause: an answer whose declared files its coder may write, and a requirement that no coder builds, are taken as before
+  code_file: kernel/standalone_agent/families/build_demands.py
+  convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/test_dk_900d_1_vi_unwritable_files.py
+  must_catch:
+  - refuse every declared file
+- name: test_planning_refuses_exactly_what_the_start_of_a_build_refuses
+  target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_xii/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'A table of paths for both coders: planning refuses exactly what preflight refuses.'
+  proves_clause: what a coder may write is judged by the rule the start of a build run holds, written in one place
+  code_file: kernel/standalone_agent/families/build_demands.py
+  convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/test_dk_900d_1_vi_unwritable_files.py
+  must_catch:
+  - judge the start and planning by different rules
+- name: test_the_rule_of_planning_and_of_the_start_is_one
+  target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_xii/
+  framework: pytest
+  type: unit
+  angle: seam
+  description: With may_write replaced, both the start of a build and planning refuse.
+  proves_clause: what a coder may write is judged by the rule the start of a build run holds, written in one place
+  code_file: kernel/graphs/build_run/preflight.py
+  convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/test_dk_900d_1_vi_unwritable_files.py
+  must_catch:
+  - keep a second copy of the rule at the start
+- name: test_a_web_requirement_is_held_to_the_files_of_its_own_producer
+  target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_xii/
+  framework: pytest
+  type: unit
+  angle: boundary
+  description: A front-end requirement may declare .ts, .tsx and .css, not package.json or a .py file.
+  proves_clause: the way out for a documentation page is a requirement of its own or writing it after the build, and for a .json file
+    entering it by hand before the build
+  code_file: kernel/standalone_agent/families/build_demands.py
+  convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/test_dk_900d_1_vi_unwritable_files.py
+  must_catch:
+  - hold every requirement to the Python suffixes
+- name: test_a_requirement_no_coder_builds_is_taken_as_before
+  target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_xii/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: Page producers and other agents are not judged.
+  proves_clause: an answer whose declared files its coder may write, and a requirement that no coder builds, are taken as before
+  code_file: kernel/standalone_agent/families/build_demands.py
+  convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/test_dk_900d_1_vi_unwritable_files.py
+  must_catch:
+  - judge every producer
+- name: test_a_protected_file_of_the_right_kind_stays_refused
+  target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_xii/
+  framework: pytest
+  type: unit
+  angle: failure
+  description: A protected or not plainly written .py path is refused by planning and by the start of a build.
+  proves_clause: what a coder may write is judged by the rule the start of a build run holds, written in one place
+  code_file: kernel/standalone_agent/families/build_demands.py
+  convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/test_dk_900d_1_vi_unwritable_files.py
+  must_catch:
+  - judge by the suffix alone
+test_design_authorship:
+  step: python-coder
+  date: '2027-01-01'
+test_design_opened_files:
+- kernel/standalone_agent/families/build_demands.py
+- kernel/graphs/build_run/preflight.py
+- kernel/standalone_agent/families/declared_files.py
+- kernel/standalone_agent/families/profiles.py
+- unit_tests/standalone_agent/planning_roles/dk_900d_1_vi/test_dk_900d_1_vi_unwritable_files.py

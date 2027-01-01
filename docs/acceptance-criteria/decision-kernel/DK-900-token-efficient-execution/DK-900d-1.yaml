@@ -148,6 +148,10 @@ amended_by:
   - reason: 'Child DK-900d-1-x (the test designer is told where the tests of the declared files are) added. Criteria unchanged.'
     date: '2026-12-31'
     by: smart-bug-resolver
+  - reason: 'Child DK-900d-1-xii (a declared file the assigned coder may not write is refused at planning) added. The parent
+      stays open: it is done only when all its children are. Criteria unchanged.'
+    date: '2027-01-01'
+    by: orchestrator
 superseded_by: null
 covered_by:
   - DK-900d-1-i
@@ -161,6 +165,7 @@ covered_by:
   - DK-900d-1-ix
   - DK-900d-1-x
   - DK-900d-1-xi
+  - DK-900d-1-xii
 implemented_by: []
 change_target: code
 risk_surface: cost

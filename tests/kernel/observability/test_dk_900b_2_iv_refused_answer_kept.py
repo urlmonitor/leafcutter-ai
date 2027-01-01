@@ -33,13 +33,13 @@ def _refused(tmp_path, install_root, monkeypatch, answer):
     return store, caught.value, failed
 
 
-@pytest.mark.parametrize(("answer", "calls"), [(_NO_KEYS, 2), (_WRONG_FILE, 1)])
+@pytest.mark.parametrize(("answer", "calls"), [(_NO_KEYS, 2), (_WRONG_FILE, 2)])
 def test_a_refused_answer_and_its_reason_are_kept_in_the_step_record(
         tmp_path, deployed, monkeypatch, answer, calls):  # noqa: F811
     # covers: DK-900b-2-iv
     # angle: criterion
     store, error, failed = _refused(tmp_path, deployed, monkeypatch, answer)
-    assert len(failed) == calls, "an incomplete answer is asked for once more (DK-900b-2-ix)"
+    assert len(failed) == calls, "such an answer is asked for once more (DK-900b-2-ix, DK-900b-2-xii)"
     for step in failed:
         assert step.output["refused_answer"] == answer
         assert step.output["refused_because"] == str(error)

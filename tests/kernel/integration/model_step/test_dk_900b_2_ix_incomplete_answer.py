@@ -25,7 +25,6 @@ from unit_tests.standalone_agent.conftest import deployed  # noqa: F401  (fixtur
 
 CODER, WRITER = build.CODER, build.WRITER
 UNLISTED = "unit_tests/shop/_empty_note.txt"
-FOREIGN = "src/shop/foreign.py"
 SECOND_TEST = "unit_tests/shop/test_second_live.py"
 
 
@@ -174,17 +173,11 @@ def test_a_second_refused_answer_stops_without_a_third_call(
 
 CLAIMED = {**build.UNOBSERVED, "available": True, "report": "1 passed"}
 OTHER_REFUSALS = {
-    "undeclared-place": (CODER, _files(CODER, {FOREIGN: build.code_text()}), FOREIGN),
-    "protected-place": (
-        CODER, _files(CODER, {".leafcutter/scripts/hook.py": build.code_text()}), "Forbidden proposal path"),
     "production-code-of-a-test-writer": (
         WRITER, _files(WRITER, {build.TARGET: build.code_text()}), "Only designed test files"),
     "undeclared-place-beside-an-incomplete-file": (
-        CODER, _files(CODER, {build.TARGET: "", FOREIGN: build.code_text()}), FOREIGN),
-    "undeclared-place-beside-an-unnamed-test": (
-        CODER, _answer(CODER, output={"files": [FOREIGN], "consumed_tests": []},
-                       contents={FOREIGN: build.code_text()},
-                       without=[f"contents/{build.TARGET}"]), FOREIGN),
+        WRITER, _files(WRITER, {build.NEW_TEST: "", build.TARGET: build.code_text()}),
+        "Only designed test files"),
     "claimed-run": (CODER, build.reply(CODER, evidence=CLAIMED), "No run was observed"),
     "unknown-field": (CODER, _answer(CODER, output={"commit": "now"}), "commit"),
     "no-object": (CODER, json.dumps(["output", "contents"]), "'output' and 'contents'"),

@@ -103,7 +103,9 @@ def test_a_refused_reply_writes_nothing(install, tmp_path, monkeypatch, specs, c
     assert (outcome.status, failure.node, failure.code) == ("failed", node, "output_rejected")
     kinds = [kind for kind, _ in authors.seen]
     # a test without its tag is an incomplete answer, asked for once more (DK-900b-2-ix)
-    assert kinds == ["new-tests", "new-tests" if node == "write_failing_tests" else "targets"]
+    # a coder's forbidden or undeclared file is asked for once more too (DK-900b-2-xii)
+    again = ["new-tests"] if node == "write_failing_tests" else ["targets", "targets"]
+    assert kinds == ["new-tests", *again]
     assert web.snapshot(project.workspace) == authors.seen[-1][1]
 
 

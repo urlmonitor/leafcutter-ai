@@ -126,6 +126,10 @@ amended_by:
   - reason: 'Child DK-900b-2-xi (the test writer is told the rules its tests are checked against) added. Reopened: a parent is done only when all its children are. Criteria unchanged.'
     date: '2026-12-31'
     by: orchestrator
+  - reason: 'Child DK-900b-2-xii (a coder that names a file it may not give is asked once more) added. Criteria
+      unchanged.'
+    date: '2027-01-01'
+    by: orchestrator
 superseded_by: null
 covered_by:
   - DK-900b-2-i
@@ -139,6 +143,7 @@ covered_by:
   - DK-900b-2-ix
   - DK-900b-2-x
   - DK-900b-2-xi
+  - DK-900b-2-xii
 implemented_by: []
 change_target: code
 risk_surface: cost

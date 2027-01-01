@@ -17,7 +17,7 @@ criteria: |
   Then the same step is asked once more by itself, with the same assignment, model and allowance, and is told the reason, with the names of the files concerned,
   And when the second answer passes, the run goes on with it, and both calls are recorded with their own usage,
   And when the second answer is refused too, whatever the reason, the step stops as today and no third call is made,
-  And nothing is filled in or dropped from an answer, and a refusal for another reason, such as a complete list of files that names a protected or undeclared place, a claimed test run or a passed time limit, is not asked for again,
+  And nothing is filled in or dropped from an answer, and a refusal for another reason, such as a complete list of files in which a test writer or a page author names a protected or undeclared place (for a coder see DK-900b-2-xii), a claimed test run or a passed time limit, is not asked for again,
   And no second call is made when the run has been cancelled meanwhile or the context with the added message is over the step's allowance.
 depends_on:
   - DK-900b-2-v
@@ -75,10 +75,10 @@ it_requirements:
     disagrees with the texts; in build_checks a supplied test that consumed_tests does not name, and a file that is empty, is no valid Python, lacks the
     criterion id or holds no (tagged) test; in runner.validate_candidate, for the build family only, a missing required field or
     an empty file list.'
-  - 'Not asked again: a forbidden or undeclared path, a claimed run, an unknown field, a vitest call in a form that is not allowed,
+  - 'Not asked again: a forbidden or undeclared path of a test writer or a page author (for a coder see DK-900b-2-xii), a claimed run, an unknown field, a vitest call in a form that is not allowed,
     an answer that is no object, the token budget and the time limit. An answer the tool of the call has already refused is not either:
     the model was told within that call (ADR-084 A4.3).'
-  - 'build_checks.check looks at every path before any file text, so that a complete list with a forbidden place is never asked for again. All
+  - 'build_checks.check looks at every path before any file text, so that the place is the reason given for a complete list with a forbidden one. All
     faulty files are named at once, because the step is asked only once more.'
 test_intent:
   - clause: 'the same step is asked once more by itself, with the same assignment, model and allowance, and is told the reason, with the names of the files concerned'
@@ -90,7 +90,7 @@ test_intent:
   - clause: 'when the second answer is refused too, whatever the reason, the step stops as today and no third call is made'
     needs_test: true
     reason: No loop.
-  - clause: 'nothing is filled in or dropped from an answer, and a refusal for another reason, such as a complete list of files that names a protected or undeclared place, a claimed test run or a passed time limit, is not asked for again'
+  - clause: 'nothing is filled in or dropped from an answer, and a refusal for another reason, such as a complete list of files in which a test writer or a page author names a protected or undeclared place (for a coder see DK-900b-2-xii), a claimed test run or a passed time limit, is not asked for again'
     needs_test: true
     reason: A refusal for safety or state is not the author's to repair.
   - clause: 'no second call is made when the run has been cancelled meanwhile or the context with the added message is over the step''s allowance'
@@ -104,6 +104,10 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-31'
+- reason: A coder's undeclared or not allowed file is no longer among the refusals that are not asked for again (DK-900b-2-xii).
+    The rest stays as built. The user approved this on 2027-01-01.
+  date: '2027-01-01'
+  by: orchestrator
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -166,7 +170,7 @@ test_spec:
     type: integration
     angle: discrimination
     description: 'Same file, one case per refusal outside the scope, also beside an incomplete file: one call and one failed record. A second test does the same for the time limit.'
-    proves_clause: 'nothing is filled in or dropped from an answer, and a refusal for another reason, such as a complete list of files that names a protected or undeclared place, a claimed test run or a passed time limit, is not asked for again'
+    proves_clause: 'nothing is filled in or dropped from an answer, and a refusal for another reason, such as a complete list of files in which a test writer or a page author names a protected or undeclared place (for a coder see DK-900b-2-xii), a claimed test run or a passed time limit, is not asked for again'
     code_file: kernel/standalone_agent/families/build_checks.py
     convention_test_file: tests/kernel/integration/model_step/test_dk_900b_2_v_asked_once_more.py
     must_catch:
