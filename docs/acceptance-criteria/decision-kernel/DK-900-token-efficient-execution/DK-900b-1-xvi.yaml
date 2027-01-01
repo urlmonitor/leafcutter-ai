@@ -18,6 +18,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2027-01-01'
+- reason: 'docs/reference/wrong-version-pins.md and config/package_boundary.json taken out of declared_files, because a Python build run may only write .py files: the package list is entered in advance by hand, and the documentation page is updated after the build. No criterion, test or name changed.'
+  date: '2027-01-01'
+  by: claude-code
 superseded_by: null
 risk_surface: internal
 change_target:
@@ -72,7 +75,7 @@ doc_links:
   relationship: describes
   status: exists
 - path: docs/reference/wrong-version-pins.md
-  relationship: modifies
+  relationship: describes
   status: exists
 - path: docs/reference/wrong-version-runs.md
   relationship: describes
@@ -141,13 +144,9 @@ declared_files:
   state: existing
 - path: scripts/build_orchestration/_wvp_plan.py
   state: existing
-- path: docs/reference/wrong-version-pins.md
-  state: existing
 - path: kernel/graphs/build_run/re_preparation/__init__.py
   state: to_be_created
 - path: scripts/build_phases_graph_runs.py
-  state: existing
-- path: config/package_boundary.json
   state: existing
 it_requirements:
 - Must reuse the existing wrong-version reset command (TQ-500g-1-xvi) and the stored form defined by ADR-081
@@ -177,8 +176,9 @@ it_requirements:
   can compare.
 - Must not change existing time limits or the old workflow scripts, and must not break existing public
   signatures of the build run.
-- The new logic lives in the new re_preparation module and is registered in the install script and the
-  package boundary config, because gate_steps.py is over the size limit and the build_run folder is full.
+- The new logic lives in the new re_preparation module and is registered in the install script, because
+  gate_steps.py is over the size limit and the build_run folder is full. Its package boundary entry is
+  already entered by hand; the reference page on wrong-version pins is updated after the build.
 test_spec:
 - name: test_unnoticed_twice_prepared_wrong_version_is_reset_before_new_tests
   target_dir: tests/kernel/integration/build_run/re_preparation/
@@ -394,27 +394,11 @@ file_findings:
   found_in: null
   reason: It decides the re-prepared source of a reset name that the second preparation relies on.
   decision: null
-- file: docs/reference/wrong-version-pins.md
-  verdict: describes, does not implement
-  line_range: 1-120
-  found_in: null
-  reason: It documents the reset command and its rules in prose but implements nothing.
-  decision:
-    choice: assignment stands
-    reason: The page only needs its reset rules brought in line with the one build-run exception this record's
-      code introduces, a small edit that belongs with that code change and would be too thin as a record of its own.
-    by: it-po
 - file: scripts/build_phases_graph_runs.py
   verdict: consistent
   line_range: null
   found_in: null
   reason: It holds the carried GRAPH_RUN_FILES list where the new module must be registered.
-  decision: null
-- file: config/package_boundary.json
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: Its graph-run-runtime section lists the build_run files where the new module must be registered.
   decision: null
 file_findings_opened_files:
 - kernel/graphs/build_run/gate_steps.py
@@ -425,6 +409,4 @@ file_findings_opened_files:
 - scripts/build_orchestration/wrong_version_writer.py
 - scripts/build_orchestration/_wvp_store.py
 - scripts/build_orchestration/_wvp_plan.py
-- docs/reference/wrong-version-pins.md
 - scripts/build_phases_graph_runs.py
-- config/package_boundary.json

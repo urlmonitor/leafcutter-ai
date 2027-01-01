@@ -176,10 +176,15 @@
                 "graphs/build_run/pages/admission.py": "portable",
                 "graphs/build_run/pages/gate.py": "portable",
                 "graphs/build_run/preflight.py": "portable",
+                "graphs/build_run/re_preparation/__init__.py": "portable",
                 "graphs/build_run/request.py": "portable",
                 "graphs/build_run/scripts.py": "portable",
                 "graphs/build_run/state.py": "portable",
                 "graphs/build_run/tree.py": "portable",
+                "graphs/test_block/__init__.py": "portable",
+                "graphs/test_block/graph.py": "portable",
+                "graphs/test_block/state.py": "portable",
+                "graphs/test_block/steps.py": "portable",
                 "interaction/__init__.py": "portable",
                 "interaction/core.py": "portable"
             }
