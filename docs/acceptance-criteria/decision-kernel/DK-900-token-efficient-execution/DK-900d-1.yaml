@@ -160,6 +160,7 @@ covered_by:
   - DK-900d-1-viii
   - DK-900d-1-ix
   - DK-900d-1-x
+  - DK-900d-1-xi
 implemented_by: []
 change_target: code
 risk_surface: cost
