@@ -4,7 +4,7 @@ description: "Lookup reference for the code-aware test design step: the determin
 type: reference
 status: active
 created: 2026-10-14
-last_updated: 2026-12-30
+last_updated: 2027-01-01
 components:
   - ac_store
   - ac_driven_dev
@@ -101,6 +101,16 @@ Two runs on the same batch and tree give byte-identical stdout: LF only, sorted 
 | planning run (`leafcutter run plan-feature`) and standalone run | the contents of its fields as structured data, for every handed record | code (`kernel/standalone_agent/families/planning/design_fields/`) |
 
 In a planning run the answer holds, per record id, `test_spec`, `test_design_opened_files`, `file_findings` without `decision`, `file_findings_opened_files` and, for a record that awaits its reference file, `reference_file_path`. The form of the entries is taken from `config/ac_store_schema.json`. Code sets `test_design_authorship` with the date, keeps every finding the technical planner decided (a different verdict in the answer is logged, not stored), clears `hold_reason` when the reference file is filled, sets only that one value in `it_requirements` and leaves every other byte of the record as it is. A remark on or indented below a field of this step goes when the field is replaced. A record whose layout cannot be edited in place is written anew from its data. Every new text is read back first; one that would say something else is refused. An answer of another form, or one that leaves out, adds or repeats a record, is refused and asked for once more; a missing record is never filled in.
+
+### Room in the test folders
+
+In a planning run and a standalone run the designer also gets `test_folders`: for every folder in the pre-pass's `test_dirs`, `files` (what the folder holds), `may_hold` (the limit) and, when no further file fits, `full` with the note that a new folder directly below is allowed. The pre-pass report keeps its form.
+
+The installed commit check for folder density (`scripts/commit_guardian/check_folder_density.py`) decides all of it: what counts as a file, the limit, the set-aside locations and whether one more file is refused. In a git repository the files of the index count. A folder already over the limit is not full, because the commit check only warns there.
+
+The drafted design is refused when it puts more new test files into a folder than the check accepts. The refusal names the tests, the folder, the files it holds and may hold, and goes back to the designer like any other refused draft. The new files of all records of the batch are added up. A test goes into an existing file when `<target_dir>/<name>.py` is there or its `description` names a test file of that folder by its path. Test files a description names that do not exist count one each; the other new tests of one record in one folder count as one file.
+
+A new folder below a full one also has to pass the rule `test design grounding`, which accepts it when the full folder holds a listed existing test or when a declared new file lies directly in it (see [Existing tests](#existing-tests)).
 
 ---
 

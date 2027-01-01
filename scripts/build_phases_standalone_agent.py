@@ -23,8 +23,8 @@ _REQUIRED = {
         "declared_files", "sources")),
     *(f"kernel/standalone_agent/families/planning/{name}.py" for name in (
         "__init__", "authors", "case", "decisions", "design", "design_fields/__init__",
-        "design_fields/answer", "design_fields/record_text", "enrich_answer", "existing",
-        "family", "guard",
+        "design_fields/answer", "design_fields/folder_room", "design_fields/record_text",
+        "enrich_answer", "existing", "family", "guard",
         "handoff", "records", "store", "truth", "truth_checks", "truth_validator",
         "validators")),
     *(f"kernel/standalone_agent/families/review/{name}.py" for name in (

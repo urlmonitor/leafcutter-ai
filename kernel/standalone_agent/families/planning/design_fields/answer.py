@@ -52,6 +52,10 @@ goes into "anomalies".
 refused. For a record, or a group of its fields, that your role tells you to write nothing for,
 return empty lists. Give "reference_file_path" only for a record whose hold_reason is
 "{PENDING}"; code then clears that marker. No markdown or commentary.
+"test_folders" gives, for each offered test folder, the files it holds and may hold. A design puts
+no new test file into a folder marked "full" there, nor more new files than a folder has room for:
+use another folder, a new one directly below it, or add to an existing test file and name that
+file by its path in the entry's description.
 For a record built with tests in Python, the test writer may only write new test_*.py files, each
 below a tests/, test/ or unit_tests/ folder. A design that asks it for an __init__.py, a
 conftest.py, a helper or a data file is refused: let the test file hold its fixtures and helpers.
