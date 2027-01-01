@@ -30,6 +30,7 @@ from kernel.standalone_agent.families.build_paths import is_permitted
 from kernel.standalone_agent.families.planning import guard, handoff, records
 from kernel.standalone_agent.families.planning.case import Gathering, PlanningCase
 from kernel.standalone_agent.families.planning.design_fields import answer as design_answer
+from kernel.standalone_agent.families.planning.design_fields import folder_room
 
 _DESIGNER = design_answer.DESIGNER
 _PENDING = design_answer.PENDING
@@ -172,7 +173,9 @@ def gather_design(gathering: Gathering) -> PlanningCase:
     files, withheld, leavable = _openable(gathering, report, stored)
     planned = {item["path"] for entry in report["records"] for item in entry["declared_files"]
                if item["state"] == "to_be_created"}
+    rooms = folder_room.offered(gathering.install_root, gathering.sources.workspace, report)
     evidence = {"records": list(stored.values()), "pre_pass_report": report, "files": files,
+                "test_folders": rooms,
                 "files_not_supplied": withheld, "size_limit_chars": DESIGN_CHARS,
                 "today": date.today().isoformat()}
     facts = {"records": stored, "texts": {data["id"]: text for text, data in handed},
@@ -270,9 +273,10 @@ def _check_reference(
 def check_design(admitted: Any, files: dict[str, str]) -> None:
     """Each designed record is grounded in the supplied files; the others pass unchanged.
 
-    A design that asks for a file the test writer may not write is refused (build_demands).
+    A design that asks for a file the test writer may not write is refused (build_demands), as is
+    one that puts a new test file into a full folder (folder_room).
     """
-    unwritable = []
+    unwritable, designed = [], []
     facts = admitted.detail.facts
     exempt = {ac_id: _pending_keys(data) for ac_id, data in facts["records"].items()}
     batch = set(facts["report"]["batch"])
@@ -288,6 +292,8 @@ def check_design(admitted: Any, files: dict[str, str]) -> None:
         if data.get("test_required") is not False or "test_spec" in data:
             _check_design_of(facts, ac_id, data)
             unwritable += [f"{ac_id}: {fault}" for fault in design_faults(facts["workspace"], data)]
+            designed.append((ac_id, data))
+    unwritable += folder_room.refusals(admitted.install_root, facts["workspace"], designed)
     if unwritable:
         fail_output_rejected("\n".join(unwritable))
 
@@ -339,4 +345,6 @@ def stand_in_design(case: PlanningCase) -> dict[str, str]:
 #   refused with the way out. (#DK-900d-1-vi)
 # - 2026-12-31 [python-coder]: The tests the pre-pass finds by search are sent with their
 #   helpers, within their own bound. (#DK-900d-1-x)
+# - 2027-01-01 [python-coder]: The designer is shown the room of each test folder, and a new
+#   test file in a full one is refused. (#DK-900d-1-xi)
 # ====================================================================

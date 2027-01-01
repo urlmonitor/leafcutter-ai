@@ -43,7 +43,7 @@ def _incomplete(fail: Refusal, message: str) -> NoReturn:
         raise
 
 
-def _run(
+def run_script(
     install_root: Path, script: Path, arguments: list[str], stdin: str = "",
     fail: Refusal = fail_admission,
 ) -> str:
@@ -95,7 +95,7 @@ def script_errors(
     fail: Refusal = fail_admission,
 ) -> list[str]:
     """Run one shipped check script over ``payload`` and return the findings it prints."""
-    out = _run(install_root, script, arguments, json.dumps(payload, default=str), fail)
+    out = run_script(install_root, script, arguments, json.dumps(payload, default=str), fail)
     try:
         errors = json.loads(out)["errors"]
     except (ValueError, KeyError, TypeError, RecursionError):
@@ -105,7 +105,7 @@ def script_errors(
 
 def pre_pass(install_root: Path, workspace: Path, ids: list[str]) -> Any:
     """Return the design pre-pass report of ``ids`` over the stored records, as of now."""
-    out = _run(install_root, install_root / _PRE_PASS, [
+    out = run_script(install_root, install_root / _PRE_PASS, [
         "--ids", ",".join(ids), "--repo-root", str(workspace),
         "--store-root", str(workspace / "docs" / "acceptance-criteria")])
     try:

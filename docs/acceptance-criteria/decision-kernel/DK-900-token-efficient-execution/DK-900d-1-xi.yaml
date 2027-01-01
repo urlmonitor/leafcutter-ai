@@ -9,7 +9,7 @@ components:
 - ac_driven_dev
 status: active
 priority: high
-work_status: todo
+work_status: done
 req_status: draft
 readiness: approved
 created: '2027-01-01'
@@ -102,6 +102,8 @@ declared_files:
   state: existing
 - path: kernel/graphs/planning/checks/tree_limits.py
   state: existing
+- path: kernel/standalone_agent/families/planning/design_fields/folder_room.py
+  state: to_be_created
 it_requirements:
 - The file-counting rule (what counts as a file) and the per-folder limit must be read from the single
   source the commit check for folder density uses; neither may be restated or duplicated in the planning
