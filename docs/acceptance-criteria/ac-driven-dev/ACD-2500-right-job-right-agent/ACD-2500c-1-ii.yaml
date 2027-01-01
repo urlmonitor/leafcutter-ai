@@ -16,7 +16,8 @@ criteria: |
   When the requirement rule check runs,
   Then the folder is accepted if the declared files list a file to be created directly in it,
   And the folder is refused as missing if they do not, for example because its name is mistyped, the new file lies in a subfolder, the file is declared as existing, or only the test entry itself says to be created,
-  And on a requirement without declared files the folder is refused as missing, also when the test entry says to be created.
+  And on a requirement without declared files the folder is refused as missing, also when the test entry says to be created,
+  And a new folder directly below one that holds existing tests of the declared files is accepted too, as the one exception to the refusals above (DK-900d-1-x).
 depends_on:
   - ACD-2500c-1
   - ACD-2500c-1-i
@@ -63,6 +64,10 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-30'
+- reason: 'DK-900d-1-x adds one exception: a new folder directly below one that holds existing tests of the declared files is
+    accepted. Planning run gr-plan-71918787 was refused for such a folder. A criterion line added; the others unchanged.'
+  date: '2026-12-31'
+  by: smart-bug-resolver
 superseded_by: null
 covered_by: []
 implemented_by: []

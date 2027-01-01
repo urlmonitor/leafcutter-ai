@@ -28,6 +28,21 @@
             }
           },
           "test_dirs": {"type": "array"},
+          "existing_tests": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "helpers", "helpers_not_listed"],
+              "properties": {
+                "path": {"type": "string"},
+                "helpers": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
+                "helpers_not_listed": {"type": "integer"}
+              }
+            }
+          },
+          "existing_tests_not_listed": {"type": "integer"},
           "reference_files": {"type": "array"}
         }
       }

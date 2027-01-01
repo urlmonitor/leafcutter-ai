@@ -122,6 +122,12 @@ declared_files state tells you whether each code file exists or is still to_be_c
 Never re-derive these facts. Set `target_dir` to a test directory from test_dirs, with a
 trailing slash.
 
+A report may list `existing_tests`: tests of the record's declared files that the pre-pass
+found by searching, best first, each with the helpers it uses. Read these and their helpers,
+put a new test into the folder whose tests and helpers can drive the change, and cite such a
+test as `convention_test_file`. `target_dir` may also be a new subfolder directly below the
+folder of one of these tests, for example when that folder is full.
+
 For a clause about code that does not exist yet, set to_be_created: true on the entry and
 cite in `convention_test_file` an existing neighbouring test file that you opened and read
 as the convention the new test follows. Open that file first; do not cite one you have not

@@ -29,7 +29,7 @@ The code-aware step writes the test design (`test_spec`) for requirement records
 
 ## Design pre-pass
 
-`scripts/ac_store/design_prepass.py` prints the mechanical file facts of a batch. It never writes. Deployed to `<root>/scripts/ac_store/` (`RULE_CHECK_DEPLOY_MAP`).
+`scripts/ac_store/design_prepass.py` prints the mechanical file facts of a batch, and the existing tests of the declared files. It never writes. Deployed to `<root>/scripts/ac_store/` (`RULE_CHECK_DEPLOY_MAP`).
 
 ```
 python design_prepass.py --ids A,B,C [--store-root DIR] [--repo-root DIR] [--test-root unit_tests/]
@@ -49,7 +49,9 @@ stdout is exactly one JSON document; every path is repo-root-relative POSIX with
 ```json
 {"batch": ["ID"], "records": [{"id": "ID",
   "declared_files": [{"path": "p", "state": "exists | to_be_created | neither"}],
-  "test_dirs": [{"path": "d", "exists": true}],
+  "test_dirs": [{"path": "d", "exists": true, "found": true}],
+  "existing_tests": [{"path": "t", "helpers": ["h"], "helpers_not_listed": 0}],
+  "existing_tests_not_listed": 0,
   "reference_files": [{"path": "r", "exists": true, "same_type": true, "same_area": true}]}]}
 ```
 
@@ -59,13 +61,31 @@ stdout is exactly one JSON document; every path is repo-root-relative POSIX with
 |---|---|
 | Scope (`batch`, `records`) | An id whose record is a leaf (`level` L2 or L3) and has a non-empty `test_intent`, declared files, or `package_surface: true`. Any other id is skipped silently, so L0/L1 composites are harmless. |
 | `declared_files[].state` | The tree wins: on disk is `exists`; else declared `to_be_created` is `to_be_created`; else `neither`. A path with `..` or an absolute form is `neither` and is never resolved outside the repo. A record with no declared files has `declared_files: []`, read as "not evaluated: no declared files". Read only through `declared_files.get_declared_files`. |
-| `test_dirs` | The distinct `target_dir` values of the record's `test_spec`, plus `<test-root>/<name of the parent directory>` for each declared file (`scripts/ac_store/x.py` gives `unit_tests/ac_store`); sorted, each with `exists`. |
+| `test_dirs` | The distinct `target_dir` values of the record's `test_spec`, plus `<test-root>/<name of the parent directory>` for each declared file (`scripts/ac_store/x.py` gives `unit_tests/ac_store`); sorted, each with `exists`. The folder of a listed existing test that is not among them is added with `found: true`. |
+| `existing_tests` | See [Existing tests](#existing-tests). The key, `existing_tests_not_listed` and `found` are absent when no test is found. |
 | `reference_files` | The record's `it_requirements.reference_file_path`, plus, only when `hold_reason` is `reference file pending`, up to 10 candidates: the files in the deliverable's directory with the deliverable's suffix, excluding the deliverable, sorted. |
 | Deliverable | The first declared file with state `to_be_created`, else the first declared file. |
 | **Same type** | The reference file has the same lower-cased suffix as the deliverable (`.py` and `.PY` match; `.py` and `.md` do not). |
 | **Same area** | The reference file has the same parent directory as the deliverable. |
 
 `same_type` and `same_area` are judged from the paths alone; `exists` is a separate fact, so a reference that is not on disk still reports both. The constants (`DEFAULT_TEST_ROOT`, `PENDING_MARKER`, `MAX_CANDIDATES`) sit at the top of the module.
+
+### Existing tests
+
+The search (`scripts/ac_store/prepass_search/found_tests.py`) reads every file of the project that matches `testing_context.naming_pattern` (default `test_*.py`), not only those below the test root. Hidden folders, `node_modules`, `__pycache__`, `site-packages`, virtual environments and nested checkouts are not entered. Declared files are not listed.
+
+| Part | Rule |
+|---|---|
+| A test concerns a declared file | It, or a helper it uses, imports or names the module or its path (strongest), imports or names its package, or mentions its name as a word (weakest). Names many files share, such as `state`, `answer`, `gate_steps` or `__init__`, never count as a word alone. A declared file that is not code counts only weakly. |
+| Order | A test that imports or names comes before one that only mentions. Folders take turns: the next is the folder with the most tests of the declared files not yet reached. A folder counts its own tests and those elsewhere that use one of its helpers. |
+| Helpers | The `conftest.py` of the test's folder, and the files it imports from a `tests`, `unit_tests` or `test` folder that are not tests. |
+| Bounds | 4 tests per record, 4 helpers per test. `existing_tests_not_listed` and `helpers_not_listed` count the rest. |
+
+The planning run and the standalone run send these files to the designer after the declared, pending and named files, at most 12 files and 150,000 characters; what does not fit is listed in `files_not_supplied`.
+
+The `test design grounding` rule accepts a `target_dir` that is a new folder directly below the folder of a listed test (see [requirement-rule-check.md](requirement-rule-check.md)).
+
+A report taken before a matching test file was added, changed or removed no longer matches: the standalone run refuses it and the pre-pass has to be run again.
 
 ### Determinism and failure
 

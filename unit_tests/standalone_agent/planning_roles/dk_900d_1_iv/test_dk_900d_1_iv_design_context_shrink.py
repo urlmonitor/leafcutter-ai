@@ -49,8 +49,9 @@ def _workspace(tmp_path: Path, *, record_names_a_test: bool = False) -> Path:
         ps.put(ws / NAMED, _mention(9_000))
         ps.write_record(ws, {**ps.stored(ws, ps.L2_IDS[0]),
                              "test_spec": [{"convention_test_file": NAMED}]})
-        ps._put_pre_pass(ws)
-        ps.put(ws / "assignment.json", json.dumps(ps.assignment(ws, ps.DESIGNER)))
+    # The report lists the tests of the declared file, so it is taken after they are written.
+    ps._put_pre_pass(ws)
+    ps.put(ws / "assignment.json", json.dumps(ps.assignment(ws, ps.DESIGNER)))
     return ws
 
 

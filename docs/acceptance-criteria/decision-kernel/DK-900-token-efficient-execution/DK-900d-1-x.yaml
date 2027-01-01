@@ -1,0 +1,203 @@
+id: DK-900d-1-x
+title: 'The test designer is told where the tests of the declared files are and reads a few of them'
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a requirement whose declared files already have tests somewhere in the project,
+  When the facts for the test design are collected and the test designer is started,
+  Then the folders that hold those tests are named, found by searching the project's test files and not by guessing from a folder name, and a folder whose tests import or name a declared module comes before one that only mentions a common word,
+  And the designer is sent the best few of these tests together with the shared helper files they use, bounded in number and size, and whatever is not sent is named as not sent,
+  And a declared file always keeps its place in the designer's context before any of these tests,
+  And a requirement whose declared files have no tests is handled as before,
+  And the designer may name a new folder below a named one as the place for a test, and the check of the test design accepts a new folder directly below one that holds these tests and no other missing folder,
+  And the same project content gives the same answer on every machine and run.
+depends_on:
+  - DK-900d-1
+doc_links:
+  - path: docs/reference/code-aware-step.md
+    relationship: modifies
+    status: exists
+    relevance: 'Defines what the pre-pass reports to the test designer.'
+  - path: docs/product-truth/schemas/design-prepass-report.schema.json
+    relationship: modifies
+    status: exists
+    relevance: 'The form of the report; it gains the found tests.'
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/design_prepass.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/design.py
+    state: existing
+  - path: scripts/ac_store/prepass_search/found_tests.py
+    state: to_be_created
+  - path: scripts/ac_store/prepass_search/__init__.py
+    state: to_be_created
+  - path: scripts/ac_store/_rc_design_grounding.py
+    state: existing
+  - path: scripts/build_phases_ac_store_rc.py
+    state: existing
+  - path: docs/reference/requirement-rule-check.md
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/dk_900d_1_x/test_dk_900d_1_x_new_subfolder.py
+    state: to_be_created
+  - path: templates/agents/test-designer.md
+    state: existing
+  - path: docs/product-truth/schemas/design-prepass-report.schema.json
+    state: existing
+  - path: docs/reference/code-aware-step.md
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/dk_900d_1_x/test_dk_900d_1_x_real_test_folders.py
+    state: to_be_created
+  - path: unit_tests/standalone_agent/planning_roles/dk_900d_1_x/__init__.py
+    state: to_be_created
+it_requirements:
+  - 'Test files are the files matching testing_context.naming_pattern of the project (default test_*.py). Hidden folders, installed packages and nested checkouts are not searched.'
+  - 'The report keys are added only when tests were found, so a report without them is unchanged and the comparison of a supplied report with a fresh one still holds.'
+  - 'Words such as gate_steps, state, answer and __init__ count only together with their package or path.'
+test_intent:
+  - clause: 'the folders that hold those tests are named, found by searching the project''s test files and not by guessing from a folder name, and a folder whose tests import or name a declared module comes before one that only mentions a common word'
+    needs_test: true
+    reason: 'A run put thirteen tests into a folder that cannot drive the changed code.'
+  - clause: 'the designer is sent the best few of these tests together with the shared helper files they use, bounded in number and size, and whatever is not sent is named as not sent'
+    needs_test: true
+    reason: 'Without the helpers a planned test cannot follow one that exists.'
+  - clause: 'a declared file always keeps its place in the designer''s context before any of these tests'
+    needs_test: true
+    reason: 'A test must never push out the code under change.'
+  - clause: 'a requirement whose declared files have no tests is handled as before'
+    needs_test: true
+    reason: 'New areas must keep the current behaviour.'
+  - clause: 'the designer may name a new folder below a named one as the place for a test'
+    needs_test: true
+    reason: 'A full folder needs a subfolder.'
+  - clause: 'the check of the test design accepts a new folder directly below one that holds these tests and no other missing folder'
+    needs_test: true
+    reason: 'A planning run was refused for exactly such a folder.'
+  - clause: 'the same project content gives the same answer on every machine and run'
+    needs_test: true
+    reason: 'The supplied report is compared with a fresh one.'
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-31'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Seen in gr-plan-71918787, step author_test_design: the declared files lie below kernel/graphs/build_run,
+  kernel/standalone_agent/families/review and scripts/build_orchestration. The pre-pass guessed test folders
+  from the parent folder names only, so of the existing ones the designer learned unit_tests/build_orchestration
+  (and two unrelated folders) and put all thirteen tests there.
+test_spec:
+  - name: test_the_folder_of_the_tests_is_found_by_search_not_by_name
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_x/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'The real pre-pass names a tests folder that no name guess reaches, before one that only mentions a common word.'
+    proves_clause: 'the folders that hold those tests are named, found by searching the project''s test files and not by guessing from a folder name, and a folder whose tests import or name a declared module comes before one that only mentions a common word'
+    code_file: scripts/ac_store/design_prepass.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_iv/test_dk_900d_1_iv_design_context_shrink.py
+    must_catch:
+      - 'only the name guess is used'
+      - 'a common word counts like an import'
+  - name: test_the_designer_is_sent_the_found_tests_and_their_helpers
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_x/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'The design step is sent the found test and the helper it imports.'
+    proves_clause: 'the designer is sent the best few of these tests together with the shared helper files they use, bounded in number and size, and whatever is not sent is named as not sent'
+    code_file: kernel/standalone_agent/families/planning/design.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_iv/test_dk_900d_1_iv_design_context_shrink.py
+    must_catch:
+      - 'helpers are not sent'
+  - name: test_what_is_over_the_bound_is_named_as_not_sent
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_x/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'More tests and more text than the bound: the rest is named as not supplied.'
+    proves_clause: 'the designer is sent the best few of these tests together with the shared helper files they use, bounded in number and size, and whatever is not sent is named as not sent'
+    code_file: kernel/standalone_agent/families/planning/design.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_iv/test_dk_900d_1_iv_design_context_shrink.py
+    must_catch:
+      - 'no bound on the found tests'
+      - 'left out silently'
+  - name: test_a_declared_file_keeps_its_place_before_the_found_tests
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_x/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'With room for the declared file only, the found tests are left out and not the declared file.'
+    proves_clause: 'a declared file always keeps its place in the designer''s context before any of these tests'
+    code_file: kernel/standalone_agent/families/planning/design.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_iv/test_dk_900d_1_iv_design_context_shrink.py
+    must_catch:
+      - 'tests push a declared file out'
+  - name: test_without_existing_tests_the_report_is_as_before
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_x/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'No test mentions the file: the report has the keys and folders it had.'
+    proves_clause: 'a requirement whose declared files have no tests is handled as before'
+    code_file: scripts/ac_store/design_prepass.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_iv/test_dk_900d_1_iv_design_context_shrink.py
+  - name: test_a_new_subfolder_below_a_found_folder_is_taken
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_x/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: 'A design naming a folder below a found folder passes the check.'
+    proves_clause: 'the designer may name a new folder below a named one as the place for a test'
+    code_file: kernel/standalone_agent/families/planning/design.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_iv/test_dk_900d_1_iv_design_context_shrink.py
+  - name: test_the_answer_does_not_depend_on_the_line_endings_or_the_run
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_x/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'CRLF and LF checkouts and two runs give the same bytes.'
+    proves_clause: 'the same project content gives the same answer on every machine and run'
+    code_file: scripts/ac_store/design_prepass.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/dk_900d_1_iv/test_dk_900d_1_iv_design_context_shrink.py
+  - name: test_a_new_folder_directly_below_a_folder_with_tests_is_taken
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_x/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: 'The grounding rule over a project tree with tests of the declared file.'
+    proves_clause: 'the check of the test design accepts a new folder directly below one that holds these tests and no other missing folder'
+    code_file: scripts/ac_store/_rc_design_grounding.py
+    convention_test_file: unit_tests/ac_store/test_acd_2500c_1_ii.py
+    must_catch:
+      - 'revert the fix'
+  - name: test_every_other_missing_folder_stays_refused
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_x/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'The grounding rule over a project tree with tests of the declared file.'
+    proves_clause: 'the check of the test design accepts a new folder directly below one that holds these tests and no other missing folder'
+    code_file: scripts/ac_store/_rc_design_grounding.py
+    convention_test_file: unit_tests/ac_store/test_acd_2500c_1_ii.py
+    must_catch:
+      - 'any new folder is accepted'
+      - 'a deeper invented folder is accepted'

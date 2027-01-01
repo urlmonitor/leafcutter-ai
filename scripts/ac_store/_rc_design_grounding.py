@@ -17,7 +17,9 @@ ARCHITECTURE: One family object (NAME, pure `evaluate_record`), registered in
     `declared_files.get_declared_files`: an entry's `to_be_created` flag alone never grounds a path,
     only the record's declared to_be_created list does. A target_dir that is not in the tree is
     announced by a declared to_be_created file directly in it, not by one in a subfolder
-    (ACD-2500c-1-ii). Findings are `needs a decision` with
+    (ACD-2500c-1-ii). One other missing folder is accepted: a direct new subfolder of a folder
+    that holds existing tests of the declared files, as the design pre-pass names them
+    (design_prepass.existing_test_folders, DK-900d-1-x). Findings are `needs a decision` with
     `detail = {"kind", "entry", "path"}` (kind in absent | no-clause | dangling-clause |
     missing-dir | missing-convention; `entry` is the test_spec entry name; directories have no
     trailing slash), and `detail = {"kind": "not-grounded"}` for the opened-files check. A code_file
@@ -32,14 +34,19 @@ DECISION HISTORY:
     legitimately supplied); the empty-list check plus existence is the scope.
   - 2026-12-30 [python-coder/ACD-2500c-1-ii]: A target_dir announced by a declared new file directly
     in it is accepted (planning run gr-plan-37006868 was refused for a folder its file list announced).
+  - 2026-12-31 [python-coder/DK-900d-1-x]: A direct new subfolder of a folder with existing tests of
+    the declared files is accepted (planning run gr-plan-71918787 was refused for such a folder).
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from functools import cache
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any
 
 from _rc_report import DISPOSITION_DECISION, DISPOSITION_NOT_EVALUATED, FAMILY_TEST_DESIGN_GROUNDING, Finding
+from design_prepass import existing_test_folders, in_repo
 from _test_intent import (
     AUTHORSHIP_KEY,
     ENTRY_CLAUSE_KEY,
@@ -122,21 +129,28 @@ def _clause_findings(record: Any, entry: dict, name: str, intent_clauses: set[st
     return []
 
 
-def _target_dir_findings(ctx: Any, record: Any, entry: dict, name: str, declared: Any) -> list[Finding]:
-    """`missing-dir` for a target_dir neither in the tree nor holding a declared new file directly; without
-    declared files nothing announces it, whatever the entry's to_be_created flag says."""
+def _target_dir_findings(
+    ctx: Any, record: Any, entry: dict, name: str, declared: Any, held: Callable[[], set[str]],
+) -> list[Finding]:
+    """`missing-dir` for a target_dir neither in the tree, nor holding a declared new file directly, nor
+    directly below a folder with existing tests of the declared files; without declared files nothing
+    announces it, whatever the entry's to_be_created flag says."""
     target = entry.get("target_dir")
     if not isinstance(target, str) or not target or _in_tree(ctx, target.rstrip("/")):
         return []
     folder = target.replace("\\", "/").rstrip("/")
     created = set() if isinstance(declared, NoDeclaredFiles) else _created_paths(declared)
     announced = {PurePosixPath(path).parent.as_posix() for path in created}
-    return [] if folder in announced else [_finding(record, "missing-dir", name, folder)]
+    if folder in announced or (in_repo(folder) and PurePosixPath(folder).parent.as_posix() in held()):
+        return []
+    return [_finding(record, "missing-dir", name, folder)]
 
 
-def _location_findings(ctx: Any, record: Any, entry: dict, name: str, declared: Any) -> list[Finding]:
+def _location_findings(
+    ctx: Any, record: Any, entry: dict, name: str, declared: Any, held: Callable[[], set[str]],
+) -> list[Finding]:
     """The target_dir findings; `missing-convention` for an absent cited convention file."""
-    found = _target_dir_findings(ctx, record, entry, name, declared)
+    found = _target_dir_findings(ctx, record, entry, name, declared, held)
     convention = entry.get(ENTRY_CONVENTION_KEY)
     if isinstance(convention, str) and convention and not _in_tree(ctx, convention):
         found.append(_finding(record, "missing-convention", name, convention))
@@ -174,9 +188,11 @@ def evaluate_record(ctx: Any, record: Any) -> list[Finding]:
     declared = get_declared_files(record)
     intent = intent_entries(record)
     clauses = None if intent is None else {normalise_clause(str(item.get("clause", ""))) for item in intent}
+    # The test search is run only for a missing folder, and then once for the record.
+    held = cache(lambda: existing_test_folders(ctx.repo_root, record))
     for entry in (item for item in spec if isinstance(item, dict)):
         name = str(entry.get("name", ""))
         found += _code_file_findings(ctx, record, entry, name, declared)
         found += _clause_findings(record, entry, name, clauses)
-        found += _location_findings(ctx, record, entry, name, declared)
+        found += _location_findings(ctx, record, entry, name, declared, held)
     return found

@@ -4,7 +4,8 @@ MODULE: design_prepass
 GOAL: Print, as ONE deterministic JSON document, the mechanical file facts of a batch of
     requirement records for the code-aware test designer: per declared file `exists` /
     `to_be_created` / `neither`, per named test directory its existence, per reference file its
-    existence, same file type and same area. Read-only.
+    existence, same file type and same area, and the existing tests of the declared files, found
+    by a search, with the helpers they use. Read-only.
 BUSINESS CONTEXT: ACD-2500d-5-i (ADR-071, ADR-072; G4 architect note section 3). The agent that
     opens source files must not guess whether a file is in the tree; this script tells it, and
     the workflow reads the report from disk (no report = no dispatch). The definitions of
@@ -19,10 +20,13 @@ ARCHITECTURE: `python design_prepass.py --ids A,B [--store-root DIR] [--repo-roo
     declared_files.get_declared_files. In scope: a leaf (L2/L3) record with a test_intent,
     declared files or package_surface true; other ids are skipped silently. Flat sibling
     modules _rc_records, _rc_report, _test_intent and declared_files; deployed to
-    <root>/scripts/ac_store/.
+    <root>/scripts/ac_store/. Test search (DK-900d-1-x): every file of the project matching
+    testing_context.naming_pattern; no size or time of a file is read, so checkouts agree.
 
 DECISION HISTORY:
   - 2026-10-14 [python-coder/ACD-2500d-5-i]: Created per the G4 architect note, section 3.
+  - 2026-12-31 [python-coder/DK-900d-1-x]: Existing tests are searched, not guessed from folder
+    names; a run put every planned test into a folder that could not drive the change.
 """
 
 from __future__ import annotations
@@ -37,6 +41,7 @@ from _rc_records import build_id_index, infer_repo_root, load_one
 from _rc_report import Finding
 from _test_intent import intent_entries
 from declared_files import NoDeclaredFiles, get_declared_files
+from prepass_search.found_tests import TestIndex, existing_tests
 
 DEFAULT_TEST_ROOT = "unit_tests/"
 PENDING_MARKER = "reference file pending"
@@ -44,6 +49,7 @@ MAX_CANDIDATES = 10
 LEAF_LEVELS = ("L2", "L3")
 STATE_EXISTS, STATE_TO_BE_CREATED, STATE_NEITHER = "exists", "to_be_created", "neither"
 _CONFIG_DIRS = (".claude", ".leafcutter")
+DEFAULT_TEST_PATTERN = "test_*.py"
 
 
 def in_repo(path: str) -> bool:
@@ -153,10 +159,10 @@ def in_scope(record: dict) -> bool:
     )
 
 
-def record_report(repo_root: Path, record: dict, test_root: str) -> dict[str, Any]:
-    """The report entry of one in-scope record."""
+def record_report(repo_root: Path, record: dict, test_root: str, index: TestIndex) -> dict[str, Any]:
+    """The report entry of one in-scope record; the test keys appear only when tests were found."""
     entries = declared_entries(record)
-    return {
+    report: dict[str, Any] = {
         "id": str(record["id"]),
         "declared_files": sorted(
             ({"path": e["path"], "state": file_state(repo_root, e)} for e in entries), key=lambda d: d["path"]
@@ -164,6 +170,15 @@ def record_report(repo_root: Path, record: dict, test_root: str) -> dict[str, An
         "test_dirs": named_test_dirs(repo_root, record, entries, test_root),
         "reference_files": reference_files(repo_root, record, deliverable_of(entries)),
     }
+    listed, more = existing_tests(index, [e["path"] for e in entries if in_repo(e["path"])])
+    if listed:
+        known = {d["path"] for d in report["test_dirs"]}
+        folders = {PurePosixPath(item["path"]).parent.as_posix() for item in listed} - known
+        report["test_dirs"] = sorted(
+            report["test_dirs"] + [{"path": f, "exists": True, "found": True} for f in folders],
+            key=lambda d: d["path"])
+        report["existing_tests"], report["existing_tests_not_listed"] = listed, more
+    return report
 
 
 def load_batch(repo_root: Path, store_root: Path, ids: list[str]) -> tuple[list[dict], str | None]:
@@ -179,28 +194,47 @@ def load_batch(repo_root: Path, store_root: Path, ids: list[str]) -> tuple[list[
     return loaded, None
 
 
+def search_index(repo_root: Path) -> TestIndex:
+    """The test search over the project, by its configured test file pattern."""
+    pattern = _testing_context(repo_root).get("naming_pattern")
+    return TestIndex(repo_root, pattern if isinstance(pattern, str) and pattern else DEFAULT_TEST_PATTERN)
+
+
+
+def existing_test_folders(repo_root: Path, record: dict) -> set[str]:
+    """The folders the report names as holding existing tests of the record's declared files."""
+    paths = [e["path"] for e in declared_entries(record) if in_repo(e["path"])]
+    return {_parent(item["path"]) for item in existing_tests(search_index(repo_root), paths)[0]}
+
+
 def build_report(repo_root: Path, records: list[dict], test_root: str) -> dict[str, Any]:
     """The report of the in-scope records, sorted by id."""
     scoped = sorted((r for r in records if in_scope(r)), key=lambda r: str(r["id"]))
+    index = search_index(repo_root)
     return {
         "batch": [str(r["id"]) for r in scoped],
-        "records": [record_report(repo_root, r, test_root) for r in scoped],
+        "records": [record_report(repo_root, r, test_root, index) for r in scoped],
     }
 
 
-def default_test_root(repo_root: Path) -> str:
-    """`testing_context.test_root` of the project's skills_config.json, else `unit_tests/`."""
+def _testing_context(repo_root: Path) -> dict:
+    """`testing_context` of the project's skills_config.json, else empty."""
     for platform_dir in _CONFIG_DIRS:
         config = repo_root / platform_dir / "skills_config.json"
         if not config.is_file():
             continue
         try:
-            value = json.loads(config.read_text(encoding="utf-8")).get("testing_context", {}).get("test_root")
-        except (OSError, ValueError, AttributeError) as exc:
+            return dict(json.loads(config.read_text(encoding="utf-8")).get("testing_context", {}))
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
             print(f"design_prepass: ignoring unreadable {config}: {exc}", file=sys.stderr)
-            return DEFAULT_TEST_ROOT
-        return value if isinstance(value, str) and value else DEFAULT_TEST_ROOT
-    return DEFAULT_TEST_ROOT
+            return {}
+    return {}
+
+
+def default_test_root(repo_root: Path) -> str:
+    """`testing_context.test_root` of the project's skills_config.json, else `unit_tests/`."""
+    value = _testing_context(repo_root).get("test_root")
+    return value if isinstance(value, str) and value else DEFAULT_TEST_ROOT
 
 
 def _build_parser() -> argparse.ArgumentParser:
