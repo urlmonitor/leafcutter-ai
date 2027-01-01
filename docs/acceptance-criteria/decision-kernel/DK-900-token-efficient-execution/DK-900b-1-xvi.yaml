@@ -1,0 +1,430 @@
+id: DK-900b-1-xvi
+origin_agent: business-analyst
+title: A planted mistake that goes unnoticed a second time is prepared again once,
+  before the tests are asked for a further time
+level: L3
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+status: active
+priority: high
+work_status: todo
+req_status: draft
+readiness: approved
+created: '2026-12-31'
+implemented_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
+superseded_by: null
+risk_surface: internal
+change_target:
+- code
+- docs
+criteria: 'Given a build run in which the preparer prepared a wrong version by itself,
+  for example one that looks for the text "FOLDER TOO DENSE" where the checked program
+  prints "PRE-EXISTING DENSITY", and the tests were drafted again after that wrong
+  version went unnoticed once, and the same stored wrong version goes unnoticed a
+  second time, and the run has not prepared this wrong version again before,
+
+  When the wrong-version check names this wrong version as unnoticed the second time,
+  and the run would otherwise give the tests back to the test writer a further time,
+
+  Then the run clears the stored form of this one wrong version with the existing
+  reset command for that work and name, before any further request for new tests,
+
+  And the preparer prepares this one wrong version again before the test writer is
+  asked for new tests a further time,
+
+  And the preparer is told the alteration it planted before,
+
+  And the preparer is told that the tests passed with that alteration, so that it
+  does not plant the same thing,
+
+  And the newly prepared wrong version replaces the stored one and is checked like
+  any other wrong version,
+
+  And wrong versions the tests noticed are not cleared and not prepared again,
+
+  And a wrong version whose exact replacement is written in the requirement itself
+  is never prepared again and goes on as today,
+
+  And an unnoticed wrong version is never counted as noticed because of this,
+
+  And this happens at most once per wrong version in a run,
+
+  And when the newly prepared wrong version goes unnoticed too, the run goes on as
+  today,
+
+  And the question to the person says that the wrong version was prepared twice,
+
+  And the question to the person shows both versions, the first one and the new one.'
+depends_on:
+- DK-900b-1
+covered_by: []
+doc_links:
+- path: docs/architecture/adrs/ADR-081-wrong-version-pins-replay-replacements-per-work.md
+  relationship: describes
+  status: exists
+- path: docs/architecture/adrs/ADR-082-declared-replacement-wins-over-pin-and-preparer.md
+  relationship: describes
+  status: exists
+- path: docs/reference/wrong-version-pins.md
+  relationship: modifies
+  status: exists
+- path: docs/reference/wrong-version-runs.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+test_intent:
+- clause: the run clears the stored form of this one wrong version with the existing
+    reset command for that work and name, before any further request for new tests.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the preparer prepares this one wrong version again before the test writer
+    is asked for new tests a further time.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the preparer is told the alteration it planted before.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the preparer is told that the tests passed with that alteration, so that
+    it does not plant the same thing.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the newly prepared wrong version replaces the stored one and is checked
+    like any other wrong version.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: wrong versions the tests noticed are not cleared and not prepared again.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: a wrong version whose exact replacement is written in the requirement itself
+    is never prepared again and goes on as today.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: an unnoticed wrong version is never counted as noticed because of this.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: this happens at most once per wrong version in a run.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: when the newly prepared wrong version goes unnoticed too, the run goes on
+    as today.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the question to the person says that the wrong version was prepared twice.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the question to the person shows both versions, the first one and the new
+    one.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: DK-900b-1, DK-900b-1-vii, TQ-500g-1-xvi.'
+declared_files:
+- path: kernel/graphs/build_run/gate_steps.py
+  state: existing
+- path: kernel/graphs/build_run/state.py
+  state: existing
+- path: kernel/graphs/build_run/author_steps.py
+  state: existing
+- path: kernel/graphs/build_run/finish_steps.py
+  state: existing
+- path: kernel/standalone_agent/families/review/breaker.py
+  state: existing
+- path: scripts/build_orchestration/wrong_version_writer.py
+  state: existing
+- path: scripts/build_orchestration/_wvp_store.py
+  state: existing
+- path: scripts/build_orchestration/_wvp_plan.py
+  state: existing
+- path: docs/reference/wrong-version-pins.md
+  state: existing
+- path: kernel/graphs/build_run/re_preparation/__init__.py
+  state: to_be_created
+- path: scripts/build_phases_graph_runs.py
+  state: existing
+- path: config/package_boundary.json
+  state: existing
+it_requirements:
+- Must reuse the existing wrong-version reset command (TQ-500g-1-xvi) and the stored form defined by ADR-081
+  and ADR-082; no second clearing or storage mechanism may be added.
+- 'Exception to TQ-500g-1-xvi, stated here: TQ-500g-1-xvi states that no step other than the operator''s
+  command clears a stored wrong version. This requirement allows exactly one exception: the build run
+  may discard a wrong version that it prepared itself, through the existing reset command, once per wrong
+  version in a run, and only after that wrong version went unnoticed twice. TQ-500g-1-xvi receives an
+  amended_by entry pointing to DK-900b-1-xvi in the same pull request.'
+- 'The exception must not widen: the build run must not clear any wrong version that the operator or the
+  requirement supplied, any wrong version the tests noticed, or any wrong version that has already been
+  discarded once in this run. Every other rule of TQ-500g-1-xvi stays in force unchanged.'
+- When the build run triggers the reset under this exception, the protocol record of the clearing must
+  name the build run as the trigger and must not name the operator. A clearing by the operator's own command
+  must keep naming the operator.
+- The re-preparation decision must be driven by per-wrong-version state recorded for the run, so that
+  the at-most-once limit holds per wrong version across repeated checks and resumed runs.
+- Eligibility must be derived from data on the wrong version (prepared by the run versus replacement written
+  in the requirement), never from a hard-coded name or id.
+- 'The clear-and-prepare-again step must be idempotent: a repeat evaluation after it has happened must
+  not clear or prepare the same wrong version a third time.'
+- A failure of the reset or of the second preparation must be surfaced per the project error handling
+  policy and must never cause the wrong version to be recorded as noticed.
+- Must log each re-preparation, and each decision not to re-prepare with its reason, at appropriate severity
+  levels.
+- The question to the person must carry both the first and the new alteration in full, as text a reader
+  can compare.
+- Must not change existing time limits or the old workflow scripts, and must not break existing public
+  signatures of the build run.
+- The new logic lives in the new re_preparation module and is registered in the install script and the
+  package boundary config, because gate_steps.py is over the size limit and the build_run folder is full.
+test_spec:
+- name: test_unnoticed_twice_prepared_wrong_version_is_reset_before_new_tests
+  target_dir: tests/kernel/integration/build_run/re_preparation/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: A run-prepared wrong version, unnoticed a second time, is cleared through the existing
+    reset command for that work key and name before the test writer is asked again; the call order is
+    recorded. Der Test treibt einen Bau-Lauf mit den Helfern aus tests/kernel/integration/build_run/_support.py
+    und _answers.py, nach dem Muster von tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_vii_survivors.py.
+  proves_clause: the run clears the stored form of this one wrong version with the existing reset command
+    for that work and name, before any further request for new tests.
+  code_file: kernel/graphs/build_run/finish_steps.py
+- name: test_preparer_is_asked_again_for_the_same_wrong_version
+  target_dir: tests/kernel/integration/build_run/re_preparation/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: After the reset, the preparer is asked once for exactly this one name before any request
+    for new tests. Der Test treibt einen Bau-Lauf mit den Helfern aus tests/kernel/integration/build_run/_support.py
+    und _answers.py, nach dem Muster von tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_vii_survivors.py.
+  proves_clause: the preparer prepares this one wrong version again before the test writer is asked for
+    new tests a further time.
+  code_file: kernel/graphs/build_run/author_steps.py
+- name: test_preparer_is_told_first_alteration
+  target_dir: unit_tests/standalone_agent/review_roles/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The gathered evidence for the preparer holds the full first replacement text (path, old,
+    new) of that name. Nach dem Muster von unit_tests/standalone_agent/review_roles/test_review_roles_breaker.py
+    mit _review_support.py.
+  proves_clause: the preparer is told the alteration it planted before.
+  code_file: kernel/standalone_agent/families/review/breaker.py
+- name: test_preparer_is_told_tests_passed_with_that_alteration
+  target_dir: unit_tests/standalone_agent/review_roles/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The evidence states that the tests passed with the first alteration and that the same thing
+    must not be planted again. Nach dem Muster von unit_tests/standalone_agent/review_roles/test_review_roles_breaker.py
+    mit _review_support.py.
+  proves_clause: the preparer is told that the tests passed with that alteration, so that it does not
+    plant the same thing.
+  code_file: kernel/standalone_agent/families/review/breaker.py
+- name: test_new_wrong_version_replaces_stored_pin_and_is_checked
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: With a real pin file in a scratch git repo, the new preparation replaces the reset marker
+    in <git-dir>/leafcutter/pins/<work-key>.json; the file is read back and the name goes through the
+    normal checks and verdict rows.
+  proves_clause: the newly prepared wrong version replaces the stored one and is checked like any other
+    wrong version.
+  code_file: scripts/build_orchestration/_wvp_store.py
+  convention_test_file: unit_tests/build_orchestration/test_tq500g2ii_writer_list.py
+- name: test_noticed_wrong_versions_are_not_cleared
+  target_dir: tests/kernel/integration/build_run/re_preparation/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Only a name that was caught is given; no reset call is made and no new preparation is
+    requested. Control: an unnoticed name in the same run is reset. Der Test treibt einen Bau-Lauf mit
+    den Helfern aus tests/kernel/integration/build_run/_support.py und _answers.py, nach dem Muster von
+    tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_vii_survivors.py.'
+  proves_clause: wrong versions the tests noticed are not cleared and not prepared again.
+  code_file: kernel/graphs/build_run/finish_steps.py
+  must_catch:
+  - drop the noticed-by-tests condition
+  - the gate always allows
+- name: test_declared_replacement_is_never_prepared_again
+  target_dir: tests/kernel/integration/build_run/re_preparation/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: A name whose replacement is declared in the requirement and goes unnoticed twice is not
+    reset and not prepared again; the run goes on as today. Eligibility comes from the data on the wrong
+    version, not its name. Der Test treibt einen Bau-Lauf mit den Helfern aus tests/kernel/integration/build_run/_support.py
+    und _answers.py, nach dem Muster von tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_vii_survivors.py.
+  proves_clause: a wrong version whose exact replacement is written in the requirement itself is never
+    prepared again and goes on as today.
+  code_file: kernel/graphs/build_run/finish_steps.py
+  must_catch:
+  - drop the prepared-by-the-run condition
+  - the gate always allows
+- name: test_failed_reset_or_second_preparation_never_counts_as_noticed
+  target_dir: tests/kernel/integration/build_run/re_preparation/
+  framework: pytest
+  type: unit
+  angle: failure
+  description: A failing reset and a failing second preparation each stop the step with a named error
+    and a logged warning; the name is never recorded as noticed and the pin is kept. Der Test treibt einen
+    Bau-Lauf mit den Helfern aus tests/kernel/integration/build_run/_support.py und _answers.py, nach
+    dem Muster von tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_vii_survivors.py.
+  proves_clause: an unnoticed wrong version is never counted as noticed because of this.
+  code_file: kernel/graphs/build_run/finish_steps.py
+- name: test_at_most_once_per_wrong_version_across_checks_and_resume
+  target_dir: tests/kernel/integration/build_run/re_preparation/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: Per-wrong-version state in the checkpoint records the re-preparation; a repeated check
+    and a resumed run with the same name unnoticed a third time do not reset or prepare it again. A second
+    name still gets its one re-preparation. Der Test treibt einen Bau-Lauf mit den Helfern aus tests/kernel/integration/build_run/_support.py
+    und _answers.py, nach dem Muster von tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_vii_survivors.py.
+  proves_clause: this happens at most once per wrong version in a run.
+  code_file: kernel/graphs/build_run/state.py
+  must_catch:
+  - drop the not-prepared-again-before condition
+  - drop the unnoticed-twice condition
+  - the gate always allows
+- name: test_second_survival_goes_on_as_today
+  target_dir: tests/kernel/integration/build_run/re_preparation/
+  framework: pytest
+  type: unit
+  angle: boundary
+  description: When the newly prepared wrong version also survives, the tests go back or the person is
+    asked exactly as before, with no further reset. Der Test treibt einen Bau-Lauf mit den Helfern aus
+    tests/kernel/integration/build_run/_support.py und _answers.py, nach dem Muster von tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_vii_survivors.py.
+  proves_clause: when the newly prepared wrong version goes unnoticed too, the run goes on as today.
+  code_file: kernel/graphs/build_run/gate_steps.py
+- name: test_question_says_prepared_twice
+  target_dir: tests/kernel/integration/build_run/re_preparation/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The question text of open_code_gate for a twice-prepared wrong version states that it was
+    prepared twice. Der Test treibt einen Bau-Lauf mit den Helfern aus tests/kernel/integration/build_run/_support.py
+    und _answers.py, nach dem Muster von tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_vii_survivors.py.
+  proves_clause: the question to the person says that the wrong version was prepared twice.
+  code_file: kernel/graphs/build_run/gate_steps.py
+- name: test_question_shows_both_alterations_in_full
+  target_dir: tests/kernel/integration/build_run/re_preparation/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The question contains the full first and the full new replacement text, each in readable
+    form, not cut by the 1500-character answer cut. Der Test treibt einen Bau-Lauf mit den Helfern aus
+    tests/kernel/integration/build_run/_support.py und _answers.py, nach dem Muster von tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_vii_survivors.py.
+  proves_clause: the question to the person shows both versions, the first one and the new one.
+  code_file: kernel/graphs/build_run/gate_steps.py
+- name: test_reset_cli_records_trigger_build_run_vs_operator
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Runs wrong_version_writer.py reset as a subprocess in a scratch git repo: with the build-run
+    trigger the record names the build run and not the operator; without it the record names the operator.
+    Exit 0 and the JSON shape stay unchanged.'
+  proves_clause: the run clears the stored form of this one wrong version with the existing reset command
+    for that work and name, before any further request for new tests.
+  code_file: scripts/build_orchestration/wrong_version_writer.py
+  convention_test_file: unit_tests/build_orchestration/test_tq500g2ii_writer_list.py
+test_design_opened_files:
+- kernel/graphs/build_run/finish_steps.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/state.py
+- kernel/standalone_agent/families/review/breaker.py
+- scripts/build_orchestration/wrong_version_writer.py
+- scripts/build_orchestration/_wvp_store.py
+- unit_tests/build_orchestration/test_tq500g2ii_writer_list.py
+test_design_authorship:
+  step: test-designer
+  date: '2027-01-01'
+file_findings:
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the gate question and the survivor return rules the criteria extend.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the checkpointed state where per-wrong-version re-preparation state must be kept.
+  decision: null
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the preparer request that the second preparation reuses.
+  decision: null
+- file: kernel/graphs/build_run/finish_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds wrong_version_check where unnoticed survivors are decided.
+  decision: null
+- file: kernel/standalone_agent/families/review/breaker.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It builds what the preparer is sent, where the earlier alteration must be added.
+  decision: null
+- file: scripts/build_orchestration/wrong_version_writer.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the reset CLI whose trigger record must change.
+  decision: null
+- file: scripts/build_orchestration/_wvp_store.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It implements reset and the stored form of pins and markers.
+  decision: null
+- file: scripts/build_orchestration/_wvp_plan.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It decides the re-prepared source of a reset name that the second preparation relies on.
+  decision: null
+- file: docs/reference/wrong-version-pins.md
+  verdict: describes, does not implement
+  line_range: 1-120
+  found_in: null
+  reason: It documents the reset command and its rules in prose but implements nothing.
+  decision:
+    choice: assignment stands
+    reason: The page only needs its reset rules brought in line with the one build-run exception this record's
+      code introduces, a small edit that belongs with that code change and would be too thin as a record of its own.
+    by: it-po
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the carried GRAPH_RUN_FILES list where the new module must be registered.
+  decision: null
+- file: config/package_boundary.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its graph-run-runtime section lists the build_run files where the new module must be registered.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/finish_steps.py
+- kernel/standalone_agent/families/review/breaker.py
+- scripts/build_orchestration/wrong_version_writer.py
+- scripts/build_orchestration/_wvp_store.py
+- scripts/build_orchestration/_wvp_plan.py
+- docs/reference/wrong-version-pins.md
+- scripts/build_phases_graph_runs.py
+- config/package_boundary.json
