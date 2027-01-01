@@ -1,0 +1,440 @@
+id: DK-1300a-3-i
+origin_agent: business-analyst
+title: Code block with green check, redrafts and question runs on its own input and
+  output
+level: L3
+component: decision-kernel
+components:
+- decision_kernel
+status: active
+priority: high
+work_status: todo
+req_status: draft
+readiness: approved
+created: '2027-01-01'
+implemented_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
+- reason: 'DK-1300a-2 added to depends_on to record the build order. No criterion, test or name changed.'
+  date: '2027-01-01'
+  by: claude-code
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given the code block has a written input of requirement, workspace, accepted
+  tests and, on a return, findings, plus the number of returns the run has already
+  used, it has a written output of accepted code, tests sent back with findings, or
+  cancelled, and a second small flow that is not the build run holds only that block,
+
+  When the second small flow runs the block with a requirement, workspace and accepted
+  tests, and once more on a return with findings,
+
+  Then the coder receives the findings on the return run,
+
+  And the block hands back the accepted code as soon as the green check accepts it,
+
+  And the block does not ask the person when the green check accepts the code,
+
+  And when the green check does not accept the code, the block redrafts within the
+  same redraft limits as today without asking the person,
+
+  And the green check runs again on each redrafted code,
+
+  And when the redrafts are used up and the green check still does not accept the
+  code, the block asks the person to choose retry, redraft or cancel,
+
+  And when the person chooses retry, the green check runs again,
+
+  And when the person chooses redraft, the coder drafts again,
+
+  And the block hands back that the person cancelled when the person chooses cancel,
+
+  And when the rules of today give the tests back, the block hands back that the tests
+  have to go back, together with the findings, without asking the person,
+
+  And the block gives the tests back at most three times per run, counting the returns
+  already used in its written input,
+
+  And the block itself does not decide where a return of the tests goes, the flow
+  around it does,
+
+  And the block reads no value of the surrounding flow other than its written input,
+
+  And the second small flow gets the same results from the block as the build run
+  gets,
+
+  And when the run is paused on the question, answered and continued, the answer reaches
+  the waiting question step inside the block,
+
+  And after the continue, the coder is not called again and the green check is not
+  run again for the finished draft,
+
+  And the number of model calls for a paused and continued run equals the number without
+  a pause.'
+depends_on:
+- DK-1300a-3
+- DK-1300a-2
+covered_by: []
+doc_links:
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+test_intent:
+- clause: the coder receives the findings on the return run
+  needs_test: true
+  reason: Findings are passed through the written input, and dropping them would make the redraft ignore
+    the review.
+- clause: the block hands back the accepted code as soon as the green check accepts it
+  needs_test: true
+  reason: Returning too late or not at all would change the flow around the block.
+- clause: the block does not ask the person when the green check accepts the code
+  needs_test: true
+  reason: A needless question would stop a finished run and is a behaviour a wrong edge would cause.
+- clause: when the green check does not accept the code, the block redrafts within the same redraft limits
+    as today without asking the person
+  needs_test: true
+  reason: The redraft limit is counted logic and a wrong count changes model usage.
+- clause: the green check runs again on each redrafted code
+  needs_test: true
+  reason: Skipping the check after a redraft would accept unchecked code.
+- clause: when the redrafts are used up and the green check still does not accept the code, the block
+    asks the person to choose retry, redraft or cancel
+  needs_test: true
+  reason: The question is the exit of the redraft loop and a wrong trigger would loop or skip the person.
+- clause: when the person chooses retry, the green check runs again
+  needs_test: true
+  reason: Each choice maps to a different edge and a swapped edge would do the wrong work.
+- clause: when the person chooses redraft, the coder drafts again
+  needs_test: true
+  reason: Each choice maps to a different edge and a swapped edge would do the wrong work.
+- clause: the block hands back that the person cancelled when the person chooses cancel
+  needs_test: true
+  reason: The cancelled result is one of the three outputs and the flow acts on it.
+- clause: when the rules of today give the tests back, the block hands back that the tests have to go
+    back, together with the findings, without asking the person
+  needs_test: true
+  reason: The return result must carry the findings and must not stop for a question.
+- clause: the block gives the tests back at most three times per run, counting the returns already used
+    in its written input
+  needs_test: true
+  reason: The limit is computed from the input count and an off-by-one would allow a loop or cut returns
+    short.
+- clause: the block itself does not decide where a return of the tests goes, the flow around it does
+  needs_test: true
+  reason: A second small flow routing the return itself shows the block leaves the decision to the flow.
+- clause: the block reads no value of the surrounding flow other than its written input
+  needs_test: true
+  reason: A hidden read of the flow state would break reuse in a second flow.
+- clause: the second small flow gets the same results from the block as the build run gets
+  needs_test: true
+  reason: Only a run in a second flow shows that the block works outside the build run.
+- clause: when the run is paused on the question, answered and continued, the answer reaches the waiting
+    question step inside the block
+  needs_test: true
+  reason: The answer path crosses the block boundary and a wrong path would leave the run waiting.
+- clause: after the continue, the coder is not called again and the green check is not run again for the
+    finished draft
+  needs_test: true
+  reason: Repeated finished steps cost model calls and are the defect a resume can cause.
+- clause: the number of model calls for a paused and continued run equals the number without a pause
+  needs_test: true
+  reason: The call count is a measurable cost property that a resume could silently raise.
+notes: 'Repairs or overlaps: DK-1300a-1, DK-1300a, DK-1300.'
+declared_files:
+- path: kernel/graphs/code_block/__init__.py
+  state: to_be_created
+- path: kernel/graphs/code_block/graph.py
+  state: to_be_created
+- path: kernel/graphs/code_block/state.py
+  state: to_be_created
+- path: kernel/graphs/code_block/steps.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/code_block/test_code_block.py
+  state: to_be_created
+- path: kernel/graphs/build_run/author_steps.py
+  state: existing
+- path: kernel/graphs/build_run/gate_steps.py
+  state: existing
+- path: kernel/graphs/build_run/state.py
+  state: existing
+- path: kernel/graphs/build_run/answer.py
+  state: existing
+- path: scripts/build_phases_graph_runs.py
+  state: existing
+it_requirements:
+- The entries of the new module kernel/graphs/code_block in config/package_boundary.json are added by
+  hand before the build, because the build writes only .py files
+- The block has the same form as the test block of DK-1300a-1 (kernel/graphs/test_block/ with __init__.py,
+  graph.py, state.py, steps.py) and is built after DK-1300a-2
+- The block imports nothing from kernel.graphs.build_run; what both need lives in the block or in a shared
+  module
+- The block reads only its own written input and writes only its own written output, and no other value
+  of the flow it runs in
+- The redraft limits and the limit of three returns of the tests stay the same as today, and the returns
+  already used come in through the written input
+- The block returns the tests with findings and does not route them; the flow around it decides where
+  they go
+- A paused and continued run must not pay again for finished steps and must make the same number of model
+  calls as a run without a pause
+- The answer to the question must reach the waiting step inside the block through the existing answer
+  path, not a second path
+- The list of graph files an install carries in scripts/build_phases_graph_runs.py includes the new module
+  files
+- New tests live only in tests/kernel/integration/build_run/code_block/ and do not repeat existing build
+  run tests
+delivers_to:
+  agent: python-coder
+  contract: Code block sub-graph in kernel/graphs/code_block/ with a typed input (requirement, workspace,
+    accepted tests, findings or null, returns already used as int) and a typed output that is exactly
+    one of accepted code, tests sent back with findings, or cancelled; consumed by the build run graph
+    of DK-1300a-3-ii
+test_spec:
+- name: test_coder_receives_findings_on_return_run
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A second small flow runs the block with findings; the coder's assignment holds them.
+  proves_clause: the coder receives the findings on the return run
+  code_file: kernel/graphs/build_run/author_steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_block_hands_back_accepted_code_when_green
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: With a passing green check the block ends with accepted code at once.
+  proves_clause: the block hands back the accepted code as soon as the green check accepts it
+  code_file: kernel/graphs/build_run/gate_steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_block_does_not_ask_when_green
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A green run writes no question and never waits for a person.
+  proves_clause: the block does not ask the person when the green check accepts the code
+  code_file: kernel/graphs/build_run/gate_steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_failed_check_redrafts_once_without_asking
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: A failed green check gives the coder exactly one redraft with no question; a second failure
+    is not redrafted again.
+  proves_clause: when the green check does not accept the code, the block redrafts within the same redraft
+    limits as today without asking the person
+  code_file: kernel/graphs/build_run/gate_steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+  must_catch:
+  - drop the stage not in redrafted condition
+  - drop the not passed condition
+  - the gate always allows
+- name: test_green_check_runs_after_each_redraft
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: After a redraft the green check runs again before any result is handed back.
+  proves_clause: the green check runs again on each redrafted code
+  code_file: kernel/graphs/build_run/gate_steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_question_asked_when_redrafts_used_up
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: When the redraft is used and the check still fails, the run waits at a question offering
+    retry, redraft and cancel.
+  proves_clause: when the redrafts are used up and the green check still does not accept the code, the
+    block asks the person to choose retry, redraft or cancel
+  code_file: kernel/graphs/build_run/gate_steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_retry_runs_green_check_again
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Answering retry runs the green check once more without calling the coder.
+  proves_clause: when the person chooses retry, the green check runs again
+  code_file: kernel/graphs/build_run/gate_steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_redraft_calls_coder_again
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Answering redraft calls the coder again and does not run the check first.
+  proves_clause: when the person chooses redraft, the coder drafts again
+  code_file: kernel/graphs/build_run/author_steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_cancel_hands_back_cancelled
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Answering cancel makes the block hand back the cancelled result.
+  proves_clause: the block hands back that the person cancelled when the person chooses cancel
+  code_file: kernel/graphs/build_run/gate_steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_tests_back_result_carries_findings_without_question
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Code failing as the check before gives the tests-back result with findings and no question
+    is written.
+  proves_clause: when the rules of today give the tests back, the block hands back that the tests have
+    to go back, together with the findings, without asking the person
+  code_file: kernel/graphs/build_run/gate_steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_tests_go_back_at_most_three_times_counting_input
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: With 2 returns in the input the block gives the tests back once more; with 3 it does not
+    and asks instead.
+  proves_clause: the block gives the tests back at most three times per run, counting the returns already
+    used in its written input
+  code_file: kernel/graphs/build_run/gate_steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+  must_catch:
+  - drop the returns below MAX_RETURNS condition
+  - ignore the returns already used in the input
+  - the gate always allows
+- name: test_flow_around_block_routes_the_returned_tests
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: A small flow sends the tests-back result to a node of its own choice; the block names no
+    target node.
+  proves_clause: the block itself does not decide where a return of the tests goes, the flow around it
+    does
+  code_file: kernel/graphs/build_run/state.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_block_reads_only_its_written_input
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: The block runs in a flow whose state holds only its input keys plus unrelated keys; the
+    result is the same and no other key is read.
+  proves_clause: the block reads no value of the surrounding flow other than its written input
+  code_file: kernel/graphs/build_run/state.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_second_flow_reaches_block_through_real_drive
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: reachability
+  surface_invoked: kernel.graphs.build_run.drive.drive
+  description: A second small flow and the build run, both started through the real drive path, get the
+    same results from the block.
+  proves_clause: the second small flow gets the same results from the block as the build run gets
+  code_file: kernel/graphs/build_run/drive.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_answer_reaches_waiting_question_inside_block
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: A run paused at the block's question is answered through answer.resume; the waiting step
+    receives the choice.
+  proves_clause: when the run is paused on the question, answered and continued, the answer reaches the
+    waiting question step inside the block
+  code_file: kernel/graphs/build_run/answer.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_continue_does_not_repeat_finished_steps
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: After the continue the recorded coder and green-check runs of the finished draft do not
+    increase.
+  proves_clause: after the continue, the coder is not called again and the green check is not run again
+    for the finished draft
+  code_file: kernel/graphs/build_run/answer.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_paused_run_makes_same_model_calls_as_unpaused
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The count of model calls of a paused, answered and continued run equals that of a run without
+    a pause.
+  proves_clause: the number of model calls for a paused and continued run equals the number without a
+    pause
+  code_file: kernel/graphs/build_run/answer.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+test_design_opened_files:
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/state.py
+- tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- tests/kernel/integration/build_run/_support.py
+test_design_authorship:
+  step: test-designer
+  date: '2027-01-01'
+file_findings:
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds implement, which passes the gate's answer to the coder.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds green_gate, the question, the decision and MAX_RETURNS.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the BuildState keys (test_returns, code_gate_answer) the block input is drawn from.
+  decision: null
+- file: kernel/graphs/build_run/answer.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the existing answer path that must keep serving the block.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: GRAPH_RUN_FILES is the list that must gain the code_block files.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/answer.py
+- scripts/build_phases_graph_runs.py

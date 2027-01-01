@@ -1,0 +1,269 @@
+id: DK-1300a-3-ii
+origin_agent: business-analyst
+title: Build run is put together from the test block and the code block and behaves
+  as before
+level: L3
+component: decision-kernel
+components:
+- decision_kernel
+status: active
+priority: high
+work_status: todo
+req_status: draft
+readiness: approved
+created: '2027-01-01'
+implemented_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
+- reason: 'Six planned tests removed and their test_intent set to needs_test false, because existing tests already prove those clauses and must stay green unchanged. The step-order test is worded as a test of the steps inside the block. DK-1300a-3-i added to depends_on to record the build order. No criterion changed.'
+  date: '2027-01-01'
+  by: claude-code
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given the test block and the code block exist with their own written input
+  and output, and the build run is put together from both, with one requirement that
+  has tests and one requirement for a documentation page that has no tests,
+
+  When both runs are driven to the end, and separately a build run that was started
+  before the change is continued after the change, and separately a run started after
+  the change is continued after a later change only to the steps inside one block,
+
+  Then the steps run in the same order as before the change,
+
+  And the number of model calls, returns and questions is the same as before the change,
+
+  And each step leaves the same records as before the change,
+
+  And the runs page shows the same view as before the change,
+
+  And the flow, not the code block, sends returned tests from the code block to the
+  test block,
+
+  And the documentation page run still finishes without the test block asking for
+  tests,
+
+  And the continue of the run started before the change is refused,
+
+  And the refusal states the reason, as it does today for a changed flow,
+
+  And the continue of the run after a later change only inside one block is refused
+  as well, with the same kind of reason,
+
+  And no file in the workspace of a refused run is changed,
+
+  And no model call is made for a refused run.'
+depends_on:
+- DK-1300a-3
+- DK-1300a-3-i
+covered_by: []
+doc_links:
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+test_intent:
+- clause: the steps run in the same order as before the change
+  needs_test: true
+  reason: A new test shows the build run's code steps now run inside the block in the same order, which
+    fails before the change.
+- clause: the number of model calls, returns and questions is the same as before the change
+  needs_test: false
+  reason: The existing tests under tests/kernel/integration/build_run/ cover it and must stay green unchanged; a new test would be green from the start.
+- clause: each step leaves the same records as before the change
+  needs_test: false
+  reason: The existing tests under tests/kernel/integration/build_run/ cover it and must stay green unchanged; a new test would be green from the start.
+- clause: the runs page shows the same view as before the change
+  needs_test: true
+  reason: No existing test compares the whole view of a code run, and a step that moves into a block could
+    stay pending on the page.
+- clause: the flow, not the code block, sends returned tests from the code block to the test block
+  needs_test: true
+  reason: The routing of returned tests is a new edge in the flow and a wrong edge would lose the return.
+- clause: the documentation page run still finishes without the test block asking for tests
+  needs_test: false
+  reason: The existing documentation-page tests under tests/kernel/integration/build_run/ cover it and must stay green unchanged; a new test would be green from the start.
+- clause: the continue of the run started before the change is refused
+  needs_test: true
+  reason: A changed fingerprint must refuse old runs, otherwise a run would resume on steps it never had.
+- clause: the refusal states the reason, as it does today for a changed flow
+  needs_test: false
+  reason: The existing changed-flow refusal tests under tests/kernel/integration/run_continue/ cover it and must stay green unchanged; a new test would be green from the start.
+- clause: the continue of the run after a later change only inside one block is refused as well, with
+    the same kind of reason
+  needs_test: true
+  reason: A fingerprint that misses steps inside blocks would let a changed block resume.
+- clause: no file in the workspace of a refused run is changed
+  needs_test: false
+  reason: The existing refusal tests under tests/kernel/integration/run_continue/ cover it and must stay green unchanged; a new test would be green from the start.
+- clause: no model call is made for a refused run
+  needs_test: false
+  reason: The existing refusal tests under tests/kernel/integration/run_continue/ cover it and must stay green unchanged; a new test would be green from the start.
+notes: 'Repairs or overlaps: DK-1300a-2, DK-1300a, DK-1300.'
+declared_files:
+- path: kernel/graphs/build_run/graph.py
+  state: existing
+- path: kernel/graphs/build_run/state.py
+  state: existing
+- path: kernel/graphs/build_run/author_steps.py
+  state: existing
+- path: kernel/graphs/build_run/gate_steps.py
+  state: existing
+- path: kernel/graphs/build_run/answer.py
+  state: existing
+- path: kernel/graphs/build_run/drive.py
+  state: existing
+- path: kernel/graphs/routes.py
+  state: existing
+- path: tests/kernel/integration/build_run/code_block/test_build_run_from_blocks.py
+  state: to_be_created
+it_requirements:
+- The entries of the new module kernel/graphs/code_block in config/package_boundary.json are added by
+  hand before the build, because the build writes only .py files
+- The build run is put together from the test block and the code block and must keep the order of steps,
+  the number of model calls, returns and questions, the records per step and the runs page view
+- The flow, not the code block, sends returned tests from the code block to the test block
+- The way of a documentation page with no tests keeps working and finishes without the test block asking
+  for tests
+- route_fingerprint in kernel/graphs/routes.py must also count the steps inside the code block and the
+  test block, so a change only inside one block changes the fingerprint; it is the gate that refuses a
+  continue, so name and check every place that compares fingerprints
+- A run started before the change, and a run started after the change and continued after a later change
+  inside one block, are refused on continue with a stated reason of the same kind as today for a changed
+  flow
+- A refused continue must change no file in the workspace and make no model call
+- New tests live only in tests/kernel/integration/build_run/code_block/ and do not repeat what existing
+  build run tests already prove about unchanged behaviour
+expects_from:
+  ac_id: DK-1300a-3-i
+  contract: Code block sub-graph in kernel/graphs/code_block/ with a typed input (requirement, workspace,
+    accepted tests, findings or null, returns already used as int) and a typed output that is exactly
+    one of accepted code, tests sent back with findings, or cancelled
+test_spec:
+- name: test_steps_run_in_same_order_through_real_drive
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: reachability
+  surface_invoked: kernel.graphs.build_run.drive.drive
+  description: A tested requirement and a documentation page run are driven to the end through the real
+    drive; the recorded step order equals the order before the change and the coder and green gate steps
+    run inside the code block graph.
+  proves_clause: the steps run in the same order as before the change
+  code_file: kernel/graphs/build_run/drive.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_runs_page_view_unchanged
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The whole runs-page view of a finished code run, every label and every step's final status,
+    equals the view before the change; no step that ran stays pending.
+  proves_clause: the runs page shows the same view as before the change
+  code_file: kernel/graphs/build_run/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_flow_sends_returned_tests_to_test_block
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: A code-block return of tests reaches the test block through an edge of the build graph,
+    not one inside the code block.
+  proves_clause: the flow, not the code block, sends returned tests from the code block to the test block
+  code_file: kernel/graphs/build_run/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_run_started_before_change_is_refused
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: A run whose stored fingerprint is that of the old flow is refused on continue.
+  proves_clause: the continue of the run started before the change is refused
+  code_file: kernel/graphs/routes.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+  must_catch:
+  - drop the fingerprint differs condition
+  - the gate always allows
+- name: test_change_only_inside_one_block_is_refused
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: After a run starts, one node name inside the code block is changed; the continue is refused
+    with the same kind of reason.
+  proves_clause: the continue of the run after a later change only inside one block is refused as well,
+    with the same kind of reason
+  code_file: kernel/graphs/routes.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+  must_catch:
+  - route_fingerprint counts only the outer graph steps
+  - the gate always allows
+test_design_opened_files:
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/routes.py
+- kernel/graphs/build_run/gate_steps.py
+- tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- tests/kernel/integration/build_run/_support.py
+test_design_authorship:
+  step: test-designer
+  date: '2027-01-01'
+file_findings:
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the steps and edges that are recomposed from the two blocks.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines BuildState shared by every step.
+  decision: null
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the model steps whose node names must stay the same.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the gate steps and returns whose behaviour must stay the same.
+  decision: null
+- file: kernel/graphs/build_run/answer.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the answer entry that must keep working on the recomposed graph.
+  decision: null
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It starts and drives the compiled graph and records how it stopped.
+  decision: null
+- file: kernel/graphs/routes.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds route_fingerprint, which must count the steps inside blocks.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/routes.py

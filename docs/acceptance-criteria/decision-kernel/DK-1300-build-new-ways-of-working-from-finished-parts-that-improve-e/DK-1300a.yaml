@@ -1,5 +1,5 @@
 id: DK-1300a
-title: "Have tests written, checked and approved as one finished part that any way of working can use"
+title: "Have tests and code written, checked and accepted as finished parts that any way of working can use"
 component: decision-kernel
 components: [decision_kernel]
 level: L1
@@ -22,6 +22,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2027-01-01'
+- reason: 'Title widened to cover writing tests and writing code as finished parts. No criterion changed.'
+  date: '2027-01-01'
+  by: claude-code
 superseded_by: null
-covered_by: [DK-1300a-1, DK-1300a-2]
+covered_by: [DK-1300a-1, DK-1300a-2, DK-1300a-3]
 implemented_by: []

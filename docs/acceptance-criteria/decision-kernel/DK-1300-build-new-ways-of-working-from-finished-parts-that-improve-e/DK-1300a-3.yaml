@@ -1,0 +1,213 @@
+id: DK-1300a-3
+origin_agent: business-analyst
+title: Have code written, checked and accepted as one finished part that any way of
+  working can use
+level: L2
+component: decision-kernel
+components:
+- decision_kernel
+status: active
+priority: high
+work_status: todo
+req_status: draft
+readiness: approved
+created: '2027-01-01'
+implemented_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given writing code, with its green check, redrafts and your question, is
+  one finished part next to the finished part for writing tests,
+
+  When a way of working, such as the build run or a short quick-fix flow, uses the
+  part,
+
+  Then the part hands back accepted code, tells that the tests have to go back, or
+  tells that you cancelled,
+
+  And the build run uses the part with the same steps, model usage, records and runs-page
+  view as before,
+
+  And a second small way of working that is not the build run gets the same results
+  from the part,
+
+  And an improvement to the part works in every way of working that uses it.'
+depends_on:
+- DK-1300a
+covered_by:
+- DK-1300a-3-i
+- DK-1300a-3-ii
+doc_links:
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+test_intent:
+- clause: the part hands back accepted code, tells that the tests have to go back, or tells that you cancelled
+  needs_test: true
+  reason: The three results are the contract every flow relies on, and a wrong result would send a flow
+    down the wrong path; proof is carried by DK-1300a-3-i.
+- clause: the build run uses the part with the same steps, model usage, records and runs-page view as
+    before
+  needs_test: true
+  reason: A refactor can silently change step order or model calls, so the unchanged behaviour needs proof;
+    carried by DK-1300a-3-ii.
+- clause: a second small way of working that is not the build run gets the same results from the part
+  needs_test: true
+  reason: Reuse outside the build run is the point of the block and only a second flow shows it; carried
+    by DK-1300a-3-i.
+- clause: an improvement to the part works in every way of working that uses it
+  needs_test: false
+  reason: This follows from both flows using one shared module and is covered by the reuse tests of the
+    two children, so a separate test would restate them.
+notes: 'Repairs or overlaps: DK-1300, DK-1300a.'
+declared_files:
+- path: kernel/graphs/code_block/__init__.py
+  state: to_be_created
+- path: kernel/graphs/code_block/graph.py
+  state: to_be_created
+- path: kernel/graphs/code_block/state.py
+  state: to_be_created
+- path: kernel/graphs/code_block/steps.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/code_block/test_code_block.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/code_block/test_build_run_from_blocks.py
+  state: to_be_created
+- path: kernel/graphs/build_run/graph.py
+  state: existing
+- path: kernel/graphs/build_run/state.py
+  state: existing
+- path: kernel/graphs/build_run/author_steps.py
+  state: existing
+- path: kernel/graphs/build_run/gate_steps.py
+  state: existing
+- path: kernel/graphs/build_run/answer.py
+  state: existing
+- path: kernel/graphs/build_run/drive.py
+  state: existing
+- path: kernel/graphs/routes.py
+  state: existing
+- path: scripts/build_phases_graph_runs.py
+  state: existing
+it_requirements:
+- The entries of the new module kernel/graphs/code_block in config/package_boundary.json are added by
+  hand before the build, because the build writes only .py files
+- declared_files names only .py files; the parent is delivered through DK-1300a-3-i (the block) and DK-1300a-3-ii
+  (the build run from both blocks)
+- The code block follows the form of the test block of DK-1300a-1 and imports nothing from kernel.graphs.build_run
+- New tests live only in tests/kernel/integration/build_run/code_block/ and do not repeat what existing
+  build run tests already prove about unchanged behaviour
+- Must not change the order of steps, the number of model calls, returns and questions, the records per
+  step or the runs page view of the build run
+test_spec:
+- name: test_code_block_gives_one_of_three_results
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A small flow runs the code block and gets exactly one of accepted code, tests back with
+    findings, or cancelled; proof is carried in detail by DK-1300a-3-i.
+  proves_clause: the part hands back accepted code, tells that the tests have to go back, or tells that
+    you cancelled
+  code_file: kernel/graphs/build_run/gate_steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_build_run_from_blocks_is_reachable_and_unchanged
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: reachability
+  surface_invoked: kernel.graphs.build_run.drive.drive
+  description: The build run is started through its real entry and driven to the end; its step order and
+    model calls equal the recorded order.
+  proves_clause: the build run uses the part with the same steps, model usage, records and runs-page view
+    as before
+  code_file: kernel/graphs/build_run/drive.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_second_flow_gets_same_results_as_build_run
+  target_dir: tests/kernel/integration/build_run/code_block/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: A second small flow that is not the build run runs the block and gets the same result kinds
+    as the build run; detail is in DK-1300a-3-i.
+  proves_clause: a second small way of working that is not the build run gets the same results from the
+    part
+  code_file: kernel/graphs/build_run/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+test_design_opened_files:
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/routes.py
+- tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- tests/kernel/integration/build_run/_support.py
+test_design_authorship:
+  step: test-designer
+  date: '2027-01-01'
+file_findings:
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the build graph whose implement and green-gate steps move into the block.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines BuildState with the keys the block input and output are taken from.
+  decision: null
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds implement, the coder step the block wraps.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the green gate, the question, the decision and the return limit of three.
+  decision: null
+- file: kernel/graphs/build_run/answer.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the answer path that must reach the waiting step inside the block.
+  decision: null
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It starts, drives and settles the run, so the recomposed graph is driven here.
+  decision: null
+- file: kernel/graphs/routes.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It computes route_fingerprint from the graph shape.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds GRAPH_RUN_FILES, the list that must carry the new module files.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/routes.py
+- scripts/build_phases_graph_runs.py
