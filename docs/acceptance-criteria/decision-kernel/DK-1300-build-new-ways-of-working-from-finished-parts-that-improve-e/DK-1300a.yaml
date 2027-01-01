@@ -1,0 +1,27 @@
+id: DK-1300a
+title: "Have tests written, checked and approved as one finished part that any way of working can use"
+component: decision-kernel
+components: [decision_kernel]
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+criteria: |
+  Writing tests, with its checks, redraft and your question, is one reusable part.
+
+  Given the requirement and the workspace, plus findings and earlier tests when work comes back, the part hands back accepted tests or tells that you cancelled. The build run uses it with the same steps, model usage, records and runs-page view as before. A second small way of working can use it and gets the same results. A run started before this change is refused on continuing, with the reason, and its workspace stays untouched. The way of a documentation page, which has no tests, keeps working.
+depends_on: [DK-1300, DK-900a]
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-31
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
+superseded_by: null
+covered_by: [DK-1300a-1, DK-1300a-2]
+implemented_by: []

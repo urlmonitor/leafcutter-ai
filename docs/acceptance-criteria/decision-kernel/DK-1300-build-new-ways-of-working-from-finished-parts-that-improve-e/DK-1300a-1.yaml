@@ -1,0 +1,393 @@
+id: DK-1300a-1
+origin_agent: business-analyst
+title: Test block with red check, one redraft and question runs on its own input and
+  output
+level: L2
+component: decision-kernel
+components:
+- decision_kernel
+status: active
+priority: high
+work_status: todo
+req_status: draft
+readiness: approved
+created: '2026-12-31'
+implemented_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given the test block has a written input of requirement and workspace plus,
+  on a return, findings and earlier tests, a written output, and a second small flow
+  that is not the build run holds only that block,
+
+  When the second small flow runs the block with a requirement and workspace, and
+  once more on a return with findings and earlier tests,
+
+  Then the test writer receives the findings and the earlier tests on the return run,
+
+  And the block hands back the accepted tests as soon as the red check accepts them,
+
+  And the block does not ask the person when the red check accepts the tests,
+
+  And when the red check does not accept the tests, the block redrafts them once without
+  asking the person,
+
+  And the red check runs again on the redrafted tests,
+
+  And when the red check still does not accept them, the block asks the person to
+  choose retry, redraft or cancel,
+
+  And the block makes no second redraft before the question,
+
+  And the block hands back that the person cancelled when the person chooses cancel,
+
+  And when the person chooses retry, the red check runs again, and when the person
+  chooses redraft, the test writer drafts again,
+
+  And the block reads no value of the surrounding flow other than its written input,
+
+  And the second small flow gets the same results from the block as the build run
+  gets,
+
+  And when the run is paused on the question, answered and continued, the answer reaches
+  the waiting question step inside the block,
+
+  And after the continue, the test writer is not called again and the red check is
+  not run again for the finished draft,
+
+  And the number of model calls for a paused and continued run equals the number without
+  a pause.'
+depends_on:
+- DK-1300a
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: the test writer receives the findings and the earlier tests on the return
+    run.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the block hands back the accepted tests as soon as the red check accepts
+    them.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the block does not ask the person when the red check accepts the tests.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: when the red check does not accept the tests, the block redrafts them once
+    without asking the person.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the red check runs again on the redrafted tests.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: when the red check still does not accept them, the block asks the person
+    to choose retry, redraft or cancel.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the block makes no second redraft before the question.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the block hands back that the person cancelled when the person chooses cancel.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: when the person chooses retry, the red check runs again, and when the person
+    chooses redraft, the test writer drafts again.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the block reads no value of the surrounding flow other than its written
+    input.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the second small flow gets the same results from the block as the build
+    run gets.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: when the run is paused on the question, answered and continued, the answer
+    reaches the waiting question step inside the block.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: after the continue, the test writer is not called again and the red check
+    is not run again for the finished draft.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the number of model calls for a paused and continued run equals the number
+    without a pause.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: DK-1300a, DK-1300.'
+declared_files:
+- path: kernel/graphs/test_block/__init__.py
+  state: to_be_created
+- path: kernel/graphs/test_block/graph.py
+  state: to_be_created
+- path: kernel/graphs/test_block/state.py
+  state: to_be_created
+- path: kernel/graphs/test_block/steps.py
+  state: to_be_created
+- path: kernel/graphs/build_run/author_steps.py
+  state: existing
+- path: kernel/graphs/build_run/gate_steps.py
+  state: existing
+- path: kernel/graphs/build_run/state.py
+  state: existing
+- path: kernel/graphs/build_run/answer.py
+  state: existing
+- path: scripts/build_phases_graph_runs.py
+  state: existing
+- path: config/package_boundary.json
+  state: existing
+it_requirements:
+- The block must declare a written input (requirement, workspace, optional findings and earlier tests)
+  and a written output, and must read no other value of the flow it runs in.
+- 'The block must carry its own steps: the test writer, the red check, its one redraft and the question
+  to a person live in the block''s own modules, and the block must import nothing from kernel.graphs.build_run;
+  anything both the block and the build run need lives in the block or in a shared module.'
+- Pause, answer and continue must work inside the block through the existing checkpointed run mechanism,
+  and finished steps must not be re-executed or re-paid after a continue.
+- Every new block file must be listed in the install's graph file list and in the package boundary list
+  so installs carry them.
+- The block must not add model calls, checks or records beyond those the build run makes today.
+test_spec:
+- name: test_test_writer_gets_findings_and_earlier_tests_on_return_run
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: A small second flow holding only the test block runs it once, then again with findings
+    and earlier tests; the recorded test writer assignment of the second run holds both. Helpers come
+    from tests/kernel/integration/build_run/_support.py and _answers.py.
+  proves_clause: the test writer receives the findings and the earlier tests on the return run.
+  code_file: kernel/graphs/test_block/steps.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_block_hands_back_accepted_tests_when_red_check_accepts
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The red check accepts the first draft; the block output holds the accepted tests.
+  proves_clause: the block hands back the accepted tests as soon as the red check accepts them.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_block_does_not_ask_when_red_check_accepts
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: With an accepting red check no question is saved and the run never waits for a person.
+  proves_clause: the block does not ask the person when the red check accepts the tests.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_block_redrafts_once_without_asking_when_red_check_refuses
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The first red check refuses; the test writer is called a second time and no question is
+    written.
+  proves_clause: when the red check does not accept the tests, the block redrafts them once without asking
+    the person.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_red_check_runs_again_on_redrafted_tests
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: After the redraft the red check step is recorded a second time on the new files.
+  proves_clause: the red check runs again on the redrafted tests.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_block_asks_retry_redraft_cancel_when_red_check_still_refuses
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Both red checks refuse; the run waits for a person and the question offers retry, redraft
+    and cancel.
+  proves_clause: when the red check still does not accept them, the block asks the person to choose retry,
+    redraft or cancel.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_block_makes_no_second_redraft_before_the_question
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: When the red check refuses always, the test writer is called exactly twice before the question
+    is asked.
+  proves_clause: the block makes no second redraft before the question.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_block_hands_back_cancelled_on_cancel
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The person answers cancel; the block output says cancelled and holds no tests.
+  proves_clause: the block hands back that the person cancelled when the person chooses cancel.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_retry_reruns_red_check_and_redraft_calls_test_writer
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Answer retry: red check runs again with no new test writer call. Answer redraft: the test
+    writer is called again.'
+  proves_clause: when the person chooses retry, the red check runs again, and when the person chooses
+    redraft, the test writer drafts again.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_block_reads_only_its_written_input
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The small flow has a state with only the block input keys plus an extra key; the block
+    runs and the extra key is not read by any step and the block module imports nothing from kernel.graphs.build_run.
+  proves_clause: the block reads no value of the surrounding flow other than its written input.
+  code_file: kernel/graphs/test_block/state.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_small_flow_and_build_run_get_same_results_from_block
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: The same scripted answers drive the block in the small flow and the build run as it is
+    now, with its own steps, to the red gate; the accepted tests, model calls and step records match.
+  proves_clause: the second small flow gets the same results from the block as the build run gets.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_answer_reaches_waiting_question_step_inside_block
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The second small flow is paused on the block question, answered and continued; the waiting
+    question step inside the block takes the answer and the flow goes on.
+  proves_clause: when the run is paused on the question, answered and continued, the answer reaches the
+    waiting question step inside the block.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900f_answer_refusals.py
+- name: test_continue_does_not_call_test_writer_or_red_check_again
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: In the small flow, after the answered continue, the counts of test writer calls and red
+    check records for the finished draft are unchanged.
+  proves_clause: after the continue, the test writer is not called again and the red check is not run
+    again for the finished draft.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900f_answer_refusals.py
+- name: test_model_call_count_equals_with_and_without_pause
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: The small flow is driven straight through once and paused, answered and continued once;
+    the model calls are equal.
+  proves_clause: the number of model calls for a paused and continued run equals the number without a
+    pause.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900f_answer_refusals.py
+- name: test_test_block_is_reachable_through_its_public_entry_from_the_small_flow
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: The second small flow, which is not the build run, runs the block through its public entry
+    in kernel/graphs/test_block/graph.py; the test writer and red check are recorded and the accepted
+    tests come back.
+  proves_clause: the block hands back the accepted tests as soon as the red check accepts them.
+  code_file: kernel/graphs/test_block/graph.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_block_files_are_listed_in_install_and_package_boundary
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Every kernel/graphs/test_block file is in GRAPH_RUN_FILES and the graph-run-runtime section
+    of config/package_boundary.json.
+  proves_clause: the block reads no value of the surrounding flow other than its written input.
+  code_file: scripts/build_phases_graph_runs.py
+  convention_test_file: unit_tests/test_dk_900e_2_carried_files.py
+test_design_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/state.py
+- scripts/build_phases_graph_runs.py
+- config/package_boundary.json
+- tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- tests/kernel/integration/build_run/answer/test_dk_900f_answer_refusals.py
+- unit_tests/test_dk_900e_2_carried_files.py
+test_design_authorship:
+  step: test-designer
+  date: '2027-01-01'
+file_findings:
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds write_failing_tests, the test writer step the block takes over.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds red_gate, open_red_gate and red_decision, the red check and question the block takes
+    over.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines BuildState, whose test keys the block input and output replace.
+  decision: null
+- file: kernel/graphs/build_run/answer.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It routes an answer to the waiting asking node via ASKING_NODES and pending_stage.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds GRAPH_RUN_FILES, the list the new block files must join.
+  decision: null
+- file: config/package_boundary.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its graph-run-runtime section lists the package files the new block files must join.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/answer.py
+- scripts/build_phases_graph_runs.py
+- config/package_boundary.json
