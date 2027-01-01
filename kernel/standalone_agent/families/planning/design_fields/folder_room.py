@@ -22,6 +22,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import subprocess
 import sys
 from typing import Any
 
@@ -142,18 +143,19 @@ def main(argv: list[str]) -> int:
     hooks, workspace = argv
     os.chdir(workspace)  # the hook resolves its repository and its git calls from here
     sys.path.insert(0, hooks)
-    # The hook's modules are found through sys.path.
+    # The hook is found through sys.path; its helpers are reached through it, not beside this file.
     import check_folder_density as density  # noqa: PLC0415
-    from _density_set_aside import ground_for, load_set_aside  # noqa: PLC0415
-    from _resolve_root import NO_REPO, find_git_toplevel_strict  # noqa: PLC0415
 
-    tracked = None if find_git_toplevel_strict() is NO_REPO else density.get_index_files()
-    set_aside, _ = load_set_aside()
+    try:
+        tracked = density.get_index_files()
+    except subprocess.CalledProcessError:  # git names no index here: the workspace is no repository
+        tracked = None
+    set_aside, _ = density.load_set_aside()
     rooms = {}
     for folder, more in json.load(sys.stdin).items():
         files = _on_disk(folder) if tracked is None else tracked
         count = density.count_files_per_folder(files).get(folder, 0)
-        judged = set() if ground_for(folder, set_aside) else {folder}
+        judged = set() if density.ground_for(folder, set_aside) else {folder}
         violations, _ = density._classify_folders(
             judged, {folder: count}, {folder: count + more})
         rooms[folder] = {"files": count, "may_hold": density.MAX_FILES_PER_FOLDER,
