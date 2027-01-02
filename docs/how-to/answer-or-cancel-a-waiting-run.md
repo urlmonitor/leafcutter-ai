@@ -4,7 +4,7 @@ description: "Answer a run's question or cancel a waiting run from your own term
 type: how-to
 status: active
 created: 2026-12-25
-last_updated: 2026-12-31
+last_updated: 2027-01-01
 components:
   - decision_kernel
 related_docs:
@@ -161,10 +161,20 @@ still fails after the run's own attempts; every one of these gates takes `retry`
 | red gate | the same test files are checked again, without a model call | the test writer drafts the tests again |
 | green gate | the gate runs again | the coder drafts the code again |
 | wrong-version check | the runs are repeated on the same files and nothing is sent back | the coder drafts the code again |
+| code review | the green gate and the review run again on the same files | the serious findings go back once more: to the test writer for its tests, to the coder for everything else |
 
 When a wrong version survives the wrong-version check, the run first gives the tests back to the
 test writer, without asking you. It does so at most three times a run, for all reasons together,
 and only then asks at this gate. The red gate can ask earlier, when the new tests are not red.
+
+When the code review finds serious mistakes, the run sends them back by itself, word for word. A
+finding on a test file of the run goes to the test writer, every other finding to the coder, also
+one that names no file. Then the gates and the review run again on the new change. If a gate sends
+the work back before that review, the author gets its findings again with the gate's answer. This
+happens at most twice a run and does not count towards the three returns above. If the next review
+still has serious findings, the run asks at the code review gate and the question holds all of them.
+You cannot accept a finding there: `retry` has the same files reviewed again. Medium findings never
+stop the run; they stand in the pull request.
 
 The red and the green gate also run the commit's lint check on the Python files the run drafted. A
 finding fails the gate: the author of the file drafts again, within the same number of attempts, and

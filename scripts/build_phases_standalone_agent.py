@@ -28,7 +28,7 @@ _REQUIRED = {
         "handoff", "records", "store", "truth", "truth_checks", "truth_validator",
         "validators")),
     *(f"kernel/standalone_agent/families/review/{name}.py" for name in (
-        "__init__", "breaker", "change", "common", "reviewer", "wrong_version_check")),
+        "__init__", "breaker", "change", "common", "finding", "reviewer", "wrong_version_check")),
     # What the product-truth model contracts import, so none is resolved outside the install.
     *(f"kernel/memory/{name}.py" for name in (
         "__init__", "index", "models", "port", "record_sections")),
@@ -253,3 +253,5 @@ def deploy_files(
 # - 2026-12-31 [python-coder]: Ship build_demands, what no author may write. (#DK-900d-1-vi)
 # - 2026-12-31 [python-coder]: Ship declared_files, which requirement names its files.
 #   (#DK-900d-1-viii)
+# - 2027-01-01 [python-coder]: Ship finding, which file a review finding points at.
+#   (#DK-900b-1-xviii)

@@ -93,6 +93,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-29'
+- reason: 'DK-900b-1-xviii: tests that go back because of serious findings of the code review have their own limit of two and are not counted among the three returns here, which are those of the checks. Criteria unchanged.'
+  date: '2027-01-01'
+  by: claude-code
 superseded_by: null
 covered_by: []
 implemented_by: []

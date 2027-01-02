@@ -158,6 +158,9 @@ amended_by:
   - reason: 'Child DK-900b-1-xvii (no start for a file that none of the run''s authors may write) added. The parent stays open: it is done only when all its children are. Criteria unchanged.'
     date: '2026-12-31'
     by: orchestrator
+  - reason: 'Child DK-900b-1-xviii (serious findings of the review go back to the coder or the test writer, at most two times) added. The parent stays open: it is done only when all its children are. Criteria unchanged; the sixteen steps are those of a run whose review has no serious finding.'
+    date: '2027-01-01'
+    by: claude-code
 superseded_by: null
 covered_by:
   - DK-900b-1-i
@@ -177,6 +180,7 @@ covered_by:
   - DK-900b-1-xv
   - DK-900b-1-xvi
   - DK-900b-1-xvii
+  - DK-900b-1-xviii
 implemented_by: []
 change_target: code
 risk_surface: cost

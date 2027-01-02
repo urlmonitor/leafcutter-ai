@@ -211,15 +211,18 @@ def test_the_index_is_part_of_the_commit(install, tmp_path, monkeypatch):
 def test_a_high_review_finding_stops_a_page_run(install, tmp_path, monkeypatch):
     # covers: BO-3500e-3
     # angle: seam
+    """As for code (DK-900b-1-xviii): twice back to the author; then it stops and asks a person."""
     project = pages.make_page_project(install, tmp_path)
-    pages.answer_with(project, monkeypatch)
+    author = pages.answer_with(project, monkeypatch)
     pages.review_says(monkeypatch, "the page names a button the shop does not have")
     before = project.head()
 
     outcome = sup.start(project)
 
-    assert (outcome.status, pages.failure(project).code) == ("failed", "review_findings")
-    assert "a button the shop does not have" in pages.failure(project).remedy
+    assert (outcome.status, outcome.gate.gate_id) == ("waiting_human", "gate_review")
+    assert author.roles == ["build.propose-how-to"] * 3
+    told = [call["goal"] for call in project.calls if call["role"] == "how-to-author"]
+    assert "a button the shop does not have" in told[1]
     assert project.head() == before
     assert "commit" not in project.nodes()
 
