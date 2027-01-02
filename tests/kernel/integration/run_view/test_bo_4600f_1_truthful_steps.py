@@ -145,9 +145,9 @@ def test_redraft_after_a_failed_green_gate_sets_the_later_steps_back_to_pending(
     # covers: BO-4600f-1
     # angle: seam
     project = sup.build_project(shared_reference_layout, tmp_path_factory, monkeypatch)
-    from kernel.graphs.build_run import gate_steps
+    from kernel.graphs.workspace_steps import gates
 
-    real = gate_steps._gate
+    real = gates.gate
     failed: list[str] = []
 
     def red_once(env, state, node, command):
@@ -156,7 +156,7 @@ def test_redraft_after_a_failed_green_gate_sets_the_later_steps_back_to_pending(
             return {"green": False, "coverage_ok": False}
         return real(env, state, node, command)
 
-    monkeypatch.setattr(gate_steps, "_gate", red_once)
+    monkeypatch.setattr(gates, "gate", red_once)
     seen = sup.watch_steps(monkeypatch, project.log_root / "runs" / build.RUN_ID / "run.json")
 
     assert build.start(project).status == "waiting_host", project.record().failure

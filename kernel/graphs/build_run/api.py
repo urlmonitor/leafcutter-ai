@@ -45,8 +45,8 @@ from kernel.graphs.build_run.request import (
     StageStop,
 )
 from kernel.graphs.build_run.state import MERGE_STAGE, RunEnv
-from kernel.graphs.build_run.tree import Ledger
 from kernel.graphs.resuming.fingerprint import record_route
+from kernel.graphs.workspace_steps.tree import Ledger
 from kernel.persistence.base import (
     RunNotFound,
     RunRecord,

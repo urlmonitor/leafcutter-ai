@@ -61,7 +61,7 @@ declared_files:
     state: existing
   - path: docs/product-truth/schemas/standalone-testwriter-output.schema.json
     state: existing
-  - path: kernel/graphs/build_run/models.py
+  - path: kernel/graphs/workspace_steps/models.py
     state: existing
   - path: kernel/standalone_agent/runner.py
     state: existing
@@ -111,6 +111,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-26'
+- reason: 'Path only: models.py moved from kernel/graphs/build_run to kernel/graphs/workspace_steps, which the test block shares with the build run (DK-1300a-1). Criteria unchanged.'
+  date: '2027-01-02'
+  by: claude-code
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -214,7 +217,7 @@ test_design_opened_files:
 - kernel/standalone_agent/families/build_checks.py
 - kernel/graphs/build_run/graph.py
 - scripts/build_phases_graph_runs.py
-- kernel/graphs/build_run/models.py
+- kernel/graphs/workspace_steps/models.py
 - kernel/standalone_agent/runner.py
 - kernel/standalone_agent/families/build_authors.py
 - tests/kernel/integration/build_run/_support.py
@@ -272,7 +275,7 @@ file_findings:
   reason: It defines the test writer payload, which today forbids a question field and requires at least one test
     file.
   decision: null
-- file: kernel/graphs/build_run/models.py
+- file: kernel/graphs/workspace_steps/models.py
   verdict: consistent
   line_range: null
   found_in: null
@@ -306,6 +309,6 @@ file_findings_opened_files:
 - scripts/build_phases_graph_runs.py
 - docs/product-truth/schemas/standalone-coder-output.schema.json
 - docs/product-truth/schemas/standalone-testwriter-output.schema.json
-- kernel/graphs/build_run/models.py
+- kernel/graphs/workspace_steps/models.py
 - kernel/standalone_agent/runner.py
 - kernel/graphs/runtime.py

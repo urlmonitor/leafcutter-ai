@@ -32,7 +32,7 @@ def main(argv: list[str]) -> int:
     answers = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(answers)
     from kernel.graphs import worker
-    from kernel.graphs.build_run import models
+    from kernel.graphs.workspace_steps import models
 
     answers.install(setattr, [], [], tests="red")
     load = models.load_step_settings

@@ -32,11 +32,12 @@ from typing import Any
 
 import yaml
 
-from kernel.graphs.build_run import scripts, tree
+from kernel.graphs.build_run import scripts
 from kernel.graphs.build_run.pages import admission
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import AC_ROOT, RunEnv
 from kernel.graphs.model_step import load_step_settings
+from kernel.graphs.workspace_steps import tree
 from kernel.standalone_agent import runner
 from kernel.standalone_agent.errors import AdmissionError
 from kernel.standalone_agent.families import build_case, build_demands, profiles

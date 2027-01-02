@@ -29,7 +29,7 @@ from kernel.graphs import runtime
 from kernel.graphs.build_run import author_steps, scripts
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import WRONG_CHECK, BuildState, RunEnv
-from kernel.graphs.build_run.tree import read_bytes
+from kernel.graphs.workspace_steps.tree import read_bytes
 
 logger = logging.getLogger(__name__)
 

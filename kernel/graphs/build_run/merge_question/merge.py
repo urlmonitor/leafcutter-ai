@@ -25,8 +25,8 @@ from kernel.graphs.build_run import scripts
 from kernel.graphs.build_run.merge_question import question
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import MERGE_STAGE, BuildState, RunEnv
-from kernel.graphs.build_run.tree import write_bytes
 from kernel.graphs.pr_watch import pull_request
+from kernel.graphs.workspace_steps.tree import write_bytes
 from kernel.interaction.core import ANSWER_CHANNELS
 
 logger = logging.getLogger(__name__)

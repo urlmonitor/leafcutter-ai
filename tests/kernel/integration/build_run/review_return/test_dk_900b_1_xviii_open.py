@@ -45,12 +45,12 @@ def test_a_retry_at_the_review_question_that_fails_the_check_keeps_the_findings(
     # covers: DK-900b-1-xviii
     # angle: seam
     """The same files pass the check at first and fail it when a person has them checked again."""
-    from kernel.graphs.build_run import gate_steps
+    from kernel.graphs.workspace_steps import gates
 
     seen = rv.run(install, tmp_path, [
         *[rv.high(f"{rv.ON_CODE} no. {n}") for n in (1, 2, 3)], rv.CLEAN])
     assert seen.outcome.gate.gate_id == rv.GATE
-    real, failed = gate_steps._gate, []
+    real, failed = gates.gate, []
 
     def once(env, state, node, command):
         answer = real(env, state, node, command)
@@ -59,7 +59,7 @@ def test_a_retry_at_the_review_question_that_fails_the_check_keeps_the_findings(
         failed.append(node)
         return {**answer, "green": False, "failing_tests": ["unit_tests/test_x.py::test_flaky"]}
 
-    monkeypatch.setattr(gate_steps, "_gate", once)
+    monkeypatch.setattr(gates, "gate", once)
     rv.answer(seen, "retry")
 
     assert seen.outcome.status == "waiting_host", seen.project.record().failure

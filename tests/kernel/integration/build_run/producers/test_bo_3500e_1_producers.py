@@ -158,7 +158,7 @@ def _implement(monkeypatch, agent):
     monkeypatch.setattr(author_steps.models, "run", run)
     monkeypatch.setattr(author_steps, "Ledger", FakeLedger)
     monkeypatch.setattr(author_steps.runtime, "completed_step", lambda *a, **k: None)
-    monkeypatch.setattr(author_steps, "_apply", lambda *a, **k: ["scripts/x.py"])
+    monkeypatch.setattr(author_steps.drafts, "apply", lambda *a, **k: ["scripts/x.py"])
     requirement = {"component": "c", "criteria": "x"}
     if agent is not None:
         requirement["assigned_agent"] = agent

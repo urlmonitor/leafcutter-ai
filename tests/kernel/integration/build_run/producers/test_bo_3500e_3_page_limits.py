@@ -12,6 +12,7 @@ import pytest
 
 from kernel.graphs.build_run import scripts
 from kernel.graphs.build_run.pages import gate as page_gate
+from kernel.graphs.workspace_steps import scripts as shared_scripts
 from kernel.graphs.run_list import steps as run_steps
 from kernel.graphs.runtime import CodeStepAnswer
 from kernel.standalone_agent import runner
@@ -102,13 +103,13 @@ def test_a_code_run_never_takes_the_page_path(install, tmp_path, monkeypatch):
     project = sup.make_project(install, tmp_path, changes=links)
     sup.scenario(project, monkeypatch)
     called = []
-    real = scripts.call
+    real = shared_scripts.call
 
     def noted(env, node, script, *args, **kwargs):
         called.append(script)
         return real(env, node, script, *args, **kwargs)
 
-    monkeypatch.setattr(scripts, "call", noted)
+    monkeypatch.setattr(shared_scripts, "call", noted)
     assert sup.start(project).status == "waiting_host", project.record().failure
 
     assert pages.NO_TEST_STEPS <= set(project.nodes())

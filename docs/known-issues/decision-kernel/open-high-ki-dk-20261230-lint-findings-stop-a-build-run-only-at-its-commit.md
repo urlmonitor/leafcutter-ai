@@ -28,7 +28,7 @@ related_docs:
 - **First seen:** 2026-12-30 · **Last seen:** 2026-12-30
 - **Where** (`origin/main` `75df6a2cd`):
   - `kernel/graphs/build_run/gate_steps.py`: the red and the green gate run the tests, not lint.
-  - `kernel/graphs/build_run/tree.py`, `Ledger.verify()`: a file of the run that somebody changed
+  - `kernel/graphs/workspace_steps/tree.py`, `Ledger.verify()`: a file of the run that somebody changed
     stops the run (`run_files_changed`).
 
 ## Symptom

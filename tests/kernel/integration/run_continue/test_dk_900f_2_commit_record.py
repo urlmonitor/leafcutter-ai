@@ -28,7 +28,7 @@ def test_a_kill_after_the_ledger_moved_to_the_commit_does_not_block_the_run(
     # angle: failure
     sup.scenario(project, monkeypatch)
     from kernel.graphs import runtime
-    from kernel.graphs.build_run import tree
+    from kernel.graphs.workspace_steps import tree
 
     owner = tree.Ledger if dies_in == "adopt" else runtime
     real = getattr(owner, dies_in)

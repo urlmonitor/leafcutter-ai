@@ -31,6 +31,7 @@ from kernel.graphs.build_run.pages import gate as page_gate
 from kernel.graphs.build_run.review_return import turn
 from kernel.graphs.build_run.state import GREEN_GATE, REVIEW, BuildState, RunEnv
 from kernel.graphs.run_list.tracking import tracked
+from kernel.graphs.test_block.steps import AFTER_ANSWER, after_refusal
 from kernel.standalone_agent.families import profiles
 
 _Step = Callable[[RunEnv, BuildState], dict[str, Any]]
@@ -43,7 +44,6 @@ _LINE: tuple[_Step, ...] = (
     finish_steps.mark_done, delivery_steps.commit, delivery_steps.catch_up_with_main,
     delivery_steps.push, delivery_steps.watch_merge,
 )
-_REDRAFTS_WITHOUT_ASKING = 1
 #: Each gate that can send the code back, with the step that follows it when it passes.
 _CODE_GATES = {"green_gate": "review", "wrong_version_check": "mark_done"}
 #: The nodes that run another function when the requirement is a page.
@@ -83,16 +83,12 @@ def _after_knowledge(state: BuildState) -> str:
 
 def _after_red(state: BuildState) -> str:
     """Go on, redraft once on its own, or ask."""
-    if state["red_passed"]:
-        return "implement"
-    return "write_failing_tests" if state["test_attempt"] <= _REDRAFTS_WITHOUT_ASKING \
-        else "open_red_gate"
+    return "implement" if state["red_passed"] else after_refusal(state)
 
 
 def _after_decision(state: BuildState) -> str:
     """The node the person's choice names."""
-    return {"retry": "red_gate", "redraft": "write_failing_tests"}.get(
-        str(state["decision"]), "cancel_run")
+    return AFTER_ANSWER.get(str(state["decision"]), "cancel_run")
 
 
 def _after_code_gate(state: BuildState) -> str:
@@ -177,4 +173,5 @@ def build_graph(env: RunEnv) -> StateGraph:
 #   stopped before is refused, because the edges changed. (#BO-3500e-3)
 # - 2027-01-01 [python-coder]: Serious findings of the review go back to their author without a
 #   new edge. (#DK-900b-1-xviii)
+# - 2027-01-02 [python-coder]: The rules after the red gate are the test block's. (#DK-1300a-1)
 # ====================================================================

@@ -58,7 +58,7 @@ def test_a_run_killed_in_the_done_mark_loses_and_repeats_nothing(
     # angle: failure
     project = _project(install, tmp_path, monkeypatch)
     from kernel.graphs import runtime
-    from kernel.graphs.build_run import tree
+    from kernel.graphs.workspace_steps import tree
 
     killed: list[str] = []
     with monkeypatch.context() as crash:

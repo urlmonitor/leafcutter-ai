@@ -56,7 +56,7 @@ declared_files:
     state: existing
   - path: kernel/graphs/build_run/drive.py
     state: existing
-  - path: kernel/graphs/build_run/models.py
+  - path: kernel/graphs/workspace_steps/models.py
     state: existing
 it_requirements:
 - Exactly one shared merge step exists for all routes (templates/scripts/merge_pr.py); no route merges in its
@@ -106,6 +106,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Path only: models.py moved from kernel/graphs/build_run to kernel/graphs/workspace_steps, which the test block shares with the build run (DK-1300a-1). Criteria unchanged.'
+    date: '2027-01-02'
+    by: claude-code
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -131,7 +134,7 @@ test_spec:
     three attempts with their own records, then waiting_human at the failure gate naming the step and attempt 3.'
   proves_clause: in case A it is retried up to the retry limit and then waits for a person at the failure gate,
     as BO-4600e-3 says
-  code_file: kernel/graphs/build_run/models.py
+  code_file: kernel/graphs/workspace_steps/models.py
   convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
   must_catch:
   - retry without limit
@@ -148,7 +151,7 @@ test_spec:
   proves_clause: in case B the run stops as failed and restartable, as BO-4600e-1 says, and once the cause is fixed
     and the run is resumed it continues at that step with the recorded feedback, without asking the person for it
     again
-  code_file: kernel/graphs/build_run/models.py
+  code_file: kernel/graphs/workspace_steps/models.py
   convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
   must_catch:
   - ask the person for the feedback again
@@ -204,7 +207,7 @@ test_design_opened_files:
 - kernel/graphs/build_run/drive.py
 - kernel/graphs/build_run/delivery_steps.py
 - kernel/graphs/build_run/gate_steps.py
-- kernel/graphs/build_run/models.py
+- kernel/graphs/workspace_steps/models.py
 - kernel/graphs/build_run/state.py
 - kernel/graphs/build_run/scripts.py
 - kernel/graphs/answering/operations.py
@@ -239,7 +242,7 @@ file_findings:
   found_in: null
   reason: It records the failure of a stopped step and the status of the run.
   decision: null
-- file: kernel/graphs/build_run/models.py
+- file: kernel/graphs/workspace_steps/models.py
   verdict: consistent
   line_range: null
   found_in: null
@@ -248,7 +251,7 @@ file_findings:
 file_findings_opened_files:
 - kernel/graphs/build_run/graph.py
 - kernel/graphs/build_run/drive.py
-- kernel/graphs/build_run/models.py
+- kernel/graphs/workspace_steps/models.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: submit-answer

@@ -22,9 +22,9 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from kernel.graphs.build_run import models
 from kernel.graphs.build_run.state import GREEN_GATE, REVIEW, BuildState, RunEnv, drafted_files
-from kernel.graphs.build_run.tree import git_result, read_bytes
+from kernel.graphs.workspace_steps import models
+from kernel.graphs.workspace_steps.tree import git_result, read_bytes
 from kernel.standalone_agent.families.review.finding import spot
 
 logger = logging.getLogger(__name__)

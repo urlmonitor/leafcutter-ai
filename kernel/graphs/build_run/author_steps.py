@@ -4,8 +4,8 @@ GOAL: The four model steps of the build: write the failing tests, implement, rev
     prepare the wrong versions.
 BUSINESS CONTEXT: DK-900b-1 / DK-900b-1-ii. Only these steps cost anything. A role proposes;
     this code checks the workspace again and writes exactly the proposed files.
-ARCHITECTURE: Each function takes (env, state) and returns a state update. A redraft first
-    takes back the previous draft's files: the test writer may not replace an existing file.
+ARCHITECTURE: Each function takes (env, state) and returns a state update. The test writer's step
+    is the one of kernel.graphs.test_block; for_the_test_block() is what it is handed.
     DK-900b-1-iii: implement puts a kept draft back without a model call.
     DK-900b-1-iv: a test writer asked again is given the text of its latest draft.
     BO-3500e-1: implement asks the author role the producer list names; no key means python-coder.
@@ -26,35 +26,28 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from kernel.graphs import runtime
-from kernel.graphs.build_run import models, scripts
+from kernel.graphs.build_run import scripts
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.review_return import findings
 from kernel.graphs.build_run.state import AC_ROOT, BuildState, RunEnv
-from kernel.graphs.build_run.tree import Ledger, read_bytes
+from kernel.graphs.test_block import steps
+from kernel.graphs.test_block.state import BlockState
+from kernel.graphs.workspace_steps import drafts, models
+from kernel.graphs.workspace_steps.tree import Ledger
 from kernel.standalone_agent.families import profiles
-from kernel.standalone_agent.families.build_paths import is_permitted
 
 _FINDINGS = ("high_findings", "medium_findings")
 #: One record per preparer reply that could not be used; only these call for a new reply.
 REJECTED = "wrong_version_reply_rejected"
 #: One record per check that cleared a stored wrong version; it also calls for a new reply.
 RE_PREPARATION = "wrong_version_re_preparation"
-_REPAIR_ASK = ("Repair what the answer above shows is faulty, leave the rest as it is "
-               "and give every file again, each in full.")
 
 
 def _ledger(env: RunEnv, state: BuildState) -> Ledger:
     return Ledger(env.run_dir, Path(state["workspace"]))
-
-
-def _assignment(state: BuildState) -> dict[str, Any]:
-    """What both build specialists are given about the requirement."""
-    requirement = state["requirement"]
-    return {"ac": state["ac_id"], "component": requirement["component"],
-            "criteria": requirement["criteria"]}
 
 
 def _author_role(state: BuildState) -> str:
@@ -73,76 +66,27 @@ def _author_role(state: BuildState) -> str:
     return profiles.PRODUCERS[agent]["role"]
 
 
-def _apply(env: RunEnv, state: BuildState, node: str, attempt: int,
-           names: list[str]) -> list[str]:
-    """Write the proposed files into the workspace, after checking it again."""
-    ledger = _ledger(env, state)
-    ledger.verify(node)
-    for name in names:
-        data = read_bytes(models.draft_of(env, node, attempt, name))
-        if data is None:
-            raise StageStop(node, kind="output_rejected", code="proposal_missing",
-                            remedy=f"the proposal names {name} but holds no such file")
-        if not is_permitted(Path(state["workspace"]), name):
-            raise StageStop(node, kind="output_rejected", code="proposal_not_permitted",
-                            remedy=f"no role may propose {name}")
-        ledger.write(node, name, data)
-    return sorted(names)
+def for_the_test_block(state: BuildState) -> BlockState:
+    """The written input of the test block, and what its steps keep between two of them.
 
-
-def _take_back(ledger: Ledger, node: str, paths: list[str]) -> None:
-    """Remove the previous draft before the next one, unless someone else changed it."""
-    left = ledger.take_back(node, paths)
-    if left:
-        raise StageStop(node, kind="workspace", code="run_files_changed", remedy=(
-            f"the earlier draft was changed by someone else: {', '.join(left)}"))
-
-
-def _previous_tests(env: RunEnv, state: BuildState, node: str, attempt: int) -> str:
-    """One text: the request, then each file of the latest draft as '### <path>' and its text.
-
-    The drafts are read from the run's own folder; a file no longer there is left out.
+    The answer that gave the tests back is a check's; after the review the findings say it all.
     """
-    parts = [_REPAIR_ASK]
-    for name in state.get("test_files", []):
-        data = read_bytes(models.draft_of(env, node, attempt - 1, name))
-        if data is not None:
-            parts.append(f"### {name}\n{data.decode('utf-8', errors='replace')}")
-    return "\n".join(parts)
+    given: dict[str, Any] = {name: value for name, value in state.items()
+                             if name in BlockState.__annotations__ and name != "code_gate_answer"}
+    if state.get("tests_back"):
+        given.update({name: state.get(name) for name in findings.gate_answer(state)})
+    return cast(BlockState, {**given, **findings.for_the_test_writer(state)})
 
 
 def write_failing_tests(env: RunEnv, state: BuildState) -> dict[str, Any]:
-    """Model step: the test writer proposes the tests; a redraft also gets the gate's answer.
-
-    Tests given back by the green gate are told that gate's answer, any other redraft the red
-    gate's; the kept code draft is taken back with the old tests. A redraft is also given the
-    text of the previous draft's files.
-    """
-    node = "write_failing_tests"
-    attempt = state.get("test_attempt", 0) + 1
-    ledger = _ledger(env, state)
-    if runtime.completed_step(env.store, env.run_id, node, attempt) is None:
-        ledger.verify(node)
-        if attempt > 1:
-            _take_back(ledger, node, [*state["test_files"], *state.get("kept_files", [])])
-    told = findings.gate_answer(state) if state.get("tests_back") else ("red_gate_answer",)
-    keys: tuple[str, ...] = ("requirement",)
-    seen: Mapping[str, Any] = state
-    if attempt > 1:
-        reviewed = findings.for_the_test_writer(state)
-        keys = ("requirement", *told, *reviewed, "previous_tests")
-        seen = {**state, **reviewed,
-                "previous_tests": _previous_tests(env, state, node, attempt)}
-    payload = models.run(env, seen, node, "test-writer", keys,
-                         {**_assignment(state), "targets": state["declared"]}, attempt=attempt)
-    names = _apply(env, state, node, attempt, list(payload["tests"]))
-    return {"test_attempt": attempt, "test_files": names, "tests_back": False}
+    """Model step: the test block's, on this run's state."""
+    return steps.write_failing_tests(env, for_the_test_block(state))
 
 
 def _put_back(env: RunEnv, state: BuildState, node: str) -> dict[str, Any]:
     """Write the kept draft of the same attempt again; no model is called."""
     attempt = state["code_attempt"]
-    names = _apply(env, state, node, attempt, list(state["kept_files"]))
+    names = drafts.apply(env, state, node, attempt, list(state["kept_files"]))
     return {"code_attempt": attempt, "kept_files": [],
             "changed_files": sorted({*state["test_files"], *names})}
 
@@ -158,16 +102,16 @@ def implement(env: RunEnv, state: BuildState) -> dict[str, Any]:
     if runtime.completed_step(env.store, env.run_id, node, attempt) is None:
         ledger.verify(node)
         if attempt > 1:
-            _take_back(ledger, node, [name for name in state["changed_files"]
-                                      if name not in tests])
+            drafts.take_back(ledger, node, [name for name in state["changed_files"]
+                                            if name not in tests])
     page = profiles.is_page(state["requirement"])
     reviewed = findings.for_the_coder(env, state)
     keys = ("requirement", *(() if page else ("test_files",)),
             *(findings.gate_answer(state) if attempt > 1 else ()), *reviewed)
     payload = models.run(env, {**state, **reviewed}, node, _author_role(state), keys, {
-        **_assignment(state), "targets": state["sources"],
+        **drafts.assignment(state), "targets": state["sources"],
         **({} if page else {"supplied_tests": tests})}, attempt=attempt)
-    names = _apply(env, state, node, attempt, list(payload["files"]))
+    names = drafts.apply(env, state, node, attempt, list(payload["files"]))
     return {"code_attempt": attempt, "kept_files": [],
             "changed_files": sorted({*tests, *names})}
 
@@ -283,4 +227,6 @@ def prepare_wrong_versions(env: RunEnv, state: BuildState) -> dict[str, Any]:
 #   (#DK-900b-1-xvi)
 # - 2027-01-01 [python-coder]: Serious findings of the review ended the run for good; they go
 #   back to the coder or the test writer. (#DK-900b-1-xviii)
+# - 2027-01-02 [python-coder]: The test writer's step moved to the test block, what both authors
+#   need to workspace_steps.drafts. (#DK-1300a-1)
 # ====================================================================

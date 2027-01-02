@@ -52,7 +52,7 @@ declared_files:
     state: existing
   - path: kernel/graphs/planning/author_steps.py
     state: existing
-  - path: kernel/graphs/build_run/models.py
+  - path: kernel/graphs/workspace_steps/models.py
     state: existing
   - path: kernel/graphs/build_run/author_steps.py
     state: existing
@@ -103,6 +103,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-26'
+- reason: 'Path only: models.py moved from kernel/graphs/build_run to kernel/graphs/workspace_steps, which the test block shares with the build run (DK-1300a-1). Criteria unchanged.'
+  date: '2027-01-02'
+  by: claude-code
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -227,7 +230,7 @@ test_design_opened_files:
   - kernel/graphs/build_run/api.py
   - kernel/persistence/run_store.py
   - kernel/standalone_agent/cli.py
-  - kernel/graphs/build_run/models.py
+  - kernel/graphs/workspace_steps/models.py
   - kernel/graphs/build_run/author_steps.py
   - kernel/standalone_agent/providers.py
   - tests/kernel/model_step_support.py
@@ -253,7 +256,7 @@ file_findings:
     found_in: null
     reason: It builds what a planning author starts from.
     decision: null
-  - file: kernel/graphs/build_run/models.py
+  - file: kernel/graphs/workspace_steps/models.py
     verdict: consistent
     line_range: null
     found_in: null
@@ -269,5 +272,5 @@ file_findings_opened_files:
   - kernel/graphs/model_step.py
   - kernel/graphs/planning/models.py
   - kernel/graphs/planning/author_steps.py
-  - kernel/graphs/build_run/models.py
+  - kernel/graphs/workspace_steps/models.py
   - kernel/graphs/build_run/author_steps.py

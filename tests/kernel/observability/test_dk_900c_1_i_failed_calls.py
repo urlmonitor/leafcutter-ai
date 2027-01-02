@@ -180,7 +180,7 @@ def test_route_writes_no_second_row_for_a_recorded_call(
 
 def test_drafts_that_cannot_be_moved_are_not_a_model_call(tmp_path, monkeypatch):
     # covers: DK-900c-1-i
-    from kernel.graphs.build_run import models
+    from kernel.graphs.workspace_steps import models
     from kernel.graphs.build_run.request import StageStop
     from kernel.graphs.build_run.state import DRAFTS
 

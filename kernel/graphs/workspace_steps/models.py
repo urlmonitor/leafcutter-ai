@@ -1,6 +1,6 @@
 """
-MODULE: kernel.graphs.build_run.models
-GOAL: The one way a node of the build graph runs its model step and reads what was proposed.
+MODULE: kernel.graphs.workspace_steps.models
+GOAL: The one way a step runs its model step and reads what was proposed.
 BUSINESS CONTEXT: DK-900b-1 / DK-900b-2. Each model step starts fresh from named state keys.
     A role only proposes files; the route applies them.
 ARCHITECTURE: Wraps runtime.run_model_step_once. A specialist may only publish inside its
@@ -17,11 +17,10 @@ import shutil
 from typing import Any
 
 from kernel.graphs import runtime
-from kernel.graphs.build_run.request import StageStop
-from kernel.graphs.build_run.state import DRAFTS, RunEnv
-from kernel.graphs.build_run.tree import write_bytes
 from kernel.graphs.model_step import ModelStep, load_step_settings
 from kernel.graphs.model_step_settings import ModelStepSettingsError
+from kernel.graphs.workspace_steps.env import DRAFTS, RunEnv, StageStop
+from kernel.graphs.workspace_steps.tree import write_bytes
 from kernel.standalone_agent.errors import (
     AdmissionError,
     OutputRejectedError,
@@ -150,4 +149,5 @@ def run(
 #   rejected call's usage was lost. (#DK-900b-1)
 # - 2026-12-25 22:00 [python-coder]: The model step detaches the specialist itself now; the
 #   route's own empty context is dropped. (#DK-900b-1)
+# - 2027-01-02 [python-coder]: Moved here from build_run, for the test block. (#DK-1300a-1)
 # ====================================================================
