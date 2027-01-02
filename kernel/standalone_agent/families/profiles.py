@@ -52,6 +52,8 @@ class RoleProfile:
     """The role whose stored result must be handed over ('' when the role takes none)."""
     own_fields: tuple[str, ...] = ()
     """The record fields a handed-over record may gain."""
+    incomplete_rules: tuple[str, ...] = ()
+    """The schema rules whose breach makes this role's answer incomplete: it is asked once more."""
 
     @property
     def rights(self) -> frozenset[str]:
@@ -86,12 +88,12 @@ def _page_author(kind: str, folder: str) -> RoleProfile:
     )
 
 
-def _review(stage: str, output: str, inputs: tuple[str, ...]) -> RoleProfile:
+def _review(stage: str, output: str, inputs: tuple[str, ...], **rules: Any) -> RoleProfile:
     """One role that judges finished work; it runs through the planning family's decision path."""
     return RoleProfile(
         family="planning", capability_id=f"review.{stage}",
         assignment_schema="review-assignment", input_schema="review-input",
-        output_schema=output, stage=stage, inputs=inputs, decision_file="decision.json",
+        output_schema=output, stage=stage, inputs=inputs, decision_file="decision.json", **rules,
     )
 
 
@@ -121,7 +123,8 @@ PROFILES: dict[str, RoleProfile] = {
                        own_fields=_ENRICHED_FIELDS),
     "test-designer": _planning("design", _FILES, ("handoff", "pre_pass_report"),
                                handoff_from="it-po", own_fields=_DESIGN_FIELDS),
-    "pr-reviewer": _review("review", "review-verdict", ("ac", "base")),
+    "pr-reviewer": _review("review", "review-verdict", ("ac", "base"),
+                           incomplete_rules=("required",)),
     "test-breaker": _review(
         "break", "wrong-version-reply", ("work_key", "requirement_ids", "wrong_versions")),
     "business-analyst": RoleProfile(
@@ -220,4 +223,5 @@ def by_capability(capability_id: str) -> RoleProfile:
 # - 2026-12-30 [python-coder]: frontend-coder is a build role and switched on. (#BO-3500e-2)
 # - 2026-12-30 [python-coder]: The two page authors; the page producers are switched on and the
 #   folder of the page names the author. (#BO-3500e-3)
+# - 2027-01-02 [python-coder]: A verdict without its checklist is incomplete. (#DK-900b-1-xix)
 # ====================================================================

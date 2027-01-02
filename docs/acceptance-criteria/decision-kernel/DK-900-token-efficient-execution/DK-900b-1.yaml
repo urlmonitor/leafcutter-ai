@@ -181,6 +181,8 @@ covered_by:
   - DK-900b-1-xvi
   - DK-900b-1-xvii
   - DK-900b-1-xviii
+  - DK-900b-1-xix
+  - DK-900b-1-xx
 implemented_by: []
 change_target: code
 risk_surface: cost

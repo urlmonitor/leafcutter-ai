@@ -1,0 +1,472 @@
+id: DK-900b-1-xx
+title: The type check of the pull request already runs inside the build run
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: New type errors go back to their author
+    Given a build run has drafted Python files in a project whose pull requests are checked for types,
+    When the green check judges the drafted code,
+    Then the type check of the project also judges the drafted code and the drafted tests, as they lie there and before anything is staged,
+    And it refuses only errors and ignore comments the change adds, not those a file already had,
+    And each author is told the errors in its own files word for word and none of the other author's,
+    And when only test files have errors, the tests go back to the test writer and the code stays as it is,
+    And at the red check a test is not charged for naming code that does not exist yet.
+
+  Scenario: Nobody drafts without end
+    Given a file still has a type error after the run's own attempts,
+    When the green check refuses it again,
+    Then a person is asked, and the question names the first type error,
+    And a redraft the person chooses goes to the author of the file with the error.
+
+  Scenario: A missing check and a check without a verdict
+    Given a project without such a type check, or a Python without mypy,
+    When the green check judges the drafted code,
+    Then the run goes on, and the record of the check, the log and the pull request say that types were not checked and why,
+    And a type check that is there and gives no verdict stops the run at the green check, before the review, and the run can be continued,
+    And an install without the step for it starts no build run, and files that are no Python are not judged.
+depends_on:
+- DK-900b-1-ix
+- DK-900b-1-v
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-ix.yaml
+  relationship: related
+  status: exists
+  relevance: The lint check at the same gates.
+- path: docs/acceptance-criteria/build_pipeline/BP-1300-unmaskable-guardrails/BP-1300f-1.yaml
+  relationship: related
+  status: exists
+  relevance: The type check of the pull request, whose rules are used here.
+- path: docs/how-to/answer-or-cancel-a-waiting-run.md
+  relationship: describes
+  status: exists
+  relevance: Says what the gate does with type errors.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: scripts/build_orchestration/type_check.py
+  state: to_be_created
+- path: kernel/graphs/build_run/type_check.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/type_check/__init__.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/type_check/_typed.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/type_check/conftest.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/type_check/test_dk_900b_1_xx_findings.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/type_check/test_dk_900b_1_xx_limits.py
+  state: to_be_created
+- path: unit_tests/build_orchestration/type_check/__init__.py
+  state: to_be_created
+- path: unit_tests/build_orchestration/type_check/test_dk_900b_1_xx_type_check.py
+  state: to_be_created
+- path: scripts/ci/mypy_ratchet.py
+  state: existing
+- path: kernel/graphs/workspace_steps/gates.py
+  state: existing
+- path: kernel/graphs/workspace_steps/scripts.py
+  state: existing
+- path: kernel/graphs/build_run/scripts.py
+  state: existing
+- path: kernel/graphs/build_run/gate_steps.py
+  state: existing
+- path: kernel/graphs/build_run/author_steps.py
+  state: existing
+- path: kernel/graphs/build_run/delivery_steps.py
+  state: existing
+- path: scripts/build_phases_graph_runs.py
+  state: existing
+- path: config/package_boundary.json
+  state: existing
+- path: docs/how-to/answer-or-cancel-a-waiting-run.md
+  state: existing
+it_requirements:
+- The rules stay in scripts/ci/mypy_ratchet.py of the project. compare_changes() judges files as they lie in the workspace against the merge base,
+  working_tree_changes() chooses them; the command of GitHub calls the same compare_changes(). The files in scope and the base branch are read
+  from ci.yml through scripts/run_ci_local.py.
+- 'scripts/build_orchestration/type_check.py is the step in the install. It loads those two scripts from the workspace and prints {outcome, detail,
+  findings}: ok, nothing_to_inspect and refused are verdicts, not_available means there is no check to run, could_not_check means it gave none.'
+- Test files are judged at the green check only. At the red check mypy would report every name the code does not have yet, and the test writer
+  could only silence it.
+- Errors in the code come first and use the coder's one redraft. When type errors in test files are all that is left, the tests go back within
+  the three returns of DK-900b-1-v, and the coder's redraft is not used up.
+- A redraft a person chooses for tests alone passes the coder's step and the green check as a return of the review does (review_return.turn);
+  the route of the graph stays as it is.
+- mypy checks for linux, as on GitHub; on Windows it refused calls that exist only there. The version of Python is that of the run.
+- Each of the at most two mypy runs may take 600 seconds, the whole step 1500. The base side is exported only when the files hold an error or
+  an ignore comment.
+- 'A file Python cannot parse is a finding: mypy gives no list of errors for it.'
+test_intent:
+- clause: the type check of the project also judges the drafted code and the drafted tests, as they lie there and before anything is staged
+  needs_test: true
+  reason: An error found on GitHub comes after the run has ended, when nobody of the run can repair it.
+- clause: it refuses only errors and ignore comments the change adds, not those a file already had
+  needs_test: true
+  reason: An old error would be charged to an author who did not make it.
+- clause: each author is told the errors in its own files word for word and none of the other author's
+  needs_test: true
+  reason: An author cannot repair the other one's file, and a shortened error loses the place.
+- clause: when only test files have errors, the tests go back to the test writer and the code stays as it is
+  needs_test: true
+  reason: The coder may not write tests, so its redraft would be wasted.
+- clause: at the red check a test is not charged for naming code that does not exist yet
+  needs_test: true
+  reason: Right tests for new code would be refused.
+- clause: a person is asked, and the question names the first type error
+  needs_test: true
+  reason: No run may draft without end, and a person can only decide about an error they can read.
+- clause: a redraft the person chooses goes to the author of the file with the error
+  needs_test: true
+  reason: Sent to the coder, an error in a test could never be repaired.
+- clause: the run goes on, and the record of the check, the log and the pull request say that types were not checked and why
+  needs_test: true
+  reason: Most projects that install the kernel have no such check; a silent gap would be taken for a pass.
+- clause: a type check that is there and gives no verdict stops the run at the green check, before the review, and the run can be continued
+  needs_test: true
+  reason: Taken for a pass, the pull request would fail on GitHub.
+- clause: an install without the step for it starts no build run, and files that are no Python are not judged
+  needs_test: true
+  reason: A half installed kernel would stop in the middle of a run, and a web file is no Python.
+delivers_to: null
+expects_from: null
+origin_agent: claude-code
+created: '2027-01-02'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-02'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+- code
+- docs
+risk_surface: cost
+notes: |
+  Seen in the pull requests #1732 and #1758 and in build run gr-build-93144298: the type check was red on GitHub after the run had ended.
+  The user agreed to this requirement on 2027-01-02.
+  Measured on Windows with nine real files of this repository: 13 seconds without an error, about 25 seconds with a cold disk; the base side adds about 25 seconds when there is an error.
+  Known limit: GitHub checks with Python 3.13 and its own version of mypy, the run with those it runs on.
+  Known limit: after catching up with the default branch the types are not checked again.
+  Known limit: an error the change causes in a file it does not touch is not reported, as on GitHub.
+  Known limit: a project whose type check is another one than this repository's counts as one without a check.
+test_spec:
+- name: test_a_type_error_in_the_code_goes_to_the_coder_word_for_word
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: In test_dk_900b_1_xx_findings.py. A whole run in a project with the real ci.yml and its scripts. The coder's first draft has one
+    type error; the tests are green, and the coder is asked again with the error.
+  proves_clause: the type check of the project also judges the drafted code and the drafted tests, as they lie there and before anything is staged
+  code_file: kernel/graphs/build_run/gate_steps.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - type errors are ignored
+- name: test_new_and_changed_files_are_judged_as_they_lie_there
+  target_dir: unit_tests/build_orchestration/type_check/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'In test_dk_900b_1_xx_type_check.py. A new and a changed file, neither staged: both errors are reported with their lines, and nothing
+    is staged or left behind.'
+  proves_clause: the type check of the project also judges the drafted code and the drafted tests, as they lie there and before anything is staged
+  code_file: scripts/build_orchestration/type_check.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_the_same_files_are_refused_once_they_are_committed
+  target_dir: unit_tests/build_orchestration/type_check/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: In test_dk_900b_1_xx_type_check.py. The command of GitHub says the same about the same files after a commit.
+  proves_clause: the type check of the project also judges the drafted code and the drafted tests, as they lie there and before anything is staged
+  code_file: scripts/ci/mypy_ratchet.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_types_are_those_of_the_platform_github_checks
+  target_dir: unit_tests/build_orchestration/type_check/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: In test_dk_900b_1_xx_type_check.py. A call only linux has is no error, on any machine.
+  proves_clause: the type check of the project also judges the drafted code and the drafted tests, as they lie there and before anything is staged
+  code_file: scripts/ci/mypy_ratchet.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_a_file_outside_the_scope_of_the_pull_request_check_is_left_out
+  target_dir: unit_tests/build_orchestration/type_check/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: In test_dk_900b_1_xx_type_check.py. A file outside the folders ci.yml names is not judged.
+  proves_clause: the type check of the project also judges the drafted code and the drafted tests, as they lie there and before anything is staged
+  code_file: scripts/build_orchestration/type_check.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_a_file_that_cannot_be_parsed_is_a_finding
+  target_dir: unit_tests/build_orchestration/type_check/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: In test_dk_900b_1_xx_type_check.py. A syntax error is a finding with its line, not a missing verdict.
+  proves_clause: the type check of the project also judges the drafted code and the drafted tests, as they lie there and before anything is staged
+  code_file: scripts/build_orchestration/type_check.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_an_error_that_was_there_before_is_not_charged
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_900b_1_xx_findings.py. The code file already had a type error, which the draft moves to another line: four model calls.'
+  proves_clause: it refuses only errors and ignore comments the change adds, not those a file already had
+  code_file: scripts/ci/mypy_ratchet.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - an error that was there before is reported
+- name: test_an_added_ignore_is_refused_too
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_900b_1_xx_findings.py. The draft silences the error with an ignore comment: the coder is asked again.'
+  proves_clause: it refuses only errors and ignore comments the change adds, not those a file already had
+  code_file: scripts/ci/mypy_ratchet.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_an_error_the_file_already_had_is_not_reported
+  target_dir: unit_tests/build_orchestration/type_check/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In test_dk_900b_1_xx_type_check.py. The old error alone is no finding, a second one of the same kind is.
+  proves_clause: it refuses only errors and ignore comments the change adds, not those a file already had
+  code_file: scripts/build_orchestration/type_check.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_an_added_ignore_is_reported
+  target_dir: unit_tests/build_orchestration/type_check/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In test_dk_900b_1_xx_type_check.py. A new ignore comment is a finding with its line.
+  proves_clause: it refuses only errors and ignore comments the change adds, not those a file already had
+  code_file: scripts/build_orchestration/type_check.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_each_author_is_told_only_the_errors_of_its_own_files
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_900b_1_xx_findings.py. Both drafts have an error: the coder is asked first with its own only, then the test writer
+    with its own only.'
+  proves_clause: each author is told the errors in its own files word for word and none of the other author's
+  code_file: kernel/graphs/build_run/type_check.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - the coder is told the errors of the tests
+- name: test_a_type_error_in_a_test_goes_to_the_test_writer_and_the_code_is_kept
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'In test_dk_900b_1_xx_findings.py. Only the test file has an error: the test writer is asked again, the coder is not.'
+  proves_clause: when only test files have errors, the tests go back to the test writer and the code stays as it is
+  code_file: kernel/graphs/build_run/gate_steps.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - a type error in a test goes to the coder
+- name: test_a_test_may_name_code_that_does_not_exist_at_the_red_gate
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'In test_dk_900b_1_xx_findings.py. The test imports a class the coder adds later: four model calls.'
+  proves_clause: at the red check a test is not charged for naming code that does not exist yet
+  code_file: kernel/graphs/test_block/steps.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_a_second_type_error_in_the_code_asks_a_person_and_names_it
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'In test_dk_900b_1_xx_limits.py. The coder''s redraft has the error too: the run waits at the green gate and the question names
+    it.'
+  proves_clause: a person is asked, and the question names the first type error
+  code_file: kernel/graphs/build_run/gate_steps.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_after_three_returns_a_person_is_asked_and_can_send_the_tests_back
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: In test_dk_900b_1_xx_limits.py. The tests keep their error through three returns; the person's redraft goes to the test writer,
+    and the run ends without a further call of the coder.
+  proves_clause: a redraft the person chooses goes to the author of the file with the error
+  code_file: kernel/graphs/build_run/type_check.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_a_project_without_the_check_goes_on_and_says_so
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: In test_dk_900b_1_xx_limits.py. Without the check the run reaches its pull request; the gate's record, the log and the pull request
+    name the reason.
+  proves_clause: the run goes on, and the record of the check, the log and the pull request say that types were not checked and why
+  code_file: kernel/graphs/workspace_steps/gates.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_a_python_without_mypy_goes_on_and_says_so
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: In test_dk_900b_1_xx_limits.py. The same without mypy.
+  proves_clause: the run goes on, and the record of the check, the log and the pull request say that types were not checked and why
+  code_file: scripts/build_orchestration/type_check.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - a missing mypy stops the run
+- name: test_a_project_without_a_usable_check_is_not_available
+  target_dir: unit_tests/build_orchestration/type_check/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'In test_dk_900b_1_xx_type_check.py. No script, no call in ci.yml, or an older script: not_available with the reason.'
+  proves_clause: the run goes on, and the record of the check, the log and the pull request say that types were not checked and why
+  code_file: scripts/build_orchestration/type_check.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_a_python_without_mypy_is_not_available
+  target_dir: unit_tests/build_orchestration/type_check/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'In test_dk_900b_1_xx_type_check.py. No mypy: not_available.'
+  proves_clause: the run goes on, and the record of the check, the log and the pull request say that types were not checked and why
+  code_file: scripts/build_orchestration/type_check.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_a_check_without_a_verdict_stops_the_run_before_the_review
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'In test_dk_900b_1_xx_limits.py. mypy cannot start: the run stops at the green gate and can be continued.'
+  proves_clause: a type check that is there and gives no verdict stops the run at the green check, before the review, and the run can be continued
+  code_file: kernel/graphs/workspace_steps/gates.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - no verdict counts as passed
+- name: test_a_check_that_gives_no_verdict_says_so
+  target_dir: unit_tests/build_orchestration/type_check/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'In test_dk_900b_1_xx_type_check.py. mypy does not start, runs out of time, or ci.yml cannot be read: could_not_check.'
+  proves_clause: a type check that is there and gives no verdict stops the run at the green check, before the review, and the run can be continued
+  code_file: scripts/build_orchestration/type_check.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_an_install_without_the_script_starts_no_run
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: In test_dk_900b_1_xx_limits.py. The start is refused and names the script.
+  proves_clause: an install without the step for it starts no build run, and files that are no Python are not judged
+  code_file: kernel/graphs/build_run/scripts.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_files_that_are_no_python_need_no_check
+  target_dir: tests/kernel/integration/build_run/type_check/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_900b_1_xx_limits.py. Only web and text files: no script is called.'
+  proves_clause: an install without the step for it starts no build run, and files that are no Python are not judged
+  code_file: kernel/graphs/workspace_steps/gates.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+test_design_authorship:
+  step: python-coder
+  date: '2027-01-02'
+test_design_opened_files:
+- scripts/ci/mypy_ratchet.py
+- scripts/run_ci_local.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/workspace_steps/gates.py
+- kernel/graphs/build_run/review_return/turn.py
+- unit_tests/build_guards/_bp1300f_ratchet_fixture.py
+- tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_ix_lint_findings.py
+- tests/kernel/integration/build_run/_support.py
+file_findings:
+- file: scripts/ci/mypy_ratchet.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the rules; its comparison read committed files only and checked for the platform it ran on.
+  decision: null
+- file: kernel/graphs/workspace_steps/gates.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the lint check both gates call; the type check is its neighbour.
+  decision: null
+- file: kernel/graphs/workspace_steps/scripts.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It names the scripts of the install the steps call.
+  decision: null
+- file: kernel/graphs/build_run/scripts.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It lists the scripts a build run cannot start without.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its green gate decides who drafts again.
+  decision: null
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It hands each author the answer of the gate.
+  decision: null
+- file: kernel/graphs/build_run/delivery_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It writes the text of the pull request.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It lists the modules an install carries for the runs.
+  decision: null
+- file: config/package_boundary.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It lists the kernel modules that belong to the package.
+  decision: null
+- file: docs/how-to/answer-or-cancel-a-waiting-run.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It says what each gate checks.
+  decision: null
+file_findings_opened_files:
+- scripts/ci/mypy_ratchet.py
+- kernel/graphs/workspace_steps/gates.py
+- kernel/graphs/workspace_steps/scripts.py
+- kernel/graphs/build_run/scripts.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/delivery_steps.py
+- scripts/build_phases_graph_runs.py
+- config/package_boundary.json
+- docs/how-to/answer-or-cancel-a-waiting-run.md

@@ -198,10 +198,21 @@ def _existing_lines(env: RunEnv) -> list[str]:
     return ["", *existing_test_runs.in_words(seen[-1])] if seen else []
 
 
+def _types_lines(env: RunEnv) -> list[str]:
+    """The line that says why the last green gate did not check types; none when it did."""
+    gates = [step.output or {} for step in env.store.read_step_runs(env.run_id)
+             if step.node_id == "green_gate"]
+    why = gates[-1].get("types_not_checked") if gates else None
+    return ["", f"Types were not checked: {why}."] if why else []
+
+
 def _body(env: RunEnv, state: BuildState) -> str:
     lines = [f"Build of {state['ac_id']} (run {env.run_id}).", "",
-             _proof(env, state), *_existing_lines(env), "", "Files:",
+             _proof(env, state), *_existing_lines(env), *_types_lines(env), "", "Files:",
              *(f"- {name}" for name in state["changed_files"])]
+    if state.get("ticked"):
+        lines += ["", "Ticked off by the review (C: outcome, T: technical requirement, F: declared "
+                  "file without a change):", *(f"- {item}" for item in state["ticked"])]
     if state.get("findings"):
         lines += ["", "Review findings of medium confidence:",
                   *(f"- {item}" for item in state["findings"])]
@@ -302,4 +313,6 @@ def watch_merge(env: RunEnv, state: BuildState) -> dict[str, Any]:
 # - 2026-12-30 [python-coder]: The pull request of a page names the page check. (#BO-3500e-3)
 # - 2026-12-31 [python-coder]: The pull request names the existing tests that broke.
 #   (#DK-900b-1-xii)
+# - 2027-01-02 [python-coder]: The pull request shows the ticked lines, and that types were not
+#   checked. (#DK-900b-1-xix) (#DK-900b-1-xx)
 # ====================================================================

@@ -26,6 +26,11 @@ amended_by:
     criterion and no test name changed.'
   date: '2027-01-02'
   by: claude-code
+- reason: 'Two faults an independent review found. A build run stopped by the earlier code replays an answer without
+    interaction_id, which cancelled it; an answer without an action raised in the block and was replayed in front of
+    every later one. One it_requirement and four tests added; no criterion changed.'
+  date: '2027-01-02'
+  by: claude-code
 superseded_by: null
 risk_surface: internal
 change_target: code
@@ -210,6 +215,9 @@ it_requirements:
 - 'The run is continued with {action, interaction_id}. An answer that does not name the waiting question decides
   nothing: after a stop LangGraph hands a block once more the answer it already took, and the next question would
   take it.'
+- 'An answer that is no mapping or has no action is an unknown answer. In the build run a saved answer without any
+  interaction_id counts for the waiting question, an answer that decides nothing never cancels, and the run stays
+  reported as waiting.'
 - 'The block''s drive (run id, install, store, run folder) is handed to build(env), not read from the state. Its
   steps are the build run''s own: one implementation in kernel/graphs/test_block/steps.py and
   kernel/graphs/workspace_steps, which the build run imports from there.'
@@ -469,6 +477,50 @@ test_spec:
   proves_clause: the test writer receives the findings and the earlier tests on the return run.
   code_file: kernel/graphs/test_block/steps.py
   to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_an_answer_saved_without_its_question_is_carried_out
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: A build run stopped before answers named their question replays
+    such an answer; retry, redraft and cancel each do what they say.
+  proves_clause: when the run is paused on the question, answered and continued, the answer reaches the waiting question
+    step inside the block.
+  code_file: kernel/graphs/build_run/gate_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_an_answer_to_another_question_does_not_cancel_the_build_run
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: An answer with another question's id decides nothing; the build
+    run waits on and keeps its files and its claim.
+  proves_clause: when the run is paused on the question, answered and continued, the answer reaches the waiting question
+    step inside the block.
+  code_file: kernel/graphs/build_run/gate_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_the_build_run_takes_the_right_answer_after_one_that_decided_nothing
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: After such an answer the run is still reported as
+    waiting and the right answer goes through.
+  proves_clause: when the run is paused on the question, answered and continued, the answer reaches the waiting question
+    step inside the block.
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
+- name: test_an_answer_the_block_cannot_read_decides_nothing
+  target_dir: tests/kernel/integration/build_run/test_block/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: A text, a list or a dict without an action leaves the block waiting;
+    the next right answer goes through.
+  proves_clause: when the run is paused on the question, answered and continued, the answer reaches the waiting question
+    step inside the block.
+  code_file: kernel/graphs/test_block/steps.py
   convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_i_checkpoints.py
 test_design_opened_files:
 - kernel/graphs/build_run/author_steps.py

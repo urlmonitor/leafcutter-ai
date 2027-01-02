@@ -17,9 +17,9 @@ from pathlib import Path
 from kernel.graphs import runtime
 from kernel.graphs.workspace_steps import scripts as shared
 from kernel.graphs.workspace_steps.env import RunEnv
-from kernel.graphs.workspace_steps.scripts import FAST_LANE, LINT, answer_of, said
+from kernel.graphs.workspace_steps.scripts import FAST_LANE, LINT, TYPES, answer_of, said
 
-__all__ = ["FAST_LANE", "LINT", "NEEDED", "answer_of", "call", "said"]
+__all__ = ["FAST_LANE", "LINT", "NEEDED", "TYPES", "answer_of", "call", "said"]
 
 WV_WRITER = "scripts/build_orchestration/wrong_version_writer.py"
 WV_RUNNER = "scripts/build_orchestration/wrong_version_runner.py"
@@ -35,7 +35,7 @@ PAGE_CHECK = "scripts/build_orchestration/page_check.py"
 DENSITY = "scripts/commit_guardian/check_folder_density.py"
 EXISTING_TESTS = "scripts/build_orchestration/existing_tests.py"
 NEEDED = (FAST_LANE, WV_WRITER, WV_RUNNER, WV_GATE, EMIT, KNOWLEDGE, COMMIT, SYNC,
-          SYNC_ANSWER, OPEN_PR, MERGE, PAGE_CHECK, LINT, DENSITY, EXISTING_TESTS)
+          SYNC_ANSWER, OPEN_PR, MERGE, PAGE_CHECK, LINT, DENSITY, EXISTING_TESTS, TYPES)
 # The wrong-version step's overall limit, and the longer wait for its answer (DK-900b-1-vi).
 _WV_LIMIT_SECONDS = 14400
 _WV_WAIT_SECONDS = 14700
@@ -67,4 +67,5 @@ def call(
 # - 2026-12-31 [python-coder]: The existing-tests script is a needed script. (#DK-900b-1-xii)
 # - 2027-01-02 [python-coder]: The call of a script moved to workspace_steps.scripts; the list and
 #   the limits stay. (#DK-1300a-1)
+# - 2027-01-02 [python-coder]: The type check is a needed script. (#DK-900b-1-xx)
 # ====================================================================

@@ -4,8 +4,9 @@ GOAL: Who gets which serious finding of a review, the state of such a return, an
     test writer or the coder is given.
 BUSINESS CONTEXT: DK-900b-1-xviii. Findings are handed over word for word, never shortened.
 ARCHITECTURE: The reviewer's contract says that a finding starts with <path>:<line>; that path
-    alone decides. A finding on a test file of this run belongs to the test writer, every other
-    one to the coder: also one on a file neither may write, and one that names no file. The
+    alone decides. A finding on a test file of this run or a declared one belongs to the test
+    writer, every other one to the coder: also one on a file neither may write, and one that names
+    no file. The
     coder's latest draft is taken back before it is asked again, so it is shown as a diff, whose
     line numbers are the ones the findings name. "gate_stage" is REVIEW from the review until the
     next green check, so no other return takes the findings for a gate's answer.
@@ -53,6 +54,12 @@ def _by_author(high: Iterable[str], tests: Iterable[str]) -> dict[str, list[str]
     return parts
 
 
+def _of_the_test_writer(state: BuildState) -> list[str]:
+    """The run's test files and the declared ones: the coder may write neither."""
+    return [*state.get("test_files", []),
+            *(path for path in state.get("declared", []) if path not in state["sources"])]
+
+
 def _open(state: BuildState, author: str) -> list[str]:
     """The findings of this author that no review has judged a repair of."""
     return (state.get("review_findings") or {}).get(author, [])
@@ -82,7 +89,7 @@ def going_back(state: BuildState, found: Mapping[str, list[str]]) -> dict[str, A
 
 def after_review(env: RunEnv, state: BuildState, high: list[str]) -> dict[str, Any]:
     """The state after a review with serious findings: a return, or a question when two are made."""
-    found = _by_author(high, state.get("test_files", []))
+    found = _by_author(high, _of_the_test_writer(state))
     made = state.get("review_returns", 0)
     again = made < MAX_REVIEW_RETURNS
     logger.info("run %s: %d serious findings of the review for the coder, %d for the test writer; %s",
@@ -132,4 +139,6 @@ def for_the_coder(env: RunEnv, state: BuildState) -> dict[str, Any]:
 # DECISION HISTORY
 # ====================================================================
 # - 2027-01-01 [python-coder]: New module. (#DK-900b-1-xviii)
+# - 2027-01-02 [python-coder]: A declared test file that was left alone is the test writer's too.
+#   (#DK-900b-1-xix)
 # ====================================================================
