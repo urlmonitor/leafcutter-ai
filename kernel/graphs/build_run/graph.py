@@ -6,10 +6,13 @@ BUSINESS CONTEXT: DK-900b-1 / DK-900b-1-ii. Every edge reads typed state only; n
 ARCHITECTURE: One node per recorded step, so a checkpoint follows each of them.
     BO-3500e-3: a page run takes the same nodes without those of the tests; its green gate is the
     page check.
+    DK-900b-1-xviii: serious findings of the review go back over the edges that exist
+    (review_return.turn), so the shape of the route stays and a stopped run can be continued.
 """
 
 # criterion: DK-900b-1-iii
 # criterion: BO-3500e-3
+# criterion: DK-900b-1-xviii
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -25,7 +28,8 @@ from kernel.graphs.build_run import (
 )
 from kernel.graphs.build_run.merge_question import merge, question
 from kernel.graphs.build_run.pages import gate as page_gate
-from kernel.graphs.build_run.state import BuildState, RunEnv
+from kernel.graphs.build_run.review_return import turn
+from kernel.graphs.build_run.state import GREEN_GATE, REVIEW, BuildState, RunEnv
 from kernel.graphs.run_list.tracking import tracked
 from kernel.standalone_agent.families import profiles
 
@@ -56,9 +60,12 @@ class _Node(Protocol):
 def _bound(env: RunEnv, step: _Step) -> _Node:
     """Return the node that runs a step for this drive."""
     def node(state: BuildState) -> dict[str, Any]:
+        name = step.__name__
+        if turn.passes(name, state):
+            return turn.passed(name, state)
         page = profiles.is_page(state.get("requirement") or {})
-        chosen = _FOR_PAGES.get(step.__name__, step) if page else step
-        return tracked(env.store, env.run_id, step.__name__, state, lambda: chosen(env, state))
+        chosen = turn.instead(name, state) or (_FOR_PAGES.get(name, step) if page else step)
+        return tracked(env.store, env.run_id, name, state, lambda: chosen(env, state))
 
     return node
 
@@ -70,7 +77,8 @@ def _after_context(state: BuildState) -> str:
 
 def _after_knowledge(state: BuildState) -> str:
     """Wrong versions for the tests, or the done mark at once: a page has no tests to try."""
-    return "mark_done" if profiles.is_page(state["requirement"]) else "prepare_wrong_versions"
+    page = profiles.is_page(state["requirement"]) and not turn.under_way(state)
+    return "mark_done" if page else "prepare_wrong_versions"
 
 
 def _after_red(state: BuildState) -> str:
@@ -97,8 +105,9 @@ def _after_code_gate(state: BuildState) -> str:
 
 
 def _after_code_decision(state: BuildState) -> str:
-    """The node the person's choice names."""
-    return {"retry": state["gate_stage"], "redraft": "implement"}.get(
+    """The node the person's choice names; a review again starts at the green gate."""
+    stage = GREEN_GATE if state["gate_stage"] == REVIEW else state["gate_stage"]
+    return {"retry": stage, "redraft": "implement"}.get(
         str(state["decision"]), "cancel_run")
 
 
@@ -166,4 +175,6 @@ def build_graph(env: RunEnv) -> StateGraph:
 # - 2026-12-29 [python-coder]: The green gate can give the tests back once. (#DK-900b-1-iii)
 # - 2026-12-30 [python-coder]: A page run leaves out the tests and the wrong versions. A run
 #   stopped before is refused, because the edges changed. (#BO-3500e-3)
+# - 2027-01-01 [python-coder]: Serious findings of the review go back to their author without a
+#   new edge. (#DK-900b-1-xviii)
 # ====================================================================

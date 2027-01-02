@@ -47,6 +47,7 @@ from kernel.graphs.build_run.state import (
     WRONG_CHECK,
     BuildState,
     RunEnv,
+    drafted_files,
 )
 from kernel.graphs.build_run.tree import Ledger, git_result, read_bytes
 from kernel.interaction.core import RunFacts, WaitingPoint, admit, check_answer
@@ -147,7 +148,7 @@ def gate_result(
         back = _returns(state) < MAX_RETURNS and not _wrong_check_failed(state)
         return {"gate_stage": stage, "gate_passed": False, "gate_redraft": back,
                 "tests_back": False, "code_gate_answer": dict(answer),
-                **({"kept_files": _drafted_files(state)} if back else {})}
+                **({"kept_files": drafted_files(state)} if back else {})}
     redraft = not passed and stage not in redrafted
     return {"gate_stage": stage, "gate_passed": passed, "gate_redraft": redraft,
             "redrafted": [*redrafted, stage] if redraft else redrafted,
@@ -189,16 +190,10 @@ def _tree(path: str, text: str) -> str:
         return text
 
 
-def _drafted_files(state: BuildState) -> list[str]:
-    """The files the coder drafted: the changed ones that are not tests."""
-    tests = state.get("test_files", [])
-    return [name for name in state.get("changed_files", []) if name not in tests]
-
-
 def _more_than_comments(state: BuildState) -> bool:
     """Whether a drafted file is new or its syntax tree differs from the committed one."""
     root = Path(state["workspace"])
-    for path in _drafted_files(state):
+    for path in drafted_files(state):
         done = git_result(root, "show", f"HEAD:{path}")
         data = read_bytes(root / path)
         if done.returncode != 0 or data is None:
@@ -257,7 +252,7 @@ def _give_back(state: BuildState, answer: Mapping[str, Any], redraft_left: bool)
 def _return_of_tests(state: BuildState) -> dict[str, Any]:
     """The state update that gives the tests back and keeps the coder's draft."""
     return {"tests_back": True, "tests_redrafted": True, "tests_unchecked": True,
-            "test_returns": _returns(state) + 1, "kept_files": _drafted_files(state)}
+            "test_returns": _returns(state) + 1, "kept_files": drafted_files(state)}
 
 
 def _wrong_check_failed(state: BuildState) -> bool:
@@ -279,12 +274,12 @@ def green_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
     if _survivors_wait(state):
         return _return_of_tests(state)
     number = state.get("green_runs", 0) + 1
-    findings = _lint(env, state, GREEN_GATE, _drafted_files(state))
+    findings = _lint(env, state, GREEN_GATE, drafted_files(state))
     answer = _with_lint(_gate(env, state, GREEN_GATE, "verify_green_and_coverage"), findings)
     passed = answer.get("green") is True and answer.get("coverage_ok") is True and not findings
     if passed:
         answer["existing_tests"] = existing_test_runs.observe(
-            env, Path(state["workspace"]), _drafted_files(state))
+            env, Path(state["workspace"]), drafted_files(state))
     runtime.record_step(env.store, env.run_id, GREEN_GATE, "code", attempt=number,
                         outcome="completed" if passed else "failed", output=answer)
     update = {"green_runs": number, "checked_attempt": state.get("code_attempt", 0),

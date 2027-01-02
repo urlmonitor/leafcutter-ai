@@ -12,6 +12,7 @@ ARCHITECTURE: The state holds plain JSON values only. requirement, red_gate_answ
 
 # criterion: DK-900b-1-v
 # criterion: DK-900b-1-xvi
+# criterion: DK-900b-1-xviii
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -27,6 +28,8 @@ DRAFTS = ".build-runs"
 RED_GATE = "red_gate"
 GREEN_GATE = "green_gate"
 WRONG_CHECK = "wrong_version_check"
+#: The stage of a review with serious findings (DK-900b-1-xviii); no gate node has this name.
+REVIEW = "review"
 RED_CHOICES = ("retry", "redraft", "cancel")
 MERGE_STAGE = "merge"
 MERGE_CHOICES = ("merge", "request_changes", "leave_open")
@@ -79,6 +82,12 @@ class BuildState(TypedDict, total=False):
     tests_unchecked: bool
     findings: list[str]
     review_attempt: int
+    #: DK-900b-1-xviii: the serious findings of the last verdict per author ("code", "tests";
+    #: empty after a verdict without any), the returns they made in this run and the stretch of
+    #: the graph that is only passed on such a return.
+    review_findings: dict[str, list[str]]
+    review_returns: int
+    review_way: str
     wrong_version_reply: dict[str, Any] | None
     wrong_version_attempt: int
     #: DK-900b-1-xvi, per folded wrong-version name: the alteration that went unnoticed with
@@ -102,6 +111,12 @@ class BuildState(TypedDict, total=False):
     merge_again: bool
     merge_answer: str
     merge_outcome: str
+
+
+def drafted_files(state: BuildState) -> list[str]:
+    """The files the coder drafted: the changed ones that are not tests."""
+    tests = state.get("test_files", [])
+    return [name for name in state.get("changed_files", []) if name not in tests]
 
 
 @dataclass(frozen=True)
@@ -129,4 +144,5 @@ class RunEnv:
 # - 2026-12-29 [python-coder]: Count of the returns of the tests. (#DK-900b-1-v)
 # - 2026-12-30 [python-coder]: What a page run leaves out. (#BO-3500e-3)
 # - 2027-01-01 [python-coder]: State of the re-preparation of a wrong version. (#DK-900b-1-xvi)
+# - 2027-01-01 [python-coder]: State of a return of serious review findings. (#DK-900b-1-xviii)
 # ====================================================================

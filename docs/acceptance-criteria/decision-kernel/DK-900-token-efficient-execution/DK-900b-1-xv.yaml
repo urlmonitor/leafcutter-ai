@@ -77,7 +77,7 @@ it_requirements:
     first, because new code needs a new decision.'
   - 'delivery_steps.py: name each adapted test with its reason and sentence. reviewer.py: NOTE gets one sentence: an existing test changed
     here must not check less than before or accept what the requirement does not ask for; if it does, that is a high finding. A high finding
-    ends the run, as today.'
+    goes back to its author (DK-900b-1-xviii).'
   - 'scripts.py: SWEEP and ADAPTED, also in NEEDED. preflight.py stays as it is, because a start does not need test-failure-triage. Add a
     DECISION HISTORY entry to each changed file and "# criterion: DK-900b-1-xv" to the new module.'
 test_intent:
@@ -107,6 +107,9 @@ amended_by:
 - reason: 'Path only: the new package is kernel/graphs/build_run/existing_test_runs/, because is_test_path counts every folder ending in _tests as a test folder and the coder''s answer for existing_tests/ was refused (build run gr-build-38835094). Criteria unchanged.'
   date: '2026-12-31'
   by: orchestrator
+- reason: 'it_requirements: a high finding of the review no longer ends the run, it goes back to its author (DK-900b-1-xviii). Criteria unchanged.'
+  date: '2027-01-01'
+  by: claude-code
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -239,8 +239,8 @@ def test_cancelling_at_the_red_gate_removes_only_the_runs_files_and_the_claim(
 
 @pytest.mark.parametrize("verdict, code", [
     ({"verdict_obtained": False, "message": "the diff was empty"}, "review_no_verdict"),
-    ({"verdict_obtained": True, "high_findings": ["the stock check is inverted"]},
-     "review_findings"),
+    ({"verdict_obtained": False, "message": "the diff was empty",
+      "high_findings": ["the stock check is inverted"]}, "review_no_verdict"),
 ])
 def test_a_review_without_a_clean_verdict_halts_the_run(project, monkeypatch, verdict, code):
     # covers: DK-900b-1
@@ -262,15 +262,11 @@ def test_a_review_without_a_clean_verdict_halts_the_run(project, monkeypatch, ve
 
     failure = project.record().failure
     assert (failure.node, failure.code) == ("review", code)
-    said = verdict.get("message") or verdict["high_findings"][0]
-    assert said in failure.remedy
+    assert verdict["message"] in failure.remedy
     assert _committed(project) == [] and project.step_calls("open_pr") == []
-    if failure.restartable:
-        assert "stays claimed" in failure.remedy
-        assert project.requirement()["work_status"] == "in_progress"
-    else:
-        assert "claim is released" in failure.remedy
-        assert project.requirement()["work_status"] == "todo"
+    assert failure.restartable and "stays claimed" in failure.remedy
+    assert project.requirement()["work_status"] == "in_progress"
+    assert [call["role"] for call in project.calls].count("python-coder") == 1
 
 
 @pytest.mark.parametrize("role, code, unusable", [

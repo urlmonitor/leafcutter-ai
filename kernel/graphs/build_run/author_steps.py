@@ -12,6 +12,8 @@ ARCHITECTURE: Each function takes (env, state) and returns a state update. A red
     BO-3500e-3: a page's author is the one of its folder, and it is given no tests.
     DK-900b-1-xvi: the preparer can be asked again for named versions, with the alteration
     it planted before.
+    DK-900b-1-xviii: serious findings of the review go back to their author (review_return); the
+    coder is then shown its latest draft as a diff.
 """
 
 # criterion: DK-900b-1-iii
@@ -19,6 +21,7 @@ ARCHITECTURE: Each function takes (env, state) and returns a state update. A red
 # criterion: BO-3500e-2
 # criterion: BO-3500e-3
 # criterion: DK-900b-1-xvi
+# criterion: DK-900b-1-xviii
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -28,6 +31,7 @@ from typing import Any
 from kernel.graphs import runtime
 from kernel.graphs.build_run import models, scripts
 from kernel.graphs.build_run.request import StageStop
+from kernel.graphs.build_run.review_return import findings
 from kernel.graphs.build_run.state import AC_ROOT, BuildState, RunEnv
 from kernel.graphs.build_run.tree import Ledger, read_bytes
 from kernel.standalone_agent.families import profiles
@@ -121,12 +125,14 @@ def write_failing_tests(env: RunEnv, state: BuildState) -> dict[str, Any]:
         ledger.verify(node)
         if attempt > 1:
             _take_back(ledger, node, [*state["test_files"], *state.get("kept_files", [])])
-    told = "code_gate_answer" if state.get("tests_back") else "red_gate_answer"
+    told = findings.gate_answer(state) if state.get("tests_back") else ("red_gate_answer",)
     keys: tuple[str, ...] = ("requirement",)
     seen: Mapping[str, Any] = state
     if attempt > 1:
-        keys = ("requirement", told, "previous_tests")
-        seen = {**state, "previous_tests": _previous_tests(env, state, node, attempt)}
+        reviewed = findings.for_the_test_writer(state)
+        keys = ("requirement", *told, *reviewed, "previous_tests")
+        seen = {**state, **reviewed,
+                "previous_tests": _previous_tests(env, state, node, attempt)}
     payload = models.run(env, seen, node, "test-writer", keys,
                          {**_assignment(state), "targets": state["declared"]}, attempt=attempt)
     names = _apply(env, state, node, attempt, list(payload["tests"]))
@@ -144,7 +150,7 @@ def _put_back(env: RunEnv, state: BuildState, node: str) -> dict[str, Any]:
 def implement(env: RunEnv, state: BuildState) -> dict[str, Any]:
     """Model step: the producer's author proposes the change; a redraft also gets the gate's answer."""
     node = "implement"
-    if state.get("kept_files"):
+    if state.get("kept_files") and not findings.coder_is_asked(state):
         return _put_back(env, state, node)
     attempt = state.get("code_attempt", 0) + 1
     ledger = _ledger(env, state)
@@ -155,17 +161,22 @@ def implement(env: RunEnv, state: BuildState) -> dict[str, Any]:
             _take_back(ledger, node, [name for name in state["changed_files"]
                                       if name not in tests])
     page = profiles.is_page(state["requirement"])
+    reviewed = findings.for_the_coder(env, state)
     keys = ("requirement", *(() if page else ("test_files",)),
-            *(("code_gate_answer",) if attempt > 1 else ()))
-    payload = models.run(env, state, node, _author_role(state), keys, {
+            *(findings.gate_answer(state) if attempt > 1 else ()), *reviewed)
+    payload = models.run(env, {**state, **reviewed}, node, _author_role(state), keys, {
         **_assignment(state), "targets": state["sources"],
         **({} if page else {"supplied_tests": tests})}, attempt=attempt)
     names = _apply(env, state, node, attempt, list(payload["files"]))
-    return {"code_attempt": attempt, "changed_files": sorted({*tests, *names})}
+    return {"code_attempt": attempt, "kept_files": [],
+            "changed_files": sorted({*tests, *names})}
 
 
 def review(env: RunEnv, state: BuildState) -> dict[str, Any]:
-    """Model step: the reviewer judges the whole change; no verdict halts the run."""
+    """Model step: the reviewer judges the whole change; no verdict halts the run.
+
+    Serious findings go back to their author, or to a person after two such returns.
+    """
     node = "review"
     attempt = state.get("review_attempt", 0) + 1
     ledger = _ledger(env, state)
@@ -180,11 +191,8 @@ def review(env: RunEnv, state: BuildState) -> dict[str, Any]:
                         remedy=f"no review verdict: {verdict.get('message') or 'no reason'}")
     high, medium = (list(verdict.get(key) or []) for key in _FINDINGS)
     if high:
-        raise StageStop(node, kind="output_rejected", code="review_findings",
-                        restartable=False, step_answer="\n".join(high), remedy=(
-                            f"the review found: {' | '.join(high)}. The built files stay "
-                            "uncommitted in the workspace."))
-    return {"review_attempt": attempt, "findings": medium}
+        return {"review_attempt": attempt, **findings.after_review(env, state, high)}
+    return {"review_attempt": attempt, "findings": medium, "review_findings": {}}
 
 
 def _without_verdict(env: RunEnv, node: str, attempt: int) -> bool:
@@ -273,4 +281,6 @@ def prepare_wrong_versions(env: RunEnv, state: BuildState) -> dict[str, Any]:
 # - 2026-12-30 [python-coder]: implement asks a page's author without tests. (#BO-3500e-3)
 # - 2027-01-01 [python-coder]: The preparer is asked again for a cleared wrong version.
 #   (#DK-900b-1-xvi)
+# - 2027-01-01 [python-coder]: Serious findings of the review ended the run for good; they go
+#   back to the coder or the test writer. (#DK-900b-1-xviii)
 # ====================================================================

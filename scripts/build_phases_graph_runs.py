@@ -14,6 +14,7 @@ ARCHITECTURE: GRAPH_RUN_FILES is the whole carried set below kernel/, closed on 
 """
 
 # criterion: DK-900b-1-xvi
+# criterion: DK-900b-1-xviii
 from __future__ import annotations
 
 import ast
@@ -81,6 +82,8 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/build_run/preflight.py",
     "kernel/graphs/build_run/re_preparation/__init__.py",
     "kernel/graphs/build_run/request.py",
+    *(f"kernel/graphs/build_run/review_return/{name}.py" for name in (
+        "__init__", "findings", "turn")),
     "kernel/graphs/build_run/scripts.py",
     "kernel/graphs/build_run/state.py",
     "kernel/graphs/build_run/tree.py",
@@ -180,6 +183,8 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/standalone_agent/families/planning/__init__.py",
     "kernel/standalone_agent/families/planning/case.py",
     "kernel/standalone_agent/families/profiles.py",
+    "kernel/standalone_agent/families/review/__init__.py",
+    "kernel/standalone_agent/families/review/finding.py",
     "kernel/standalone_agent/flow_resolution.py",
     "kernel/standalone_agent/graph_node.py",
     "kernel/standalone_agent/invocation.py",
@@ -386,6 +391,7 @@ def check_graph_run_closure(package_root: Path) -> int:
 
 
 # DECISION HISTORY
+# 2027-01-01 [DK-900b-1-xviii] Carry the return of serious review findings. (#DK-900b-1-xviii)
 # 2027-01-01 [DK-900b-1-xvi] Carry the re-preparation of a wrong version. (#DK-900b-1-xvi)
 # 2026-12-31 [DK-900b-1-xii] Carry the existing-tests run and the file search. (#DK-900b-1-xii)
 # 2026-12-31 [DK-900d-1-vii] Carry the file search and the file proposals. (#DK-900d-1-vii)

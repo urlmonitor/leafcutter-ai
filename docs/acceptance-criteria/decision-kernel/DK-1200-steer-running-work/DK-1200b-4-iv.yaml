@@ -107,12 +107,21 @@ amended_by:
   - reason: 'Prerequisites: DK-1200b-4-v added. The contract in expects_from names DK-1200b-4-v. The child holds the basic behaviour that is needed here. Criteria unchanged.'
     date: '2026-12-26'
     by: it-po
+  - reason: 'Note added: DK-900b-1-xviii builds a small version of this; the notes say what remains, and three file findings describe the code as it is since then. Criteria and status unchanged.'
+    date: '2027-01-01'
+    by: claude-code
 superseded_by: null
 covered_by: []
 implemented_by: []
 notes: |
   User decision 2026-12-25. A finding is serious when the verdict of the review lists it under high_findings.
   Lasting effect: the send-back with the findings of the review is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+  Small version built on 2027-01-01 (DK-900b-1-xviii): a build run already sends serious findings back by itself, the ones on its test files
+  to the test writer and all others to the coder, at most two times a run, and then asks a person at gate_review. The case review_findings in
+  test_dk_900b_1_safety.py is already gone.
+  What remains here: the send-back as a record of its own that names the review as its sender and can be read from outside, the one way all
+  send-backs take (DK-1200b-4-v), and the count as one of the three rounds of a matter in place of the limit of two. The split between test
+  writer and coder has to be settled then, because this record sends everything to the coder.
 test_spec:
 - name: test_high_findings_send_the_work_back_to_the_coder
   target_dir: tests/kernel/integration/run_feedback/rounds/
@@ -247,7 +256,7 @@ file_findings:
   verdict: consistent
   line_range: null
   found_in: null
-  reason: Its review step is where high findings end the run today.
+  reason: Its review step sends high findings back to the coder or the test writer, at most two times (DK-900b-1-xviii).
   decision: null
 - file: kernel/graphs/build_run/gate_steps.py
   verdict: consistent
@@ -259,13 +268,13 @@ file_findings:
   verdict: consistent
   line_range: null
   found_in: null
-  reason: It has no edge from the review back to the coder today.
+  reason: It has no edge from the review back to the coder; the return of DK-900b-1-xviii passes the steps in between.
   decision: null
 - file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
   verdict: consistent
   line_range: null
   found_in: null
-  reason: Its case review_findings asserts that serious findings end the run as failed, which this record replaces.
+  reason: Its case review_findings is gone since DK-900b-1-xviii; the test now covers only reviews without a verdict.
   decision: null
 file_findings_opened_files:
 - kernel/graphs/build_run/author_steps.py

@@ -15,12 +15,12 @@ from __future__ import annotations
 
 from dataclasses import replace
 import logging
-import re
 from typing import Any
 
 from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
 from kernel.standalone_agent.families.planning.case import Gathering, PlanningCase
 from kernel.standalone_agent.families.review import change, common
+from kernel.standalone_agent.families.review import finding as finding_spot
 
 logger = logging.getLogger(__name__)
 
@@ -34,8 +34,6 @@ and the line lies inside one of its diff hunks (new side; old side for a deleted
 cannot judge the change, set verdict_obtained to false, give the reason in message and list no
 findings.
 """
-_LEAD = re.compile(r"^\s*(?:[-*]\s+)?(?:\[[A-Za-z]+-\d+\]\s*)?[`*]*")
-_LINE = re.compile(r":(\d+)(?:-\d+)?[`*]*")
 _FINDING_KEYS = ("high_findings", "medium_findings")
 #: Statuses whose diff already holds the whole file.
 _NEW = frozenset({change.UNTRACKED, "A"})
@@ -106,19 +104,14 @@ def _contents(gathering: Gathering, paths: dict[str, str]) -> tuple[dict[str, st
 
 def _check_finding(diffs: dict[str, change.FileDiff], finding: str) -> None:
     """One finding starts at a line of the diff and says something about it."""
-    rest = _LEAD.sub("", finding, count=1)
-    for path in sorted(diffs, key=len, reverse=True):
-        found = _LINE.match(rest, len(path)) if rest.startswith(path) else None
-        if found:
-            break
-    else:
+    at = finding_spot.spot(finding, diffs)
+    if at is None:
         fail_output_rejected(
             f"A finding does not start with a file:line of the diff: {finding[:200]!r}")
-    at = f"{path}:{found.group(1)}"
-    if int(found.group(1)) not in diffs[path].lines:
-        fail_output_rejected(f"A finding names a line that is not in the diff: {at}")
-    if not rest[found.end():].strip(" \t.:-\u2013\u2014"):
-        fail_output_rejected(f"A finding says nothing about {at}")
+    if at.line not in diffs[at.path].lines:
+        fail_output_rejected(f"A finding names a line that is not in the diff: {at.path}:{at.line}")
+    if not at.text.strip(" \t.:-\u2013\u2014"):
+        fail_output_rejected(f"A finding says nothing about {at.path}:{at.line}")
 
 
 def check_review(admitted: Any, decision: dict[str, Any]) -> None:
@@ -164,4 +157,6 @@ def stand_in_review(case: PlanningCase) -> dict[str, Any]:
 # - 2026-12-25 [python-coder]: A new file's text is sent once, in the diff. (#DK-900b-2)
 # - 2026-12-25 [python-coder]: A change over the allowance is sent with the largest files as
 #   diff only, instead of not being reviewed. (#DK-900b-2)
+# - 2027-01-01 [python-coder]: Reading the file and line of a finding moved to finding.py.
+#   (#DK-900b-1-xviii)
 # ====================================================================

@@ -1,0 +1,503 @@
+id: DK-900b-1-xviii
+title: Serious findings of the code review go back to the coder or the test writer instead of ending the build run
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Serious findings go back to the author who can repair them
+    Given the code of a build run passed its check, and the code review then finds serious mistakes, at least one of them in a test file of the run,
+    When the run has sent findings of the review back fewer than two times,
+    Then the test writer is asked again and gets the serious findings on its test files word for word,
+    And the coder is asked for new code and gets all other serious findings word for word, also one that names no file,
+    And the run does not end as failed, and nobody is asked.
+
+  Scenario: The new draft is checked like the first one
+    Given serious findings went back to the coder, the test writer or both,
+    When their new drafts are there,
+    Then new tests must fail on the unchanged code first, and a coder without findings of its own keeps its draft,
+    And the check of the code and the review run again on the new change before anything is committed,
+    And the returns and the redraft the other checks may use are not used up by this,
+    And each author gets its findings again with every further request, until the next review has given its verdict.
+
+  Scenario: After two returns a person decides
+    Given findings of the review went back two times in this run,
+    When the next review has serious findings again,
+    Then a person is asked to retry, redraft or cancel, and the question holds every serious finding word for word,
+    And a retry reviews the same files again, and a redraft sends the findings back once more.
+
+  Scenario: Everything else stays as it is
+    Given a build run whose review has no serious finding, a run that builds a page, or a run that was stopped,
+    When it goes on,
+    Then a review without serious findings leads to the next step, and its medium findings stand in the pull request,
+    And serious findings on a page go back to the author of the page in the same way,
+    And a run that stopped on the way back, or before this change, can be continued and pays for no answer twice.
+depends_on:
+- DK-900b-1
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-vii.yaml
+  relationship: related
+  status: exists
+  relevance: The returns of the tests, which keep their own count.
+- path: docs/acceptance-criteria/decision-kernel/DK-1200-steer-running-work/DK-1200b-4-iv.yaml
+  relationship: related
+  status: exists
+  relevance: The later version, with a recorded send-back and a shared limit.
+- path: docs/how-to/answer-or-cancel-a-waiting-run.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/graphs/build_run/author_steps.py
+  state: existing
+- path: kernel/graphs/build_run/gate_steps.py
+  state: existing
+- path: kernel/graphs/build_run/graph.py
+  state: existing
+- path: kernel/graphs/build_run/state.py
+  state: existing
+- path: kernel/graphs/build_run/review_return/__init__.py
+  state: to_be_created
+- path: kernel/graphs/build_run/review_return/findings.py
+  state: to_be_created
+- path: kernel/graphs/build_run/review_return/turn.py
+  state: to_be_created
+- path: kernel/standalone_agent/families/review/finding.py
+  state: to_be_created
+- path: kernel/standalone_agent/families/review/reviewer.py
+  state: existing
+- path: scripts/build_phases_graph_runs.py
+  state: existing
+- path: scripts/build_phases_standalone_agent.py
+  state: existing
+- path: config/package_boundary.json
+  state: existing
+- path: docs/how-to/answer-or-cancel-a-waiting-run.md
+  state: existing
+- path: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  state: existing
+- path: tests/kernel/integration/build_run/producers/test_bo_3500e_3_pages.py
+  state: existing
+it_requirements:
+- Serious means high_findings of the verdict is not empty. Medium and suppressed findings never send work back, and a review without a verdict
+  stays a failure of the review.
+- 'A finding starts with <path>:<line> (the reviewer''s output check holds it to that). A path among the run''s test_files goes to the test writer,
+  everything else to the coder: another file, one neither may write, and no file.'
+- 'No new node and no new edge: a stopped run is continued only on the route it started on. The steps between the review and the next edge that
+  leads back are passed without a record or a call.'
+- The limit of two returns is apart from the three returns of the tests (DK-900b-1-v). A return gives the coder its own redraft at the green check
+  again.
+- The coder's draft is taken back before it is asked again, so it is shown as a diff against the committed files.
+- The question goes through gate_steps.ask with the stage review (gate_review).
+- 'A finding is open until the next verdict, whatever gate ran in between: it is given under the key open_review_findings, next to the gate''s
+  own answer. The coder gets previous_code only with open findings. The wrong-version check runs only after a verdict without serious findings,
+  so no open finding can come back from there.'
+test_intent:
+- clause: the test writer is asked again and gets the serious findings on its test files word for word
+  needs_test: true
+  reason: The test writer can only repair what it is told, and a shortened finding loses the reason.
+- clause: the coder is asked for new code and gets all other serious findings word for word, also one that names no file
+  needs_test: true
+  reason: Without a default, a finding on no known file would reach nobody.
+- clause: the run does not end as failed, and nobody is asked
+  needs_test: true
+  reason: Today the run ends for good here.
+- clause: new tests must fail on the unchanged code first, and a coder without findings of its own keeps its draft
+  needs_test: true
+  reason: New tests that pass on the unchanged code prove nothing, and a needless coder call costs money.
+- clause: the check of the code and the review run again on the new change before anything is committed
+  needs_test: true
+  reason: An unreviewed repair would be committed.
+- clause: the returns and the redraft the other checks may use are not used up by this
+  needs_test: true
+  reason: New tests may rightly fail on the old draft; then the coder must still have its redraft.
+- clause: each author gets its findings again with every further request, until the next review has given its verdict
+  needs_test: true
+  reason: Another check can send the work back before the review has judged the repair; without its findings the author may repeat the mistake.
+- clause: a person is asked to retry, redraft or cancel, and the question holds every serious finding word for word
+  needs_test: true
+  reason: Without a limit the run could repeat the whole build for ever.
+- clause: a retry reviews the same files again, and a redraft sends the findings back once more
+  needs_test: true
+  reason: An answer must do what the question says.
+- clause: a review without serious findings leads to the next step, and its medium findings stand in the pull request
+  needs_test: true
+  reason: A return without a reason would repeat the build for nothing.
+- clause: serious findings on a page go back to the author of the page in the same way
+  needs_test: true
+  reason: A page has no tests, so its run takes another way through the graph.
+- clause: a run that stopped on the way back, or before this change, can be continued and pays for no answer twice
+  needs_test: true
+  reason: A new step in the route would make every stopped run impossible to continue.
+delivers_to: null
+expects_from: null
+origin_agent: claude-code
+created: '2027-01-01'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-01'
+- reason: An independent review showed that a finding was lost when another gate sent the work back before the next review. One clause, its six
+    tests and one it_requirement added; the other clauses are unchanged.
+  date: '2027-01-01'
+  by: claude-code
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+- code
+- docs
+risk_surface: cost
+notes: |
+  Seen in build run gr-build-32125329: a new module no step called and tests that only called pure functions, both found by the review, ended the run for good.
+  Agreed with the user on 2027-01-01. Cost of one return: at most one call of the test writer, one of the coder and one of the reviewer, and one further coder draft if the new tests need it.
+  Known limit: the question offers no way to accept the findings and go on.
+  Known limit: a finding on a file the coder may not write, such as the requirement record, goes to the coder, who cannot repair it; after two returns a person is asked.
+test_spec:
+- name: test_test_findings_go_word_for_word_to_the_test_writer
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: In test_dk_900b_1_xviii_return.py. A whole run whose first review has a finding on the test file, one on the code file and one
+    on no file, each over 4000 characters long with quotes and a second line. The second request to the test writer holds the first finding in
+    full and neither of the others.
+  proves_clause: the test writer is asked again and gets the serious findings on its test files word for word
+  code_file: kernel/graphs/build_run/review_return/findings.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_other_findings_go_word_for_word_to_the_coder
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: In test_dk_900b_1_xviii_return.py. Same run. The second request to the coder holds the other two findings in full, not the one
+    on the test file, and the coder's earlier draft as a diff.
+  proves_clause: the coder is asked for new code and gets all other serious findings word for word, also one that names no file
+  code_file: kernel/graphs/build_run/review_return/findings.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_the_run_is_neither_failed_nor_waiting_for_a_person
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In test_dk_900b_1_xviii_return.py. Same run, started through start_build_run: it reaches the pull request, no question is stored
+    and the requirement is done.'
+  proves_clause: the run does not end as failed, and nobody is asked
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_checks_and_review_run_again_on_the_new_change
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: In test_dk_900b_1_xviii_return.py. Same run. Red check, code check and review run twice; the diff the second review sees holds
+    both second drafts and none of the first.
+  proves_clause: the check of the code and the review run again on the new change before anything is committed
+  code_file: kernel/graphs/build_run/review_return/turn.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_test_findings_alone_keep_the_coders_draft
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_900b_1_xviii_return.py. Only a finding on the test file: the test writer is asked twice, the coder once, the red check
+    runs twice and the second review sees the coder''s first draft.'
+  proves_clause: new tests must fail on the unchanged code first, and a coder without findings of its own keeps its draft
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+  must_catch:
+  - the coder is asked although only the tests have findings
+  - findings on tests go to the coder
+- name: test_code_findings_alone_keep_the_tests
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_900b_1_xviii_return.py. Only a finding on the code file: the coder is asked twice, the test writer once.'
+  proves_clause: the coder is asked for new code and gets all other serious findings word for word, also one that names no file
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+  must_catch:
+  - findings on code go to the test writer
+- name: test_new_tests_that_rightly_fail_go_to_the_coder
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: In test_dk_900b_1_xviii_return.py. The coder used its redraft before the review; stricter tests fail on the kept draft. The coder
+    is asked with the check's answer, not with the review's.
+  proves_clause: the returns and the redraft the other checks may use are not used up by this
+  code_file: kernel/graphs/build_run/review_return/findings.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_a_return_does_not_use_up_the_returns_of_the_checks
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_900b_1_xviii_return.py. A review return, then a wrong version no test notices: the tests still go back three times
+    before a person is asked.'
+  proves_clause: the returns and the redraft the other checks may use are not used up by this
+  code_file: kernel/graphs/build_run/review_return/findings.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+  must_catch:
+  - a review return counts as a return of the tests
+- name: test_a_finding_after_the_wrong_version_check_goes_back_too
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'In test_dk_900b_1_xviii_return.py. The first review is clean, a wrong version goes unnoticed, the second review has a finding:
+    it goes back, and there is one changelog entry and one commit.'
+  proves_clause: the check of the code and the review run again on the new change before anything is committed
+  code_file: kernel/graphs/build_run/review_return/turn.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_a_review_without_serious_findings_goes_on_as_before
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_900b_1_xviii_return.py. Only a medium finding: four model calls, and the finding stands in the pull request text.'
+  proves_clause: a review without serious findings leads to the next step, and its medium findings stand in the pull request
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+  must_catch:
+  - medium findings send the work back
+- name: test_after_two_returns_a_person_is_asked_with_the_findings
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: In test_dk_900b_1_xviii_limit.py. Every review has serious findings on tests and code. After three drafts of each the run waits
+    at the review question, which holds the third review's findings in full and none of the second's; nothing is committed.
+  proves_clause: a person is asked to retry, redraft or cancel, and the question holds every serious finding word for word
+  code_file: kernel/graphs/build_run/review_return/turn.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_retry_reviews_the_same_files_and_redraft_sends_the_findings_back
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: In test_dk_900b_1_xviii_limit.py. At that question retry calls only the reviewer and asks anew; redraft asks the test writer and
+    the coder with the latest findings, and the run reaches its pull request.
+  proves_clause: a retry reviews the same files again, and a redraft sends the findings back once more
+  code_file: kernel/graphs/build_run/review_return/turn.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_cancel_at_the_review_question_takes_everything_back
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'In test_dk_900b_1_xviii_limit.py. Cancel at that question: the run''s files are removed and the claim is released.'
+  proves_clause: a person is asked to retry, redraft or cancel, and the question holds every serious finding word for word
+  code_file: kernel/graphs/build_run/review_return/turn.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_a_run_that_stops_at_any_step_of_a_return_goes_on
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: In test_dk_900b_1_xviii_continued.py. Each execution of each node from the first review on dies once at its end and is continued.
+    The run reaches the question with the same model calls as a run that never died.
+  proves_clause: a run that stopped on the way back, or before this change, can be continued and pays for no answer twice
+  code_file: kernel/graphs/build_run/review_return/turn.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_a_run_stopped_by_the_earlier_code_goes_on_with_the_return
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: In test_dk_900b_1_xviii_continued.py. A run that stopped at its review and holds none of the new state is continued; the review
+    then has a serious finding, which goes back.
+  proves_clause: a run that stopped on the way back, or before this change, can be continued and pays for no answer twice
+  code_file: kernel/graphs/build_run/review_return/findings.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_the_shape_of_the_route_is_unchanged
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: In test_dk_900b_1_xviii_continued.py. The review has one fixed edge and no new edge leads to the coder, so the recorded route of
+    a stopped run still matches.
+  proves_clause: a run that stopped on the way back, or before this change, can be continued and pays for no answer twice
+  code_file: kernel/graphs/build_run/graph.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_a_page_goes_back_to_its_author
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'In test_dk_900b_1_xviii_page.py. A page run with one serious finding: the page''s author is asked again with the finding, no step
+    of the tests is recorded and the page and its index are committed.'
+  proves_clause: serious findings on a page go back to the author of the page in the same way
+  code_file: kernel/graphs/build_run/review_return/turn.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_after_two_returns_of_a_page_a_person_is_asked
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: In test_dk_900b_1_xviii_page.py. A page run with findings at every review asks after two returns; retry and redraft work.
+  proves_clause: serious findings on a page go back to the author of the page in the same way
+  code_file: kernel/graphs/build_run/review_return/turn.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_a_repair_that_fails_the_green_check_keeps_the_code_findings
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: In test_dk_900b_1_xviii_open.py. The coder's repair fails a test, or the lint check. Its next request holds the findings, the check's
+    answer and the diff of the repair.
+  proves_clause: each author gets its findings again with every further request, until the next review has given its verdict
+  code_file: kernel/graphs/build_run/review_return/findings.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_a_retry_at_the_review_question_that_fails_the_check_keeps_the_findings
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: In test_dk_900b_1_xviii_open.py. After two returns a person answers retry and the same files now fail the check. The coder's request
+    holds the findings of the last verdict, none of an earlier one, and its latest draft.
+  proves_clause: each author gets its findings again with every further request, until the next review has given its verdict
+  code_file: kernel/graphs/build_run/review_return/findings.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_new_tests_that_are_not_red_keep_the_test_findings
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: In test_dk_900b_1_xviii_open.py. The new tests pass on the unchanged code and a person answers redraft at the red gate. The test
+    writer's request holds the red gate's answer and its finding.
+  proves_clause: each author gets its findings again with every further request, until the next review has given its verdict
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_tests_given_back_by_the_green_check_keep_the_test_findings
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: In test_dk_900b_1_xviii_open.py. No code can pass the new tests, so the green check gives them back. The test writer's request
+    holds its finding and the check's answer; the coder is not asked a fourth time.
+  proves_clause: each author gets its findings again with every further request, until the next review has given its verdict
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+- name: test_a_judged_finding_is_in_no_later_request
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In test_dk_900b_1_xviii_open.py. After a clean second review a wrong version sends the tests back three times and a person the
+    code once. None of these requests holds a finding or the coder's draft.
+  proves_clause: each author gets its findings again with every further request, until the next review has given its verdict
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+  must_catch:
+  - findings a review has already judged are given to an author again
+- name: test_a_page_that_fails_its_check_keeps_the_findings
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: In test_dk_900b_1_xviii_open.py. The repaired page fails the page check. The author's next request holds the finding, the check's
+    reasons and the diff of the page.
+  proves_clause: each author gets its findings again with every further request, until the next review has given its verdict
+  code_file: kernel/graphs/build_run/review_return/findings.py
+  convention_test_file: tests/kernel/integration/build_run/re_preparation/test_dk_900b_1_xvi_re_preparation.py
+test_design_authorship:
+  step: python-coder
+  date: '2027-01-01'
+test_design_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/pages/gate.py
+- kernel/standalone_agent/families/review/reviewer.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/re_preparation/_runs.py
+file_findings:
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its review step ended the run at the first serious finding; implement and write_failing_tests choose what an author is told.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the existing question step and the counters of the other returns, which must not be used up.
+  decision: null
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: The review has one fixed edge; a new one would change the recorded route of stopped runs.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the checkpointed state, where the returns and their findings are kept.
+  decision: null
+- file: kernel/standalone_agent/families/review/reviewer.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its check guarantees that a finding starts with the path and line it is about.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It lists the modules an install carries for the runs.
+  decision: null
+- file: scripts/build_phases_standalone_agent.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It lists the review modules an install carries.
+  decision: null
+- file: config/package_boundary.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It lists the kernel modules that belong to the package.
+  decision: null
+- file: docs/how-to/answer-or-cancel-a-waiting-run.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its table says what retry and redraft do at each question of a build run.
+  decision: null
+- file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: One case stated that a serious finding ends the run.
+  decision: null
+- file: tests/kernel/integration/build_run/producers/test_bo_3500e_3_pages.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: One test stated that a serious finding ends a page run.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/standalone_agent/families/review/reviewer.py
+- scripts/build_phases_graph_runs.py
+- scripts/build_phases_standalone_agent.py
+- config/package_boundary.json
+- docs/how-to/answer-or-cancel-a-waiting-run.md
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- tests/kernel/integration/build_run/producers/test_bo_3500e_3_pages.py
