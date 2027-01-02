@@ -8,7 +8,7 @@ components:
 - decision_kernel
 status: active
 priority: high
-work_status: todo
+work_status: done
 req_status: draft
 readiness: approved
 created: '2026-12-31'
