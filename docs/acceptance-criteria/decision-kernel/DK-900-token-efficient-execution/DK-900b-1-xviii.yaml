@@ -87,10 +87,10 @@ declared_files:
 - path: tests/kernel/integration/build_run/producers/test_bo_3500e_3_pages.py
   state: existing
 it_requirements:
-- Serious means high_findings of the verdict is not empty. Medium and suppressed findings never send work back, and a review without a verdict
+- Serious means high_findings of the verdict is not empty, or a line of its checklist is not met (DK-900b-1-xix). Medium and suppressed findings never send work back, and a review without a verdict
   stays a failure of the review.
-- 'A finding starts with <path>:<line> (the reviewer''s output check holds it to that). A path among the run''s test_files goes to the test writer,
-  everything else to the coder: another file, one neither may write, and no file.'
+- 'A finding starts with <path>:<line> (the reviewer''s output check holds it to that). A path among the run''s test_files, or a declared test file,
+  goes to the test writer, everything else to the coder: another file, one neither may write, and no file.'
 - 'No new node and no new edge: a stopped run is continued only on the route it started on. The steps between the review and the next edge that
   leads back are passed without a record or a call.'
 - The limit of two returns is apart from the three returns of the tests (DK-900b-1-v). A return gives the coder its own redraft at the green check
@@ -148,6 +148,10 @@ amended_by:
 - reason: An independent review showed that a finding was lost when another gate sent the work back before the next review. One clause, its six
     tests and one it_requirement added; the other clauses are unchanged.
   date: '2027-01-01'
+  by: claude-code
+- reason: 'DK-900b-1-xix: a line of the requirement the reviewer calls not met counts as a serious finding, and a finding on a declared test
+    file the run did not write goes to the test writer, because the coder may not write it. Two it_requirements say so; no criterion changed.'
+  date: '2027-01-02'
   by: claude-code
 superseded_by: null
 covered_by: []

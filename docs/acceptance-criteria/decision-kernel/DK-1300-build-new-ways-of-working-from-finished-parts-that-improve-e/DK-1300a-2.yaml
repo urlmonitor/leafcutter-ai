@@ -16,6 +16,11 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2027-01-01'
+- reason: 'Approved by the person on 2027-01-02: two existing test files declared, the last it_requirement says which
+    existing tests may be adapted and how, and one it_requirement says what the block is handed and how drive.py
+    reads a run that waits inside the block. No criterion and no test changed.'
+  date: '2027-01-02'
+  by: claude-code
 superseded_by: null
 risk_surface: internal
 change_target: code
@@ -104,6 +109,10 @@ declared_files:
   state: existing
 - path: kernel/graphs/routes.py
   state: existing
+- path: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_continued.py
+  state: existing
+- path: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_old_run.py
+  state: existing
 it_requirements:
 - This requirement is built only after DK-1300a-1, because it composes the test block that one delivers.
 - The build run must compose the test block and keep step order, model call count, returns, questions,
@@ -114,8 +123,13 @@ it_requirements:
 - A run started before the change must be refused on continue with a stated reason through the existing
   changed-flow refusal, without any workspace change or model call.
 - The documentation-page route without tests must keep finishing without the block asking for tests.
-- Existing tests under tests/kernel/integration/build_run/ may be adapted only where they name the location
-  of a moved function, never in what they check, and must stay green.
+- 'Existing tests under tests/kernel/integration/build_run/ may be adapted only where they name the location
+  of a moved function or name a step of the test block as a node of the outer graph: test_the_shape_of_the_route_is_unchanged,
+  test_a_run_that_stops_at_any_step_of_a_return_goes_on and test_only_the_green_gate_leads_back_to_the_test_writer.
+  What they check stays the same, read on the outer graph together with the block, and they must stay green.'
+- The block is one node of the outer graph and is handed author_steps.for_the_test_block(state). While a run
+  waits or stops inside the block, drive.py must read the block's own state and waiting step (aget_state with
+  subgraphs=True), so that the pending question, its id and the name of a failed step stay as today.
 test_spec:
 - name: test_build_run_steps_run_in_same_order_inside_the_block
   target_dir: tests/kernel/integration/build_run/test_block/

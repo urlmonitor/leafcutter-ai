@@ -27,7 +27,10 @@ logger = logging.getLogger(__name__)
 
 FAST_LANE = "scripts/build_orchestration/fast_lane.py"
 LINT = "scripts/commit_guardian/check_lint_gate.py"
+TYPES = "scripts/build_orchestration/type_check.py"
 SECONDS = 3900
+#: The type check runs mypy at most twice, each run with its own limit inside the script.
+TYPES_SECONDS = 1500
 _TAIL = 1200
 
 
@@ -77,4 +80,5 @@ def answer_of(node: str, script: str, done: runtime.CodeStepAnswer) -> dict[str,
 # DECISION HISTORY
 # ====================================================================
 # - 2027-01-02 [python-coder]: Moved out of build_run.scripts. (#DK-1300a-1)
+# - 2027-01-02 [python-coder]: The type check of the pull request. (#DK-900b-1-xx)
 # ====================================================================

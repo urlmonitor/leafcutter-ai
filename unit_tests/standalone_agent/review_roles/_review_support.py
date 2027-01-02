@@ -147,12 +147,20 @@ def assignment(role: str, **overrides) -> dict:
 
 
 def verdict(**values) -> dict:
-    """A conforming review reply (the fast lane's REVIEW_SCHEMA)."""
+    """A conforming review reply: the fast lane's REVIEW_SCHEMA and the list of ``_record()``."""
     data = {"verdict_obtained": True, "high_findings": [], "medium_findings": [],
             "low_suppressed_count": 0, "message": "Read the diff; the change matches.",
             "anomalies": []}
     data.update(values)
+    judged = data["verdict_obtained"] is not False
+    data.setdefault("checklist", [ticked()] if judged else [])
     return data
+
+
+def ticked(name: str = "C1", **values) -> dict:
+    """One line of the list, met."""
+    return {"id": name, "met": True, "where": f"{TARGET}:{CHANGED_LINE}",
+            "test": f"{TEST_FILE}::test_refresh", "why": "", **values}
 
 
 def finding(path: str = TARGET, line: int = CHANGED_LINE) -> str:
@@ -237,6 +245,10 @@ REPLY_PY = f"{SCRIPTS}/_wvw_reply.py"
 REAL_FILES = (REAL_RECORD, REPLY_PY, f"{SCRIPTS}/_wvw_write.py",
               f"{SCRIPTS}/wrong_version_writer.py",
               "unit_tests/build_orchestration/test_tq500g1xxi_reply_notice.py")
+
+
+#: The first test of the real covering test file.
+REAL_TEST = "test_finish_with_warning_line_prepares_and_judges_like_the_bare_reply"
 
 
 def real_workspace(base: Path) -> Path:

@@ -80,6 +80,8 @@ class BuildState(TypedDict, total=False):
     test_returns: int
     tests_unchecked: bool
     findings: list[str]
+    #: DK-900b-1-xix: one short line per line of the requirement the last review ticked off.
+    ticked: list[str]
     review_attempt: int
     #: DK-900b-1-xviii: the serious findings of the last verdict per author ("code", "tests";
     #: empty after a verdict without any), the returns they made in this run and the stretch of
@@ -132,4 +134,5 @@ def drafted_files(state: BuildState) -> list[str]:
 # - 2027-01-01 [python-coder]: State of a return of serious review findings. (#DK-900b-1-xviii)
 # - 2027-01-02 [python-coder]: RunEnv moved to workspace_steps.env, the red gate's name to the test
 #   block. (#DK-1300a-1)
+# - 2027-01-02 [python-coder]: The lines the review ticked off. (#DK-900b-1-xix)
 # ====================================================================

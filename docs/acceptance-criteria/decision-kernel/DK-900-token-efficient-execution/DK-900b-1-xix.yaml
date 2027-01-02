@@ -1,0 +1,494 @@
+id: DK-900b-1-xix
+title: The code review of a build run ticks off every line of the requirement one by one
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Every line is answered
+    Given the code of a build run passed its check,
+    When the code review judges the change,
+    Then it answers for every outcome of the criteria and every technical requirement whether it is met, and names the place in the code that shows it, and for an outcome also the test,
+    And it is told which declared files the change left alone, and says for each of them what makes that right or what is missing in it.
+
+  Scenario: A list that does not hold is refused
+    Given the answer leaves a line out, answers one twice, says nothing about why a line is not met, or names a place or a test that does not exist,
+    When the run reads the answer,
+    Then the answer is refused like any other unusable answer, and the reviewer is asked once more and told everything that is wrong with the list,
+    And when the second list does not hold either, the run stops at the review before anything is marked done, and can be continued.
+
+  Scenario: What is not met goes back to its author
+    Given the review calls at least one line not met and has no serious finding besides,
+    When the run goes on,
+    Then the whole line and what is missing go back like a serious finding, to the test writer when the place is a test file, otherwise to the coder,
+    And after two returns a person is asked, and the question holds the whole line and what is missing.
+
+  Scenario: Everything else stays as it is
+    Given a run that builds a page, or a review that calls every line met,
+    When the run goes on,
+    Then the lines of a page are answered in the same way, without naming a test,
+    And medium findings send nothing back, and the pull request shows each line with its place.
+depends_on:
+- DK-900b-1-xviii
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-xviii.yaml
+  relationship: related
+  status: exists
+  relevance: The way back of a serious finding, which an unmet line takes.
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-xii.yaml
+  relationship: related
+  status: exists
+  relevance: The one repeat of a model step whose answer was refused.
+- path: docs/how-to/answer-or-cancel-a-waiting-run.md
+  relationship: describes
+  status: exists
+  relevance: Says what the review answers and what becomes of an unmet line.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/families/review/checklist.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/review_return/_checked.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xix_checklist.py
+  state: to_be_created
+- path: unit_tests/standalone_agent/review_roles/test_dk_900b_1_xix_lines.py
+  state: to_be_created
+- path: kernel/standalone_agent/families/review/reviewer.py
+  state: existing
+- path: docs/product-truth/schemas/standalone-review-verdict.schema.json
+  state: existing
+- path: kernel/standalone_agent/families/profiles.py
+  state: existing
+- path: kernel/standalone_agent/runner.py
+  state: existing
+- path: kernel/graphs/model_step_repeat.py
+  state: existing
+- path: kernel/graphs/build_run/author_steps.py
+  state: existing
+- path: kernel/graphs/build_run/review_return/findings.py
+  state: existing
+- path: kernel/standalone_agent/families/review/finding.py
+  state: existing
+- path: kernel/graphs/build_run/state.py
+  state: existing
+- path: kernel/graphs/build_run/delivery_steps.py
+  state: existing
+- path: scripts/build_phases_graph_runs.py
+  state: existing
+- path: scripts/build_phases_standalone_agent.py
+  state: existing
+- path: docs/how-to/answer-or-cancel-a-waiting-run.md
+  state: existing
+- path: unit_tests/standalone_agent/review_roles/_review_support.py
+  state: existing
+- path: unit_tests/standalone_agent/review_roles/test_review_roles_real.py
+  state: existing
+it_requirements:
+- The list is the key checklist of the verdict (standalone-review-verdict.schema.json), each entry {id, why, met, where, test}; the reason
+  comes before met, so that it is written before the line is judged. The evidence holds
+  the lines to answer as checklist_lines, each {id, line}; a line over 150 characters is shortened there, the whole record is sent anyway.
+- An id is C<n> for the n-th outcome of the criteria, T<n> for the n-th technical requirement and F<n> for the n-th declared file, which is asked
+  about only when the change did not touch it. The ids come from the record alone, so the build run finds the whole text again without the reviewer's
+  evidence.
+- The outcomes are those of outcome_clauses in scripts/ac_store/_test_intent.py. The install keeps that script apart from the kernel, so checklist.py
+  reads them itself, and a test holds both readings together on the records of this repository.
+- where is <path>:<line> of a file of the workspace, test is <test file>::<test name>; both must exist. An outcome test_intent asks no test for
+  may go without a test when why says so. A line that is not met needs why. An outcome that is not met also names its place, in a test file when
+  only the test is missing, because the place decides who repairs it; any other line may leave where empty.
+- All faults of a list are named at once, because a refused answer is repeated only once. A list that fails because somebody changed the files
+  meanwhile is refused for that and not repeated.
+- An unmet line becomes one finding text that starts with its place and is added to high_findings; the returns, their limit and their way are
+  those of DK-900b-1-xviii. A finding on any test file goes to the test writer, also on one the run neither wrote nor declared, because the coder
+  may not write it. A page has no test writer, so its author gets every finding.
+- 'The rules for the reviewer stand in NOTE of reviewer.py, not in templates/agents/pr-reviewer.md: the fast lane uses that template without this
+  list.'
+- A declared file the change left alone counts as planned to change. It is met only when a sentence of the requirement shows that it is only read or
+  used as it is, and not when the change merely does without it. For a technical requirement why names what does each demand for real; a function
+  only tests hand in does nothing.
+- A verdict recorded before this change holds no list and is taken as it is. The route of the graph stays as it is.
+test_intent:
+- clause: it answers for every outcome of the criteria and every technical requirement whether it is met, and names the place in the code that
+    shows it, and for an outcome also the test
+  needs_test: true
+  reason: The reviewer had the technical requirements in its request and did not say that they were missing; only an answer per line shows it.
+- clause: it is told which declared files the change left alone, and says for each of them what makes that right or what is missing in it
+  needs_test: true
+  reason: Four declared files stayed untouched in the observed run and nobody noticed.
+- clause: the answer is refused like any other unusable answer, and the reviewer is asked once more and told everything that is wrong with the
+    list
+  needs_test: true
+  reason: A list with a gap hides exactly the line that is not met, and one repeat has to be enough to repair it.
+- clause: when the second list does not hold either, the run stops at the review before anything is marked done, and can be continued
+  needs_test: true
+  reason: A requirement would be marked done without a complete review.
+- clause: the whole line and what is missing go back like a serious finding, to the test writer when the place is a test file, otherwise to the
+    coder
+  needs_test: true
+  reason: In the observed run the gaps came back as nothing at all, and the requirement was marked done.
+- clause: after two returns a person is asked, and the question holds the whole line and what is missing
+  needs_test: true
+  reason: Without the line the person cannot decide.
+- clause: the lines of a page are answered in the same way, without naming a test
+  needs_test: true
+  reason: A page has no tests, so a rule about tests would refuse every list of a page.
+- clause: medium findings send nothing back, and the pull request shows each line with its place
+  needs_test: true
+  reason: A return for a medium finding would repeat the build for little, and a person who merges wants to see what was checked.
+delivers_to: null
+expects_from: null
+origin_agent: claude-code
+created: '2027-01-02'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2027-01-02'
+- reason: 'With the real model the review called every untouched file of the observed half-built change met, and a missing test without a place, or placed
+    in a test file the run did not know, went to the coder, who may write no test. The rules for untouched files and technical requirements are
+    stricter, an unmet outcome names its place, and every test file is the test writer''s. No outcome of the criteria changed.'
+  date: '2027-01-02'
+  by: claude-code
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+- code
+- docs
+risk_surface: cost
+notes: |
+  Seen in build run gr-build-93144298: it built only the outline of DK-1300a-1. The reviewer returned five medium findings, so the run went on, marked the requirement done and opened a pull request.
+  The user agreed to this requirement on 2027-01-02.
+  Size: the longest open record when this was built (DK-1300a-3-i) has 27 lines. The questions and the answers about them stay below a tenth of what the step may use.
+  Cost: no further model call when every line is met; at most one repeat when the list does not hold.
+  Known limit: the run checks that a place and a test exist, not that they show what the line says. That stays the reviewer's judgement.
+  Known limit: in real readings of the observed change the review found the untouched files, but it still called the technical requirement met that
+  the block carries its own test writer and check, although only tests handed them in.
+  Known limit: a line no file of the run can meet goes to the coder twice, then a person is asked.
+test_spec:
+- name: test_every_line_and_every_untouched_file_is_put_to_the_reviewer
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: In test_dk_900b_1_xix_checklist.py. A whole run with two outcomes, two technical requirements and a declared file nobody changes.
+    The reviewer is asked C1, C2, T1, T2 and F2 and not about the changed file.
+  proves_clause: it answers for every outcome of the criteria and every technical requirement whether it is met, and names the place in the code
+    that shows it, and for an outcome also the test
+  code_file: kernel/standalone_agent/families/review/reviewer.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_an_untouched_file_that_had_to_change_goes_back
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: In test_dk_900b_1_xix_checklist.py. The reviewer says an untouched file had to change. A code file goes back to the coder, a test
+    file to the test writer.
+  proves_clause: it is told which declared files the change left alone, and says for each of them what makes that right or what is missing in
+    it
+  code_file: kernel/standalone_agent/families/review/checklist.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - an untouched declared file is not put to the reviewer
+- name: test_a_complete_list_is_accepted_and_kept
+  target_dir: unit_tests/standalone_agent/review_roles/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: In test_dk_900b_1_xix_lines.py. The installed reviewer answers every line; the list stands unchanged in the published verdict.
+  proves_clause: it answers for every outcome of the criteria and every technical requirement whether it is met, and names the place in the code
+    that shows it, and for an outcome also the test
+  code_file: kernel/standalone_agent/families/review/reviewer.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_a_list_that_does_not_hold_is_refused
+  target_dir: unit_tests/standalone_agent/review_roles/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'In test_dk_900b_1_xix_lines.py. One case per rule: a line left out, twice, never asked, unmet without a reason, no such file,
+    line or test, no test for an outcome.'
+  proves_clause: the answer is refused like any other unusable answer, and the reviewer is asked once more and told everything that is wrong with
+    the list
+  code_file: kernel/standalone_agent/families/review/checklist.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - a list that leaves a line out is accepted
+  - a contradictory list is accepted
+- name: test_every_fault_of_a_list_is_named_at_once
+  target_dir: unit_tests/standalone_agent/review_roles/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: In test_dk_900b_1_xix_lines.py. Several faults in one list are all in the refusal.
+  proves_clause: the answer is refused like any other unusable answer, and the reviewer is asked once more and told everything that is wrong with
+    the list
+  code_file: kernel/standalone_agent/families/review/checklist.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_a_clause_that_needs_no_test_may_say_why_there_is_none
+  target_dir: unit_tests/standalone_agent/review_roles/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In test_dk_900b_1_xix_lines.py. An outcome whose test_intent asks for no test is taken without one when why says so.
+  proves_clause: it answers for every outcome of the criteria and every technical requirement whether it is met, and names the place in the code
+    that shows it, and for an outcome also the test
+  code_file: kernel/standalone_agent/families/review/checklist.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_the_lines_are_those_of_the_one_clause_parser
+  target_dir: unit_tests/standalone_agent/review_roles/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: In test_dk_900b_1_xix_lines.py. On every record of two trees of this repository the outcomes are those of scripts/ac_store/_test_intent.py
+    and no technical requirement is left out.
+  proves_clause: it answers for every outcome of the criteria and every technical requirement whether it is met, and names the place in the code
+    that shows it, and for an outcome also the test
+  code_file: kernel/standalone_agent/families/review/checklist.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_the_longest_open_record_keeps_question_and_answer_short
+  target_dir: unit_tests/standalone_agent/review_roles/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: In test_dk_900b_1_xix_lines.py. The 27 lines of DK-1300a-3-i, asked and answered, stay within a small part of the step's allowance.
+  proves_clause: it answers for every outcome of the criteria and every technical requirement whether it is met, and names the place in the code
+    that shows it, and for an outcome also the test
+  code_file: kernel/standalone_agent/families/review/checklist.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_an_incomplete_list_is_refused_and_asked_for_once_more
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: In test_dk_900b_1_xix_checklist.py. A whole run whose first list lacks T2, or has no list at all. Only the reviewer is asked again
+    and told what is missing.
+  proves_clause: the answer is refused like any other unusable answer, and the reviewer is asked once more and told everything that is wrong with
+    the list
+  code_file: kernel/graphs/model_step_repeat.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_a_list_that_stays_incomplete_stops_the_run_before_the_done_mark
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'In test_dk_900b_1_xix_checklist.py. Both lists lack T2: the run fails at the review, nothing is marked done, and it goes on when
+    continued.'
+  proves_clause: when the second list does not hold either, the run stops at the review before anything is marked done, and can be continued
+  code_file: kernel/standalone_agent/families/review/reviewer.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_an_unmet_technical_requirement_goes_to_the_coder
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'In test_dk_900b_1_xix_checklist.py. The observed case: one technical requirement not met and only a medium finding besides. The
+    coder is asked again with the whole line and the reason.'
+  proves_clause: the whole line and what is missing go back like a serious finding, to the test writer when the place is a test file, otherwise
+    to the coder
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - an unmet line counts as a medium finding
+- name: test_an_unmet_line_about_the_tests_goes_to_the_test_writer
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_900b_1_xix_checklist.py. The place of the unmet outcome is the test file: the test writer is asked again and the coder
+    is not.'
+  proves_clause: the whole line and what is missing go back like a serious finding, to the test writer when the place is a test file, otherwise
+    to the coder
+  code_file: kernel/standalone_agent/families/review/checklist.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - an unmet line about the tests goes to the coder
+- name: test_a_line_placed_in_any_test_file_goes_to_the_test_writer
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_900b_1_xix_checklist.py. The place is a test file the run neither wrote nor declared: the test writer is asked again and the
+    coder is not.'
+  proves_clause: the whole line and what is missing go back like a serious finding, to the test writer when the place is a test file, otherwise
+    to the coder
+  code_file: kernel/graphs/build_run/review_return/findings.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - only test files the run knows are the test writer's
+- name: test_an_unmet_outcome_without_a_place_is_asked_for_its_place
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'In test_dk_900b_1_xix_checklist.py. Only the test is missing and where is empty: the reviewer is asked once more, names the test file,
+    and the test writer is asked.'
+  proves_clause: the answer is refused like any other unusable answer, and the reviewer is asked once more and told everything that is wrong with
+    the list
+  code_file: kernel/standalone_agent/families/review/checklist.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - an unmet outcome without a place is accepted
+- name: test_an_unmet_technical_line_may_have_no_place_yet
+  target_dir: unit_tests/standalone_agent/review_roles/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In test_dk_900b_1_xix_lines.py. A technical requirement nothing does yet is taken as not met without a place.
+  proves_clause: the answer is refused like any other unusable answer, and the reviewer is asked once more and told everything that is wrong with
+    the list
+  code_file: kernel/standalone_agent/families/review/checklist.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_after_two_returns_a_person_is_asked_about_the_unmet_line
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'In test_dk_900b_1_xix_checklist.py. The same line is never met: after two returns the question holds it, nothing is committed.'
+  proves_clause: after two returns a person is asked, and the question holds the whole line and what is missing
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_a_page_is_ticked_off_without_tests
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'In test_dk_900b_1_xix_checklist.py. A page run: the first list has an unmet outcome, placed in the page or in a test file, the page''s
+    author is asked again, and no list names a test.'
+  proves_clause: the lines of a page are answered in the same way, without naming a test
+  code_file: kernel/standalone_agent/families/review/reviewer.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+- name: test_the_pull_request_shows_the_ticked_list
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'In test_dk_900b_1_xix_checklist.py. Every line met and one medium finding: the pull request holds each line with its place and
+    the finding.'
+  proves_clause: medium findings send nothing back, and the pull request shows each line with its place
+  code_file: kernel/graphs/build_run/delivery_steps.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+test_design_authorship:
+  step: python-coder
+  date: '2027-01-02'
+test_design_opened_files:
+- kernel/standalone_agent/families/review/reviewer.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/review_return/findings.py
+- kernel/graphs/model_step_repeat.py
+- scripts/ac_store/_test_intent.py
+- tests/kernel/integration/build_run/review_return/_runs.py
+- tests/kernel/integration/build_run/_answers.py
+- unit_tests/standalone_agent/review_roles/_review_support.py
+file_findings:
+- file: kernel/standalone_agent/families/review/reviewer.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It gathers what the reviewer is sent and checks its verdict.
+  decision: null
+- file: docs/product-truth/schemas/standalone-review-verdict.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the form of the verdict the model has to answer in.
+  decision: null
+- file: kernel/standalone_agent/families/profiles.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It says for each role which rule breaks make an answer incomplete and so repeatable.
+  decision: null
+- file: kernel/standalone_agent/runner.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It turns a broken rule of the form into a refusal with or without a repeat.
+  decision: null
+- file: kernel/graphs/model_step_repeat.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its text asked for files, which a reviewer does not answer.
+  decision: null
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its review step reads the verdict and sends serious findings back.
+  decision: null
+- file: kernel/graphs/build_run/review_return/findings.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It decides whose finding it is; a declared test file the run did not write went to the coder.
+  decision: null
+- file: kernel/standalone_agent/families/review/finding.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It reads the file and line a finding starts with.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the checkpointed state, where the ticked lines wait for the pull request.
+  decision: null
+- file: kernel/graphs/build_run/delivery_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It writes the text of the pull request.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It lists the modules an install carries for the runs.
+  decision: null
+- file: scripts/build_phases_standalone_agent.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It lists the review modules an install carries.
+  decision: null
+- file: docs/how-to/answer-or-cancel-a-waiting-run.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It says what the code review sends back.
+  decision: null
+- file: unit_tests/standalone_agent/review_roles/_review_support.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its verdict had no list, which is refused now.
+  decision: null
+- file: unit_tests/standalone_agent/review_roles/test_review_roles_real.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its verdict on a real record has to answer that record's lines.
+  decision: null
+file_findings_opened_files:
+- kernel/standalone_agent/families/review/finding.py
+- kernel/standalone_agent/families/review/reviewer.py
+- docs/product-truth/schemas/standalone-review-verdict.schema.json
+- kernel/standalone_agent/families/profiles.py
+- kernel/standalone_agent/runner.py
+- kernel/graphs/model_step_repeat.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/review_return/findings.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/delivery_steps.py
+- scripts/build_phases_graph_runs.py
+- scripts/build_phases_standalone_agent.py
+- docs/how-to/answer-or-cancel-a-waiting-run.md
+- unit_tests/standalone_agent/review_roles/_review_support.py
+- unit_tests/standalone_agent/review_roles/test_review_roles_real.py

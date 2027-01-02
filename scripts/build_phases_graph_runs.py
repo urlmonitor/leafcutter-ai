@@ -86,6 +86,7 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
         "__init__", "findings", "turn")),
     "kernel/graphs/build_run/scripts.py",
     "kernel/graphs/build_run/state.py",
+    "kernel/graphs/build_run/type_check.py",
     "kernel/graphs/cli.py",
     "kernel/graphs/following/__init__.py",
     "kernel/graphs/following/look.py",
@@ -187,6 +188,7 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/standalone_agent/families/planning/case.py",
     "kernel/standalone_agent/families/profiles.py",
     "kernel/standalone_agent/families/review/__init__.py",
+    "kernel/standalone_agent/families/review/checklist.py",
     "kernel/standalone_agent/families/review/finding.py",
     "kernel/standalone_agent/flow_resolution.py",
     "kernel/standalone_agent/graph_node.py",
@@ -411,3 +413,4 @@ def check_graph_run_closure(package_root: Path) -> int:
 # 2026-12-26 [DK-900e-1-iii] Carry the watching of a pull request. (#DK-900e-1-iii)
 # 2026-12-30 [DK-900b-2-vii] Carry the repeat of a refused step. (#DK-900b-2-vii)
 # 2026-12-30 [BO-3500e-2, -3] Carry the schema reader and the page gate. (#BO-3500e-2) (#BO-3500e-3)
+# 2027-01-02 [DK-900b-1-xix, -xx] Carry the checklist and the type check. (#DK-900b-1-xix) (#DK-900b-1-xx)

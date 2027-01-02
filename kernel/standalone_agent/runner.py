@@ -205,7 +205,8 @@ def validate_candidate(admitted: AdmittedRun, candidate: Candidate, provider: st
                                  "files": result_files, "error": None}, admitted.schemas["cli-result"])
         except jsonschema.ValidationError as exc:
             message = f"Invalid output manifest or receipt: {exc.message}"
-            if exc.validator in getattr(family, "INCOMPLETE_RULES", ()):
+            if exc.validator in (*getattr(family, "INCOMPLETE_RULES", ()),
+                                 *admitted.profile.incomplete_rules):
                 fail_answer_incomplete(message)
             fail_output_rejected(message)
         except RecursionError:
@@ -300,4 +301,6 @@ def run_assignment(
 # - 2026-12-25 18:00 [python-coder]: A refused candidate keeps its usage. (#DK-900b-1)
 # - 2026-12-31 [python-coder]: A build answer without a required part is refused as incomplete.
 #   (#DK-900b-2-ix)
+# - 2027-01-02 [python-coder]: Which broken rules make an answer incomplete can depend on the role.
+#   (#DK-900b-1-xix)
 # ====================================================================

@@ -182,6 +182,7 @@
                 "graphs/build_run/review_return/turn.py": "portable",
                 "graphs/build_run/scripts.py": "portable",
                 "graphs/build_run/state.py": "portable",
+                "graphs/build_run/type_check.py": "portable",
                 "graphs/code_block/__init__.py": "portable",
                 "graphs/code_block/graph.py": "portable",
                 "graphs/code_block/state.py": "portable",

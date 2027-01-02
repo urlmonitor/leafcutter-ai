@@ -129,22 +129,29 @@ def open_red_gate(env: RunEnv, state: BlockState) -> dict[str, Any]:
                   "cancel?"))
 
 
-def red_decision(env: RunEnv, state: BlockState) -> dict[str, Any]:
-    """Gate step: wait for the decision {"action", "interaction_id"}.
+def decided(env: RunEnv, state: BlockState, answer: object) -> dict[str, Any]:
+    """The decision an answer {"action", "interaction_id"} makes at the question of the red check.
 
-    Nothing is decided (None) by an action the question does not offer, nor by the answer to another
-    question: after a stop LangGraph hands a block the answer it took before once more.
+    Nothing is decided (None) by an action the question does not offer, by an answer that is none,
+    nor by the answer to another question: after a stop LangGraph hands a block the answer it took
+    before once more. An error here would be replayed in front of every later answer.
     """
     asked = state["interaction_id"]
-    decision = interrupt({"gate_id": GATE_ID, "interaction_id": asked})
-    action = decision["action"]
-    if action not in CHOICES or decision.get("interaction_id") != asked:
-        # A second interrupt here would hide the waiting step from who reads the checkpoint.
-        logger.warning("run %s: %s offers %s; %r for %s decides nothing", env.run_id, asked,
-                       ", ".join(CHOICES), action, decision.get("interaction_id"))
+    given: Mapping[str, Any] = answer if isinstance(answer, Mapping) else {}
+    action = given.get("action")
+    if action not in CHOICES or given.get("interaction_id") != asked:
+        logger.warning("run %s: %s offers %s; %r decides nothing", env.run_id, asked,
+                       ", ".join(CHOICES), answer)
         return {"decision": None}
     runtime.record_step(env.store, env.run_id, GATE_ID, "gate", attempt=state["red_runs"])
     return {"decision": action}
+
+
+def red_decision(env: RunEnv, state: BlockState) -> dict[str, Any]:
+    """Gate step: wait for the decision {"action", "interaction_id"}."""
+    # A second interrupt here would hide the waiting step from who reads the checkpoint.
+    return decided(env, state, interrupt(
+        {"gate_id": GATE_ID, "interaction_id": state["interaction_id"]}))
 
 
 # ====================================================================
@@ -158,4 +165,6 @@ def red_decision(env: RunEnv, state: BlockState) -> dict[str, Any]:
 #   (#DK-1300a-1)
 # - 2027-01-02 [python-coder]: A process that died while asking again used the old answer for the new
 #   question; an answer names its question. (#DK-1300a-1)
+# - 2027-01-02 [python-coder]: An answer that cannot be read raised, and its replay then refused
+#   every later answer. (#DK-1300a-1)
 # ====================================================================

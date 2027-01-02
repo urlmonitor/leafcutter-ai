@@ -67,6 +67,7 @@ MYPY_FLAGS = (
     "--no-pretty",
     "--no-color-output",
     "--hide-error-context",
+    "--platform=linux",  # the CI job's; without it a run on Windows refuses what CI takes
 )
 ERROR_REMEDY = (
     "  remedy: fix the type at this line; do not add '# type: ignore' "
@@ -349,6 +350,20 @@ def changed_files(repo: Path, merge_base: str, pathspecs: list[str]) -> list[Cha
     return parse_name_status(raw)
 
 
+def working_tree_changes(
+    repo: Path, merge_base: str, files: list[str], pathspecs: list[str]
+) -> list[Change]:
+    """Those of *files* the pathspecs select, committed or not, with their base path."""
+    listed = _git(repo, "ls-files", "--cached", "--others", "--exclude-standard", "-z",
+                  "--", *pathspecs).split("\0")
+    paths = sorted(name for name in set(files) & set(listed)
+                   if name.endswith(".py") and (repo / name).is_file())
+    if not paths:
+        return []
+    before = _git(repo, "ls-tree", "-r", "-z", "--name-only", merge_base, "--", *paths).split("\0")
+    return [Change(name, name if name in before else None) for name in paths]
+
+
 def mypy_version(root: Path) -> str:
     """The version line of the mypy this run uses; anything else is RatchetError."""
     done = _run([sys.executable, "-m", "mypy", "--version"], root, _GIT_TIMEOUT)
@@ -358,14 +373,16 @@ def mypy_version(root: Path) -> str:
     return answer
 
 
-def run_mypy(root: Path, paths: list[str], cache_dir: Path) -> list[MypyError]:
+def run_mypy(
+    root: Path, paths: list[str], cache_dir: Path, seconds: int = _MYPY_TIMEOUT
+) -> list[MypyError]:
     """mypy over *paths* with *root* as cwd, so the whole tree is the context.
 
     Status 0 = no errors, 1 = errors listed; anything else, or a status 1 with no
     error line at all (e.g. ``No module named mypy``), is not an error list.
     """
     argv = [sys.executable, "-m", "mypy", *MYPY_FLAGS, "--cache-dir", str(cache_dir), *paths]
-    done = _run(argv, root, _MYPY_TIMEOUT)
+    done = _run(argv, root, seconds)
     listed = parse_mypy_output(done.stdout, paths)
     unlisted = done.returncode == 1 and not parse_mypy_output(done.stdout, None)
     if done.returncode not in (0, 1) or unlisted:
@@ -441,7 +458,8 @@ def _export_tree(repo: Path, rev: str, dest: Path) -> None:
 
 
 def _base_side(
-    repo: Path, merge_base: str, changes: list[Change], cache_root: Path
+    repo: Path, merge_base: str, changes: list[Change], cache_root: Path,
+    seconds: int = _MYPY_TIMEOUT,
 ) -> tuple[list[MypyError], dict[str, IgnoreLines]]:
     """Base errors (re-keyed to head paths) and base ignore lines per head path."""
     pairs: list[tuple[str, str]] = []
@@ -452,7 +470,7 @@ def _base_side(
         return [], {}
     head_of = dict(pairs)
     with base_tree(repo, merge_base) as root:
-        raw = run_mypy(root, [old for old, _new in pairs], cache_root / "base")
+        raw = run_mypy(root, [old for old, _new in pairs], cache_root / "base", seconds)
         ignores = {new: read_ignores(root / old) for old, new in pairs}
     errors = [MypyError(head_of[e.path], e.line, e.code, e.message) for e in raw]
     return errors, ignores
@@ -483,6 +501,32 @@ def _report(files: int, errors: ErrorComparison, increases: list[IgnoreIncrease]
     return 1 if errors.new or increases else 0
 
 
+def compare_changes(
+    repo: Path, merge_base: str, changes: list[Change], cache_dir: Path | None = None,
+    *, only_new: bool = False, seconds: int = _MYPY_TIMEOUT,
+) -> tuple[ErrorComparison, list[IgnoreIncrease]]:
+    """Judge the files as they lie in *repo*, committed or not, against *merge_base*.
+
+    With *only_new* the base is not looked at when the files hold no error and no ignore:
+    the verdict is the same, only the count of removed errors is not known then. *seconds*
+    limits each of the two mypy runs. Public: a build run judges its drafts with it
+    (scripts/build_orchestration/type_check.py, DK-900b-1-xx).
+    """
+    head_paths = [change.head_path for change in changes]
+    with _cache_root(cache_dir) as cache_root:
+        head_errors = run_mypy(repo, head_paths, cache_root / "head", seconds)
+        head_ignores = {path: read_ignores(repo / path) for path in head_paths}
+        if only_new and not head_errors and not any(head_ignores.values()):
+            return ErrorComparison(), []
+        base_errors, base_ignores = _base_side(repo, merge_base, changes, cache_root, seconds)
+    increases: list[IgnoreIncrease] = []
+    for path in head_paths:
+        increase = compare_ignores(path, head_ignores[path], base_ignores.get(path, []))
+        if increase is not None:
+            increases.append(increase)
+    return compare_errors(head_errors, base_errors), increases
+
+
 def run_ratchet(repo: Path, base: str, pathspecs: list[str], cache_dir: Path | None) -> int:
     """Compare the head with the merge base of *base* and HEAD; return the exit code."""
     merge_base = resolve_merge_base(repo, base)
@@ -497,17 +541,8 @@ def run_ratchet(repo: Path, base: str, pathspecs: list[str], cache_dir: Path | N
     print(f"Type checker: {mypy_version(repo)}")
     print(f"Changed Python files in scope ({len(changes)}), merge base {merge_base[:12]}:")
     print("\n".join(_describe(change) for change in changes), flush=True)
-    head_paths = [change.head_path for change in changes]
-    with _cache_root(cache_dir) as cache_root:
-        head_errors = run_mypy(repo, head_paths, cache_root / "head")
-        head_ignores = {path: read_ignores(repo / path) for path in head_paths}
-        base_errors, base_ignores = _base_side(repo, merge_base, changes, cache_root)
-    increases: list[IgnoreIncrease] = []
-    for path in head_paths:
-        increase = compare_ignores(path, head_ignores[path], base_ignores.get(path, []))
-        if increase is not None:
-            increases.append(increase)
-    return _report(len(changes), compare_errors(head_errors, base_errors), increases)
+    errors, increases = compare_changes(repo, merge_base, changes, cache_dir)
+    return _report(len(changes), errors, increases)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -557,4 +592,7 @@ if __name__ == "__main__":
 #   linked checkout: only the workspace maker may create checkouts here
 #   (BO-4300f-2 census). Renames and new files behave as before.
 #   (#TICKETLESS reason=bp-1300f-ac-driven-no-ticket-file)
+# - 2027-01-02 [python-coder/DK-900b-1-xx]: compare_changes() judges files that
+#   are not committed yet; mypy always checks for CI's platform.
+#   (#DK-900b-1-xx)
 # ====================================================================

@@ -187,6 +187,11 @@ def _settle(env: RunEnv, waiting: tuple[str, ...], values: dict[str, Any]) -> No
     runtime.set_run_status(env.store, env.run_id, status, why, failure=failure, end_reason=held)
 
 
+def _waiting(found: Any) -> tuple[str, ...]:
+    """The steps still to run. LangGraph leaves out one that waits on after an answer."""
+    return tuple(task.name for task in found.tasks if task.interrupts) or tuple(found.next)
+
+
 async def _invoke(env: RunEnv, value: Any) -> None:
     """Run the graph from its checkpoint and record how it stopped.
 
@@ -230,7 +235,7 @@ async def _run_to_stop(env: RunEnv, graph: Any, config: Any, value: Any) -> None
         raise
     else:
         found = await graph.aget_state(config)
-        _settle(env, found.next, found.values)
+        _settle(env, _waiting(found), found.values)
         return
     _account_claim(env, dict((await graph.aget_state(config)).values))
 
@@ -240,7 +245,7 @@ async def _snapshot(env: RunEnv) -> tuple[dict[str, Any], tuple[str, ...]]:
     async with runtime.open_run_checkpoint(env.run_dir, env.run_id) as (saver, config):
         graph = build_graph(env).compile(checkpointer=saver)
         found = await graph.aget_state(config)
-        return dict(found.values), tuple(found.next)
+        return dict(found.values), _waiting(found)
 
 
 def snapshot(env: RunEnv) -> tuple[dict[str, Any], tuple[str, ...]]:
@@ -285,4 +290,6 @@ def drive(env: RunEnv, value: Any) -> BuildOutcome:
 #   the done mark. (#ACD-600c-3)
 # - 2026-12-28 [python-coder]: The message named unchanged files as changed, and what the done
 #   mark could not do reached nobody. (#ACD-600c-3)
+# - 2027-01-02 [python-coder]: A step that waits on after an answer that decided nothing was taken
+#   for the end of the run. (#DK-1300a-1)
 # ====================================================================

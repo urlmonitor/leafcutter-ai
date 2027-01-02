@@ -112,6 +112,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-30'
+- reason: 'DK-900b-1-xx runs the type check inside the build run; the last note said it runs only in CI. No criterion changed.'
+  date: '2027-01-02'
+  by: claude-code
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -129,7 +132,7 @@ notes: |
   Known limit: files the run writes outside its two authors' drafts are not judged here; none of them is Python.
   Known limit: a project that switched the lint hook off is still judged by it here.
   Other commit checks that can refuse drafted files are not covered: folder density (15 files), complexity, file size. The type
-  check runs only in CI.
+  check of the pull request runs at the green gate since DK-900b-1-xx.
 test_spec:
   - name: test_a_finding_in_the_tests_goes_to_the_test_writer_before_any_code
     target_dir: tests/kernel/integration/build_run/test_redraft/

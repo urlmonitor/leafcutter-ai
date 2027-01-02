@@ -9,7 +9,8 @@ BUSINESS CONTEXT: DK-900b-1-ii. A failed red gate holds back every later step, r
     code that fixes some tests and leaves the rest failing as before, once the coder has used
     its own redraft. A run gives its tests back at most three times for all reasons together;
     after that a surviving wrong version asks. DK-900b-1-ix: a lint finding in a drafted
-    Python file fails the gate that judges it, as the commit's lint check would. The red gate and
+    Python file fails the gate that judges it, as the commit's lint check would. DK-900b-1-xx: so
+    does a finding of the pull request's type check at the green gate (type_check). The red gate and
     its question are the steps of kernel.graphs.test_block.
 ARCHITECTURE: The gates are the fast lane's own commands and their answers are recorded
     unchanged. Asking and waiting are two nodes, because the waiting node runs again when the
@@ -22,6 +23,7 @@ ARCHITECTURE: The gates are the fast lane's own commands and their answers are r
 # criterion: DK-900b-1-viii
 # criterion: DK-900b-1-ix
 # criterion: DK-900b-1-xvi
+# criterion: DK-900b-1-xx
 from __future__ import annotations
 
 import ast
@@ -35,7 +37,7 @@ from langgraph.types import interrupt
 
 from kernel.contracts import ActorKind, HumanQuestion, schema_ids
 from kernel.graphs import runtime
-from kernel.graphs.build_run import existing_test_runs, re_preparation
+from kernel.graphs.build_run import existing_test_runs, re_preparation, type_check
 from kernel.graphs.build_run.author_steps import for_the_test_block
 from kernel.graphs.build_run.request import DecisionRefused
 from kernel.graphs.build_run.state import (
@@ -217,9 +219,11 @@ def green_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
         return _return_of_tests(state)
     number = state.get("green_runs", 0) + 1
     findings = gates.lint(env, state, GREEN_GATE, drafted_files(state))
-    answer = gates.with_lint(
-        gates.gate(env, state, GREEN_GATE, "verify_green_and_coverage"), findings)
-    passed = answer.get("green") is True and answer.get("coverage_ok") is True and not findings
+    types = type_check.judge(env, state)
+    answer = {**gates.with_lint(
+        gates.gate(env, state, GREEN_GATE, "verify_green_and_coverage"), findings), **types}
+    passed = (answer.get("green") is True and answer.get("coverage_ok") is True
+              and not findings and not types.get("types"))
     if passed:
         answer["existing_tests"] = existing_test_runs.observe(
             env, Path(state["workspace"]), drafted_files(state))
@@ -227,9 +231,12 @@ def green_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
                         outcome="completed" if passed else "failed", output=answer)
     update = {"green_runs": number, "checked_attempt": state.get("code_attempt", 0),
               **gate_result(state, GREEN_GATE, passed, answer), "tests_unchecked": False}
-    if not passed and _give_back(state, answer, update["gate_redraft"]):
+    only_tests = type_check.only_the_tests(state, answer)
+    back = not passed and (_returns(state) < MAX_RETURNS if only_tests
+                           else _give_back(state, answer, update["gate_redraft"]))
+    if back or only_tests:
         # At most three times per run, and the coder keeps its own redraft.
-        update.update({**_return_of_tests(state), "gate_redraft": False,
+        update.update({**(_return_of_tests(state) if back else {}), "gate_redraft": False,
                        "redrafted": state.get("redrafted", [])})
     return update
 
@@ -255,14 +262,15 @@ def open_code_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
     """Gate step: ask when the run may not send the code or the tests back once more."""
     stage = state["gate_stage"]
     node, code, what = _CODE_GATES[stage]
-    what = gates.lint_reason(state["code_gate_answer"] or {}) or what
+    given = state["code_gate_answer"] or {}
+    what = gates.lint_reason(given) or gates.types_reason(given) or what
     twice = re_preparation.twice_text(state.get("re_prepared"), state["code_gate_answer"])
     return ask(
         env, state, stage=stage, node=node, code=code,
         number=state.get("green_runs", 0) + state.get("check_runs", 0),
-        answer=state["code_gate_answer"] or {}, consequences=_CODE_CONSEQUENCES,
+        answer=given, consequences=_CODE_CONSEQUENCES,
         question=(f"The {node} failed again for {state['ac_id']}: {what}. "
-                  f"{_first_reason(state['code_gate_answer'] or {})}"
+                  f"{_first_reason(given)}"
                   f"{json.dumps(state['code_gate_answer'])[:1500]} {twice}"
                   "Retry the gate, redraft the code or cancel?"))
 
@@ -273,8 +281,19 @@ def open_red_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
 
 
 def red_decision(env: RunEnv, state: BuildState) -> dict[str, Any]:
-    """Gate step: the test block's wait for the decision."""
-    return steps.red_decision(env, for_the_test_block(state))
+    """Gate step: wait until the test block's question is decided; no decision never cancels.
+
+    An answer saved before answers named their question counts for the waiting one.
+    """
+    block = for_the_test_block(state)
+    asked = {"interaction_id": block["interaction_id"]}
+    while True:
+        answer = interrupt({"gate_id": steps.GATE_ID, **asked})
+        if isinstance(answer, Mapping):
+            answer = {**asked, **answer}
+        update = steps.decided(env, block, answer)
+        if update["decision"] is not None:
+            return update
 
 
 def code_decision(env: RunEnv, state: BuildState) -> dict[str, Any]:
@@ -283,7 +302,7 @@ def code_decision(env: RunEnv, state: BuildState) -> dict[str, Any]:
     decision = interrupt({"gate_id": asked})
     runtime.record_step(env.store, env.run_id, asked, "gate",
                         attempt=state.get("green_runs", 0) + state.get("check_runs", 0))
-    return {"decision": decision["action"]}
+    return type_check.decided(state, {"decision": decision["action"]})
 
 
 def cancel_run(env: RunEnv, state: BuildState) -> dict[str, Any]:
@@ -365,4 +384,8 @@ def record_decision(
 #   twice and shows both alterations in full. (#DK-900b-1-xvi)
 # - 2027-01-02 [python-coder]: The red gate and its question moved to the test block, what both
 #   gates need to workspace_steps.gates. (#DK-1300a-1)
+# - 2027-01-02 [python-coder]: A saved answer without its question cancelled the run; it counts
+#   for the waiting question, and no decision never cancels. (#DK-1300a-1)
+# - 2027-01-02 [python-coder]: The green gate runs the type check of the pull request.
+#   (#DK-900b-1-xx)
 # ====================================================================

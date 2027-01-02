@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Verdict of a standalone pr-reviewer (the fast lane's REVIEW_SCHEMA, held complete)",
+  "title": "Verdict of a standalone pr-reviewer (the fast lane's REVIEW_SCHEMA, held complete, and the checklist of the requirement)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -8,7 +8,8 @@
     "high_findings",
     "medium_findings",
     "low_suppressed_count",
-    "message"
+    "message",
+    "checklist"
   ],
   "properties": {
     "verdict_obtained": {
@@ -32,6 +33,32 @@
     },
     "message": {
       "type": "string"
+    },
+    "checklist": {
+      "type": "array",
+      "description": "One answer to each entry of checklist_lines; empty without a verdict.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "why", "met", "where", "test"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "met": {
+            "type": "boolean"
+          },
+          "where": {
+            "type": "string"
+          },
+          "test": {
+            "type": "string"
+          }
+        }
+      }
     },
     "anomalies": {
       "type": "array",

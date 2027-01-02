@@ -22,6 +22,8 @@ ARCHITECTURE: Each function takes (env, state) and returns a state update. The t
 # criterion: BO-3500e-3
 # criterion: DK-900b-1-xvi
 # criterion: DK-900b-1-xviii
+# criterion: DK-900b-1-xix
+# criterion: DK-900b-1-xx
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -29,7 +31,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from kernel.graphs import runtime
-from kernel.graphs.build_run import scripts
+from kernel.graphs.build_run import scripts, type_check
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.review_return import findings
 from kernel.graphs.build_run.state import AC_ROOT, BuildState, RunEnv
@@ -38,6 +40,7 @@ from kernel.graphs.test_block.state import BlockState
 from kernel.graphs.workspace_steps import drafts, models
 from kernel.graphs.workspace_steps.tree import Ledger
 from kernel.standalone_agent.families import profiles
+from kernel.standalone_agent.families.review import checklist
 
 _FINDINGS = ("high_findings", "medium_findings")
 #: One record per preparer reply that could not be used; only these call for a new reply.
@@ -74,7 +77,8 @@ def for_the_test_block(state: BuildState) -> BlockState:
     given: dict[str, Any] = {name: value for name, value in state.items()
                              if name in BlockState.__annotations__ and name != "code_gate_answer"}
     if state.get("tests_back"):
-        given.update({name: state.get(name) for name in findings.gate_answer(state)})
+        given.update({name: type_check.told(state, tests=True)
+                      for name in findings.gate_answer(state)})
     return cast(BlockState, {**given, **findings.for_the_test_writer(state)})
 
 
@@ -108,7 +112,8 @@ def implement(env: RunEnv, state: BuildState) -> dict[str, Any]:
     reviewed = findings.for_the_coder(env, state)
     keys = ("requirement", *(() if page else ("test_files",)),
             *(findings.gate_answer(state) if attempt > 1 else ()), *reviewed)
-    payload = models.run(env, {**state, **reviewed}, node, _author_role(state), keys, {
+    seen = {**state, "code_gate_answer": type_check.told(state, tests=False), **reviewed}
+    payload = models.run(env, seen, node, _author_role(state), keys, {
         **drafts.assignment(state), "targets": state["sources"],
         **({} if page else {"supplied_tests": tests})}, attempt=attempt)
     names = drafts.apply(env, state, node, attempt, list(payload["files"]))
@@ -119,7 +124,8 @@ def implement(env: RunEnv, state: BuildState) -> dict[str, Any]:
 def review(env: RunEnv, state: BuildState) -> dict[str, Any]:
     """Model step: the reviewer judges the whole change; no verdict halts the run.
 
-    Serious findings go back to their author, or to a person after two such returns.
+    Serious findings, and every line of the requirement that is not met, go back to their author,
+    or to a person after two such returns.
     """
     node = "review"
     attempt = state.get("review_attempt", 0) + 1
@@ -134,9 +140,13 @@ def review(env: RunEnv, state: BuildState) -> dict[str, Any]:
                         model_called=False,
                         remedy=f"no review verdict: {verdict.get('message') or 'no reason'}")
     high, medium = (list(verdict.get(key) or []) for key in _FINDINGS)
+    # A verdict recorded before the reviewer ticked off lines holds no list.
+    answers = verdict.get("checklist") or []
+    high += checklist.unmet(state["requirement"], answers)
     if high:
         return {"review_attempt": attempt, **findings.after_review(env, state, high)}
-    return {"review_attempt": attempt, "findings": medium, "review_findings": {}}
+    return {"review_attempt": attempt, "findings": medium, "review_findings": {},
+            "ticked": checklist.ticked(state["requirement"], answers)}
 
 
 def _without_verdict(env: RunEnv, node: str, attempt: int) -> bool:
@@ -229,4 +239,8 @@ def prepare_wrong_versions(env: RunEnv, state: BuildState) -> dict[str, Any]:
 #   back to the coder or the test writer. (#DK-900b-1-xviii)
 # - 2027-01-02 [python-coder]: The test writer's step moved to the test block, what both authors
 #   need to workspace_steps.drafts. (#DK-1300a-1)
+# - 2027-01-02 [python-coder]: A line of the requirement the reviewer calls not met is a serious
+#   finding. (#DK-900b-1-xix)
+# - 2027-01-02 [python-coder]: Each author is told the type findings on its own files only.
+#   (#DK-900b-1-xx)
 # ====================================================================

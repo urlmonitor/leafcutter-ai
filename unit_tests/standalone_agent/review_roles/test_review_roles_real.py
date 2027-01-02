@@ -7,7 +7,9 @@ from __future__ import annotations
 import json
 
 import pytest
+import yaml
 
+from kernel.standalone_agent.families.review import checklist
 from unit_tests.standalone_agent.planning_roles import _planning_run as run
 from unit_tests.standalone_agent.planning_roles import _planning_store as st
 from unit_tests.standalone_agent.review_roles import _review_support as rv
@@ -28,7 +30,12 @@ def test_reviewer_judges_a_real_diff_of_this_repository(deployed, tmp_path, monk
         rv.finding(rv.REPLY_PY, rv.line_of(after, "def _one_object(")),
         rv.finding(rv.REPLY_PY, rv.line_of(after, "    reply.notice = notice")),
     ]
-    output = rv.verdict(medium_findings=findings)
+    record = yaml.safe_load((rv.ROOT / rv.REAL_RECORD).read_text(encoding="utf-8"))
+    ticked = [rv.ticked(line.id, where=f"{rv.REPLY_PY}:1", why="read in the diff",
+                        test=f"{rv.REAL_FILES[-1]}::{rv.REAL_TEST}" if line.id[0] == "C" else "")
+              for line in checklist.lines(record, [rv.REPLY_PY])]
+    st.put(ws / rv.REAL_FILES[-1], (rv.ROOT / rv.REAL_FILES[-1]).read_text(encoding="utf-8"))
+    output = rv.verdict(medium_findings=findings, checklist=ticked)
     data = rv.assignment(rv.REVIEWER, ac=rv.REAL_ID)
 
     code, receipt, calls = rv.answer(deployed, ws, data, output, monkeypatch, capsys)

@@ -4,8 +4,9 @@ GOAL: Who gets which serious finding of a review, the state of such a return, an
     test writer or the coder is given.
 BUSINESS CONTEXT: DK-900b-1-xviii. Findings are handed over word for word, never shortened.
 ARCHITECTURE: The reviewer's contract says that a finding starts with <path>:<line>; that path
-    alone decides. A finding on a test file of this run belongs to the test writer, every other
-    one to the coder: also one on a file neither may write, and one that names no file. The
+    alone decides. A finding on any test file belongs to the test writer, because the coder may
+    write none, every other one to the coder: also one that names no file. A page has no test
+    writer, so its author gets them all. The
     coder's latest draft is taken back before it is asked again, so it is shown as a diff, whose
     line numbers are the ones the findings name. "gate_stage" is REVIEW from the review until the
     next green check, so no other return takes the findings for a gate's answer.
@@ -25,7 +26,9 @@ from typing import Any
 from kernel.graphs.build_run.state import GREEN_GATE, REVIEW, BuildState, RunEnv, drafted_files
 from kernel.graphs.workspace_steps import models
 from kernel.graphs.workspace_steps.tree import git_result, read_bytes
-from kernel.standalone_agent.families.review.finding import spot
+from kernel.standalone_agent.families import profiles
+from kernel.standalone_agent.families.build_paths import is_test_path
+from kernel.standalone_agent.families.review.finding import leading_path, spot
 
 logger = logging.getLogger(__name__)
 
@@ -44,13 +47,21 @@ _DRAFT = ("This is what your latest draft changed. It is taken back, so your tar
           "review saw; that is this one, unless you drafted again since.")
 
 
-def _by_author(high: Iterable[str], tests: Iterable[str]) -> dict[str, list[str]]:
+def _by_author(high: Iterable[str], state: BuildState) -> dict[str, list[str]]:
     """The findings for the coder and the ones for the test writer, each in the review's order."""
-    names = list(tests)
+    names = _of_the_test_writer(state)
+    page = profiles.is_page(state["requirement"])
     parts: dict[str, list[str]] = {CODE: [], TESTS: []}
     for finding in high:
-        parts[TESTS if spot(finding, names) else CODE].append(finding)
+        on_a_test = spot(finding, names) or is_test_path(leading_path(finding))
+        parts[TESTS if on_a_test and not page else CODE].append(finding)
     return parts
+
+
+def _of_the_test_writer(state: BuildState) -> list[str]:
+    """The run's test files and the declared ones: the coder may write neither."""
+    return [*state.get("test_files", []),
+            *(path for path in state.get("declared", []) if path not in state["sources"])]
 
 
 def _open(state: BuildState, author: str) -> list[str]:
@@ -82,7 +93,7 @@ def going_back(state: BuildState, found: Mapping[str, list[str]]) -> dict[str, A
 
 def after_review(env: RunEnv, state: BuildState, high: list[str]) -> dict[str, Any]:
     """The state after a review with serious findings: a return, or a question when two are made."""
-    found = _by_author(high, state.get("test_files", []))
+    found = _by_author(high, state)
     made = state.get("review_returns", 0)
     again = made < MAX_REVIEW_RETURNS
     logger.info("run %s: %d serious findings of the review for the coder, %d for the test writer; %s",
@@ -132,4 +143,7 @@ def for_the_coder(env: RunEnv, state: BuildState) -> dict[str, Any]:
 # DECISION HISTORY
 # ====================================================================
 # - 2027-01-01 [python-coder]: New module. (#DK-900b-1-xviii)
+# - 2027-01-02 [python-coder]: A declared test file that was left alone is the test writer's too.
+#   (#DK-900b-1-xix)
+# - 2027-01-02 [python-coder]: So is every other test file, except on a page. (#DK-900b-1-xix)
 # ====================================================================
