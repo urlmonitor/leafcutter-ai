@@ -68,6 +68,15 @@ def made(install: Any, base: Any, **record: Any) -> rv.Seen:
     return seen
 
 
+def commit_file(project: Any, path: str, text: str) -> None:
+    """A file the base already holds."""
+    root = project.workspace
+    sup._put(root / path, text)
+    sup.git(root, "add", "-A")
+    sup.git(root, "commit", "-q", "-m", path)
+    sup.git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+
 class Reviewer:
     """Answers the n-th call as the n-th change says; the last one stays."""
 

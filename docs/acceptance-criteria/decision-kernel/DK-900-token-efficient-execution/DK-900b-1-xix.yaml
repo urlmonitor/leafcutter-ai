@@ -75,6 +75,8 @@ declared_files:
   state: existing
 - path: kernel/graphs/build_run/review_return/findings.py
   state: existing
+- path: kernel/standalone_agent/families/review/finding.py
+  state: existing
 - path: kernel/graphs/build_run/state.py
   state: existing
 - path: kernel/graphs/build_run/delivery_steps.py
@@ -90,7 +92,8 @@ declared_files:
 - path: unit_tests/standalone_agent/review_roles/test_review_roles_real.py
   state: existing
 it_requirements:
-- The list is the key checklist of the verdict (standalone-review-verdict.schema.json), each entry {id, met, where, test, why}. The evidence holds
+- The list is the key checklist of the verdict (standalone-review-verdict.schema.json), each entry {id, why, met, where, test}; the reason
+  comes before met, so that it is written before the line is judged. The evidence holds
   the lines to answer as checklist_lines, each {id, line}; a line over 150 characters is shortened there, the whole record is sent anyway.
 - An id is C<n> for the n-th outcome of the criteria, T<n> for the n-th technical requirement and F<n> for the n-th declared file, which is asked
   about only when the change did not touch it. The ids come from the record alone, so the build run finds the whole text again without the reviewer's
@@ -98,13 +101,18 @@ it_requirements:
 - The outcomes are those of outcome_clauses in scripts/ac_store/_test_intent.py. The install keeps that script apart from the kernel, so checklist.py
   reads them itself, and a test holds both readings together on the records of this repository.
 - where is <path>:<line> of a file of the workspace, test is <test file>::<test name>; both must exist. An outcome test_intent asks no test for
-  may go without a test when why says so. A line that is not met needs why and may leave where empty.
+  may go without a test when why says so. A line that is not met needs why. An outcome that is not met also names its place, in a test file when
+  only the test is missing, because the place decides who repairs it; any other line may leave where empty.
 - All faults of a list are named at once, because a refused answer is repeated only once. A list that fails because somebody changed the files
   meanwhile is refused for that and not repeated.
 - An unmet line becomes one finding text that starts with its place and is added to high_findings; the returns, their limit and their way are
-  those of DK-900b-1-xviii. A finding on a declared test file goes to the test writer too, because the coder may not write it.
+  those of DK-900b-1-xviii. A finding on any test file goes to the test writer, also on one the run neither wrote nor declared, because the coder
+  may not write it. A page has no test writer, so its author gets every finding.
 - 'The rules for the reviewer stand in NOTE of reviewer.py, not in templates/agents/pr-reviewer.md: the fast lane uses that template without this
   list.'
+- A declared file the change left alone counts as planned to change. It is met only when a sentence of the requirement shows that it is only read or
+  used as it is, and not when the change merely does without it. For a technical requirement why names what does each demand for real; a function
+  only tests hand in does nothing.
 - A verdict recorded before this change holds no list and is taken as it is. The route of the graph stays as it is.
 test_intent:
 - clause: it answers for every outcome of the criteria and every technical requirement whether it is met, and names the place in the code that
@@ -142,6 +150,11 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2027-01-02'
+- reason: 'With the real model the review called every untouched file of the observed half-built change met, and a missing test without a place, or placed
+    in a test file the run did not know, went to the coder, who may write no test. The rules for untouched files and technical requirements are
+    stricter, an unmet outcome names its place, and every test file is the test writer''s. No outcome of the criteria changed.'
+  date: '2027-01-02'
+  by: claude-code
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -155,6 +168,8 @@ notes: |
   Size: the longest open record when this was built (DK-1300a-3-i) has 27 lines. The questions and the answers about them stay below a tenth of what the step may use.
   Cost: no further model call when every line is met; at most one repeat when the list does not hold.
   Known limit: the run checks that a place and a test exist, not that they show what the line says. That stays the reviewer's judgement.
+  Known limit: in real readings of the observed change the review found the untouched files, but it still called the technical requirement met that
+  the block carries its own test writer and check, although only tests handed them in.
   Known limit: a line no file of the run can meet goes to the coder twice, then a person is asked.
 test_spec:
 - name: test_every_line_and_every_untouched_file_is_put_to_the_reviewer
@@ -293,6 +308,42 @@ test_spec:
   convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
   must_catch:
   - an unmet line about the tests goes to the coder
+- name: test_a_line_placed_in_any_test_file_goes_to_the_test_writer
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_900b_1_xix_checklist.py. The place is a test file the run neither wrote nor declared: the test writer is asked again and the
+    coder is not.'
+  proves_clause: the whole line and what is missing go back like a serious finding, to the test writer when the place is a test file, otherwise
+    to the coder
+  code_file: kernel/graphs/build_run/review_return/findings.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - only test files the run knows are the test writer's
+- name: test_an_unmet_outcome_without_a_place_is_asked_for_its_place
+  target_dir: tests/kernel/integration/build_run/review_return/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'In test_dk_900b_1_xix_checklist.py. Only the test is missing and where is empty: the reviewer is asked once more, names the test file,
+    and the test writer is asked.'
+  proves_clause: the answer is refused like any other unusable answer, and the reviewer is asked once more and told everything that is wrong with
+    the list
+  code_file: kernel/standalone_agent/families/review/checklist.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
+  must_catch:
+  - an unmet outcome without a place is accepted
+- name: test_an_unmet_technical_line_may_have_no_place_yet
+  target_dir: unit_tests/standalone_agent/review_roles/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In test_dk_900b_1_xix_lines.py. A technical requirement nothing does yet is taken as not met without a place.
+  proves_clause: the answer is refused like any other unusable answer, and the reviewer is asked once more and told everything that is wrong with
+    the list
+  code_file: kernel/standalone_agent/families/review/checklist.py
+  convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
 - name: test_after_two_returns_a_person_is_asked_about_the_unmet_line
   target_dir: tests/kernel/integration/build_run/review_return/
   framework: pytest
@@ -307,8 +358,8 @@ test_spec:
   framework: pytest
   type: integration
   angle: seam
-  description: 'In test_dk_900b_1_xix_checklist.py. A page run: the first list has an unmet outcome, the page''s author is asked again, and no
-    list names a test.'
+  description: 'In test_dk_900b_1_xix_checklist.py. A page run: the first list has an unmet outcome, placed in the page or in a test file, the page''s
+    author is asked again, and no list names a test.'
   proves_clause: the lines of a page are answered in the same way, without naming a test
   code_file: kernel/standalone_agent/families/review/reviewer.py
   convention_test_file: tests/kernel/integration/build_run/review_return/test_dk_900b_1_xviii_return.py
@@ -377,6 +428,12 @@ file_findings:
   found_in: null
   reason: It decides whose finding it is; a declared test file the run did not write went to the coder.
   decision: null
+- file: kernel/standalone_agent/families/review/finding.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It reads the file and line a finding starts with.
+  decision: null
 - file: kernel/graphs/build_run/state.py
   verdict: consistent
   line_range: null
@@ -420,6 +477,7 @@ file_findings:
   reason: Its verdict on a real record has to answer that record's lines.
   decision: null
 file_findings_opened_files:
+- kernel/standalone_agent/families/review/finding.py
 - kernel/standalone_agent/families/review/reviewer.py
 - docs/product-truth/schemas/standalone-review-verdict.schema.json
 - kernel/standalone_agent/families/profiles.py

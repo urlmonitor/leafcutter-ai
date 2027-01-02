@@ -45,16 +45,23 @@ findings and no checklist.
 (T1, T2, ...) and every declared file this change left alone (F1, F2, ...); a line ending in [...]
 stands in full in "requirement". Answer each of them exactly once in "checklist", by its id, from
 what you read and never from what a name or comment claims:
-- "met": true only when this change, or code it shows you, really does all the line says.
+- "why", written before you decide "met": for a line that is not met, what is missing; for a C line
+  without a test, why it has none; "" for any other C line.
+  For every T line: each single demand in it and the function that does it for real. A step that
+  only calls what it was handed does not do that work: name the place outside the tests that hands
+  in the real function. Without one the demand is not met, however right the structure around it is.
+  For every F line: the file was declared because the work was planned to change it. Quote the
+  sentence of the requirement that shows it is only read or used as it is. That the change does
+  without the file is no reason. When file_findings or a T line says that something moves out of it,
+  is taken over from it, replaced or shared, and the change does not do that, it is not met.
+- "met": true only when this change, or code it shows you, really does all the line says. False as
+  soon as your why names one demand, or one real part of it, that is not there or not shown.
 - "where": the <path>:<line> that shows it, of a file of this workspace. When the line is not met:
-  the place that has to change, in the test file when only a test is missing or proves nothing;
-  "" when there is no such place yet.
+  the place that has to change, in the test file when only a test is missing or proves nothing. A
+  C line always names one, if there is no such place yet the nearest; any other line may say "".
 - "test": for a C line the <test file>::<test name> that would fail without it. A C line no test
-  shows is not met, unless test_intent asks for no test or the change is a page: then "" and why.
+  shows is not met, unless test_intent asks for no test or the change is a page: then "".
   "" for every other line.
-- "why": one short sentence when a line is not met (what is missing), when a C line has no test,
-  and for every F line; "" otherwise. That a declared file did not change is no fault by itself:
-  met is true when why says what makes that right, and false when something is missing in it.
 The checklist has no confidence classes: what is not met is not met, however small, and comes back
 to its author. Do not repeat such a line as a finding.
 """
@@ -212,4 +219,6 @@ def stand_in_review(case: PlanningCase) -> dict[str, Any]:
 #   (#DK-900b-1-xviii)
 # - 2027-01-02 [python-coder]: The reviewer answers every line of the requirement and every declared
 #   file the change left alone. (#DK-900b-1-xix)
+# - 2027-01-02 [python-coder]: The reason is written before "met", names who hands in a real part, and
+#   an untouched file counts as planned to change. (#DK-900b-1-xix)
 # ====================================================================

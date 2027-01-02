@@ -15,6 +15,7 @@ from tests.kernel.integration.build_run.review_return import _runs as rv
 pytestmark = pytest.mark.shared_layout_reader
 
 FOUR = ["test-writer", "python-coder", "pr-reviewer", "test-breaker"]
+OLD_TEST = "unit_tests/test_old.py"
 WHY = f"the shop window still decides on its own{rv.TAIL}"
 
 
@@ -80,6 +81,36 @@ def test_an_unmet_line_about_the_tests_goes_to_the_test_writer(install, tmp_path
     assert ck.roles(seen) == [*FOUR[:3], "test-writer", *FOUR[2:]]
     goal = ck.told(seen, "test-writer")[1]
     assert ck.OUTCOMES[1] in goal and "no test reads the word twice" in goal
+
+
+def test_a_line_placed_in_any_test_file_goes_to_the_test_writer(install, tmp_path):
+    # covers: DK-900b-1-xix
+    # angle: discrimination
+    """The place is a test file the run neither wrote nor declared: the coder may not write it."""
+    seen = ck.made(install, tmp_path)
+    ck.commit_file(seen.project, OLD_TEST, "def test_old():\n    assert True\n")
+
+    outcome = ck.run(seen, ck.Reviewer(ck.unmet("C2", "it belongs here", f"{OLD_TEST}:1"), ck.nothing))
+
+    assert outcome.status == "waiting_host", seen.project.record().failure
+    assert ck.roles(seen) == [*FOUR[:3], "test-writer", *FOUR[2:]]
+    assert f"{OLD_TEST}:1" in ck.told(seen, "test-writer")[1]
+
+
+def test_an_unmet_outcome_without_a_place_is_asked_for_its_place(install, tmp_path):
+    # covers: DK-900b-1-xix
+    # angle: failure
+    """Without a place nobody could tell that only the test is missing."""
+    seen = ck.made(install, tmp_path)
+    missing = "no test shows it"
+    reviewer = ck.Reviewer(ck.unmet("C2", missing), ck.unmet("C2", missing, f"{rv.TEST}:16"), ck.nothing)
+
+    outcome = ck.run(seen, reviewer)
+
+    assert outcome.status == "waiting_host", seen.project.record().failure
+    assert ck.roles(seen) == [*FOUR[:3], "pr-reviewer", "test-writer", *FOUR[2:]]
+    assert "C2" in ck.told(seen, "pr-reviewer")[1].partition("refused_answer")[2]
+    assert missing in ck.told(seen, "test-writer")[1]
 
 
 @pytest.mark.parametrize("path, role", [
@@ -150,14 +181,17 @@ def test_a_list_that_stays_incomplete_stops_the_run_before_the_done_mark(install
     assert ck.go_on(seen, ck.Reviewer(ck.nothing)).status == "waiting_host"
 
 
-def test_a_page_is_ticked_off_without_tests(install, tmp_path, monkeypatch):
+@pytest.mark.parametrize("place", [f"{pages.PAGE}:14", f"{OLD_TEST}:1"])
+def test_a_page_is_ticked_off_without_tests(install, tmp_path, monkeypatch, place):
     # covers: DK-900b-1-xix
     # angle: seam
+    """The page's author gets every unmet line, for a page has no test writer."""
     from kernel.standalone_agent.families.planning.family import STAGES
     from tests.kernel.integration.build_run import _answers
 
     monkeypatch.setattr(_answers, "NOT_STANDALONE", ("test-breaker",))
     project = pages.make_page_project(install, tmp_path)
+    ck.commit_file(project, OLD_TEST, "def test_old():\n    assert True\n")
     author = pages.answer_with(project, monkeypatch, {pages.PAGE: pages.GOOD},
                                {pages.PAGE: pages.GOOD + "\nThe badge is beside the plant.\n"})
 
@@ -167,7 +201,7 @@ def test_a_page_is_ticked_off_without_tests(install, tmp_path, monkeypatch):
 
     def first(answers: dict[str, dict[str, Any]]) -> None:
         on_the_page(answers)
-        answers["C1"].update(met=False, why="the page does not say it")
+        answers["C1"].update(met=False, why="the page does not say it", where=place)
 
     reviewer = ck.Reviewer(first, on_the_page)
     monkeypatch.setitem(STAGES, "review", STAGES["review"]._replace(stand_in=reviewer))
@@ -175,6 +209,7 @@ def test_a_page_is_ticked_off_without_tests(install, tmp_path, monkeypatch):
     outcome = sup.start(project)
 
     assert outcome.status == "waiting_host", pages.failure(project)
+    assert "test-writer" not in [call["role"] for call in project.calls]
     assert len(author.roles) == 2 and len(reviewer.asked) == 2
     goal = [call for call in project.calls if call["role"] == "how-to-author"][1]["goal"]
     assert reviewer.asked[0]["C1"] in goal and "the page does not say it" in goal

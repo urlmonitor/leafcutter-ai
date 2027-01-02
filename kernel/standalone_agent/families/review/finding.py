@@ -16,6 +16,7 @@ import re
 from typing import NamedTuple
 
 _LEAD = re.compile(r"^\s*(?:[-*]\s+)?(?:\[[A-Za-z]+-\d+\]\s*)?[`*]*")
+_PATH = re.compile(r"([^\s:]+):\d")
 _LINE = re.compile(r":(\d+)(?:-\d+)?[`*]*")
 
 
@@ -37,9 +38,16 @@ def spot(finding: str, paths: Iterable[str]) -> Spot | None:
     return None
 
 
+def leading_path(finding: str) -> str:
+    """Return the path a finding starts with, known or not; "" when it starts with none."""
+    found = _PATH.match(_LEAD.sub("", finding, count=1))
+    return found.group(1) if found else ""
+
+
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
 # - 2027-01-01 [python-coder]: Taken out of reviewer.py, unchanged, because a build run reads the
 #   file of a finding too. (#DK-900b-1-xviii)
+# - 2027-01-02 [python-coder]: The path of a finding on a file nobody listed. (#DK-900b-1-xix)
 # ====================================================================

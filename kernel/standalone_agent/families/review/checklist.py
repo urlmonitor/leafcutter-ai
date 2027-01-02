@@ -165,8 +165,12 @@ def _faults(
         return [f"{name}: why must say why the file stays as it is, or what is missing"
                 if silent else None]
     if not answer["met"]:
+        placeless = None
+        if name.startswith(CRITERION) and free is not None:
+            placeless = (f"{name}: where must name the place that has to change, in a test file "
+                         "when only the test is missing")
         return [f"{name}: why must say what is missing" if silent else None,
-                _place_fault(name, where, read) if where.strip() else None]
+                _place_fault(name, where, read) if where.strip() else placeless]
     found = [_place_fault(name, where, read)]
     if name.startswith(CRITERION) and test.strip():
         found.append(_test_fault(name, test, read))
@@ -238,4 +242,6 @@ def ticked(record: Mapping[str, Any], answers: Iterable[Mapping[str, Any]]) -> l
 # DECISION HISTORY
 # ====================================================================
 # - 2027-01-02 [python-coder]: New module. (#DK-900b-1-xix)
+# - 2027-01-02 [python-coder]: An outcome that is not met names its place, for the place decides who
+#   repairs it. (#DK-900b-1-xix)
 # ====================================================================

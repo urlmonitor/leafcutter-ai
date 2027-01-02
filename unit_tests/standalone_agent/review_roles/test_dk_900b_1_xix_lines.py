@@ -85,6 +85,8 @@ REFUSED: dict[str, tuple[Any, tuple[str, ...]]] = {
     "a-line-past-the-end": (_with(1, where=f"{rv.TARGET}:999"), ("T1", "999")),
     "a-criterion-without-a-test": (_with(0, test="", why="it is plain"), ("C1", "test")),
     "a-test-that-is-not-there": (_with(0, test=f"{rv.TEST_FILE}::test_gone"), ("C1", "test_gone")),
+    "an-outcome-not-met-without-a-place": (
+        _with(0, met=False, why="no test shows it", where="", test=""), ("C1", "where", "test file")),
     "not-met-without-a-reason": (_with(1, met=False, why=" "), ("T1", "why")),
     "an-untouched-file-without-a-reason": (_with(3, why=""), ("F2", "why")),
 }
@@ -102,6 +104,27 @@ def test_a_list_that_does_not_hold_is_refused(deployed, tmp_path, monkeypatch, c
     run.assert_refused(code, receipt, 4)
     assert all(word in receipt["error"] for word in said), receipt["error"]
     assert run.published(ws / "results") == []
+
+
+def test_an_unmet_technical_line_may_have_no_place_yet(deployed, tmp_path, monkeypatch, capsys):
+    # covers: DK-900b-1-xix
+    # angle: discrimination
+    answers = _with(1, met=False, why="nothing does it", where="")(_answers())
+
+    code, receipt, _ = _ask(deployed, _workspace(tmp_path), answers, monkeypatch, capsys)
+
+    run.assert_completed(code, receipt)
+
+
+def test_the_reason_is_written_before_the_judgement():
+    # covers: DK-900b-1-xix
+    # angle: boundary
+    """A model fills the form in its order: judged first, the reason only defends the judgement."""
+    schema = json.loads((STORE.parent / "product-truth/schemas/standalone-review-verdict.schema.json")
+                        .read_text(encoding="utf-8"))
+    names = list(schema["properties"]["checklist"]["items"]["properties"])
+
+    assert names.index("why") < names.index("met")
 
 
 def test_every_fault_of_a_list_is_named_at_once(deployed, tmp_path, monkeypatch, capsys):

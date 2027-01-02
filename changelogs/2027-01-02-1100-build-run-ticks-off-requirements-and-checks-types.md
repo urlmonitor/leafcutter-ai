@@ -15,7 +15,8 @@ breaking: false
 
 - The code review of a build run says for every outcome of the criteria, every technical requirement and every
   declared file the change left alone whether it is met and where that shows. A list that leaves a line out or
-  contradicts itself is refused and asked for once more.
+  contradicts itself is refused and asked for once more. An untouched file counts as met only when the requirement
+  says that it is only read or used as it is.
 - A line that is not met goes back to the coder or the test writer like a serious finding, also when the reviewer
   has only medium findings besides. The pull request shows the list.
 - The green gate runs the project's own type check on the drafted code and tests, before they are committed. A new

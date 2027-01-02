@@ -40,9 +40,12 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "met", "where", "test", "why"],
+        "required": ["id", "why", "met", "where", "test"],
         "properties": {
           "id": {
+            "type": "string"
+          },
+          "why": {
             "type": "string"
           },
           "met": {
@@ -52,9 +55,6 @@
             "type": "string"
           },
           "test": {
-            "type": "string"
-          },
-          "why": {
             "type": "string"
           }
         }
