@@ -34,7 +34,7 @@ from kernel.graphs.build_run.state import (
     RED_CHOICES,
     RunEnv,
 )
-from kernel.graphs.build_run.tree import Ledger
+from kernel.graphs.workspace_steps.tree import Ledger
 from kernel.persistence.recorded_cancel import RunIsCancelled
 
 logger = logging.getLogger(__name__)
@@ -185,7 +185,9 @@ def apply(env: RunEnv, response: Mapping[str, Any]) -> BuildOutcome:
     if record.status is not RunStatus.RUNNING:
         runtime.set_run_status(env.store, env.run_id, RunStatus.RUNNING,
                                "the recorded answer is carried out")
-    return drive(env, Command(resume={"action": response["choice_id"]}))
+    asked = snapshot(env)[0].get("interaction_id")
+    return drive(env, Command(
+        resume={"action": response["choice_id"], "interaction_id": asked}))
 
 
 def resume(run_id: str, answer: Mapping[str, Any], *, install_root: Path) -> None:
@@ -229,4 +231,5 @@ def resume(run_id: str, answer: Mapping[str, Any], *, install_root: Path) -> Non
 # - 2026-12-27 [python-coder]: A cancel recorded while an answer is carried out ends the worker
 #   as cancelled, not as a crash. (#DK-900f-2-iii)
 # - 2026-12-28 [python-coder]: The answers of the merge question. (#BO-4600i-1-vii)
+# - 2027-01-02 [python-coder]: The graph is told which question the answer is for. (#DK-1300a-1)
 # ====================================================================

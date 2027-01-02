@@ -66,7 +66,7 @@ def test_a_run_that_stops_twice_on_the_way_puts_the_kept_draft_back(project, mon
     # covers: DK-900b-1-iii
     # angle: failure
     """It stops in the second test draft and again before the kept draft is put back."""
-    from kernel.graphs.build_run import gate_steps
+    from kernel.graphs.workspace_steps import gates
     from kernel.standalone_agent.errors import ProviderUnavailableError
 
     def unavailable(number: int) -> None:
@@ -83,7 +83,7 @@ def test_a_run_that_stops_twice_on_the_way_puts_the_kept_draft_back(project, mon
     assert _source(project) == _answers.BEFORE
     assert not (project.workspace / _answers.TEST_PATH).exists()
 
-    real = gate_steps._gate
+    real = gates.gate
 
     def person_adds_a_file(env, state, node, command):
         answer = real(env, state, node, command)
@@ -92,7 +92,7 @@ def test_a_run_that_stops_twice_on_the_way_puts_the_kept_draft_back(project, mon
         return answer
 
     with monkeypatch.context() as during:
-        during.setattr(gate_steps, "_gate", person_adds_a_file)
+        during.setattr(gates, "gate", person_adds_a_file)
         assert _continue(project).status == "failed"
     failure = project.record().failure
     assert (failure.node, failure.code) == ("implement", "foreign_changes")

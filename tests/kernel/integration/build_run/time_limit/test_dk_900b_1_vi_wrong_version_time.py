@@ -11,6 +11,7 @@ import pytest
 from kernel.graphs import runtime
 from kernel.graphs.build_run import scripts
 from kernel.graphs.build_run.state import RunEnv
+from kernel.graphs.workspace_steps import scripts as shared_scripts
 
 FOUR_HOURS = 14400
 WAIT = 14700
@@ -33,7 +34,7 @@ def processes(monkeypatch: pytest.MonkeyPatch) -> list[tuple[list[str], dict[str
         seen.append((list(command), options))
         return subprocess.CompletedProcess(command, 0, stdout='{"outcome": "ok"}', stderr="")
 
-    monkeypatch.setattr(scripts.subprocess, "run", run)
+    monkeypatch.setattr(shared_scripts.subprocess, "run", run)
     return seen
 
 
@@ -69,7 +70,7 @@ def test_every_other_script_keeps_its_limit(
         code_steps.append((list(arguments), timeout))
         return runtime.CodeStepAnswer(0, {}, "{}", "")
 
-    monkeypatch.setattr(scripts.runtime, "run_code_step", run_code_step)
+    monkeypatch.setattr(shared_scripts.runtime, "run_code_step", run_code_step)
 
     scripts.call(_env(tmp_path), "finish", scripts.EMIT, ["emit"], cwd=tmp_path, stdin=STDIN)
     scripts.call(_env(tmp_path), "finish", scripts.WV_RUNNER, ["run"], cwd=tmp_path)

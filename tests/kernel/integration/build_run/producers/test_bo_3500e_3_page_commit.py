@@ -11,8 +11,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from kernel.graphs.build_run import tree
 from kernel.graphs.build_run.pages import gate
+from kernel.graphs.workspace_steps import tree
 from kernel.standalone_agent.families import build_authors
 from tests.kernel.integration.build_run import _answers
 from tests.kernel.integration.build_run import _support as sup

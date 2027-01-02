@@ -8,9 +8,13 @@ ARCHITECTURE: Data only; importable without LangGraph.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+
+from kernel.graphs.workspace_steps.env import StageStop
+
+__all__ = ["BuildOutcome", "BuildRefused", "BuildRequest", "DecisionRefused", "PendingGate",
+           "StageStop"]
 
 
 class BuildRefused(ValueError):
@@ -19,26 +23,6 @@ class BuildRefused(ValueError):
 
 class DecisionRefused(ValueError):
     """A decision does not answer what the run waits for; nothing was changed."""
-
-
-class StageStop(Exception):
-    """A step that cannot go on: the failure to record on the run."""
-
-    def __init__(
-        self, node: str, *, kind: str, code: str, remedy: str, restartable: bool = True,
-        step_answer: str | None = None, model_called: bool = False,
-        usage: Sequence[Any] = (),
-    ) -> None:
-        """Keep what the failure record needs."""
-        super().__init__(f"{node}: {code}: {remedy}")
-        self.node = node
-        self.kind = kind
-        self.code = code
-        self.remedy = remedy
-        self.restartable = restartable
-        self.step_answer = step_answer
-        self.model_called = model_called
-        self.usage = list(usage)
 
 
 class BuildRequest:
@@ -84,4 +68,5 @@ class BuildOutcome:
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-25 12:00 [python-coder]: Request, outcome and stop types of the build run. (#DK-900b-1)
+# - 2027-01-02 [python-coder]: StageStop moved to workspace_steps.env. (#DK-1300a-1)
 # ====================================================================

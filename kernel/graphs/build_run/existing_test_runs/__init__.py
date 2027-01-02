@@ -27,7 +27,7 @@ from kernel.graphs.build_run import scripts
 from kernel.graphs.build_run.file_choice import git_read, snapshot
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import GREEN_GATE, RunEnv
-from kernel.graphs.build_run.tree import digest, git_result, read_bytes, write_bytes
+from kernel.graphs.workspace_steps.tree import digest, git_result, read_bytes, write_bytes
 
 logger = logging.getLogger(__name__)
 

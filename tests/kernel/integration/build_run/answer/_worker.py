@@ -26,7 +26,7 @@ def main(argv: list[str]) -> int:
     spec.loader.exec_module(answers)
 
     from kernel.graphs import worker
-    from kernel.graphs.build_run import models
+    from kernel.graphs.workspace_steps import models
     from kernel.standalone_agent import graph_node
 
     answers.install(setattr, [], [], tests="red")

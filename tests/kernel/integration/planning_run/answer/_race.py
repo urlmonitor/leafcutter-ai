@@ -228,7 +228,7 @@ def _continue(install: Path, run_id: str, calls_file: str):
 
 def _report(install: Path, run_id: str, event: str, calls_file: str):
     from kernel.graphs import build_run
-    from kernel.graphs.build_run import models
+    from kernel.graphs.workspace_steps import models
 
     integration = HERE.parents[2]
     answers = _load("build_answers", integration / "build_run" / "_answers.py")

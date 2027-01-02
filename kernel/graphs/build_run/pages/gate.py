@@ -20,7 +20,7 @@ from kernel.graphs import runtime
 from kernel.graphs.build_run import gate_steps, scripts
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import GREEN_GATE, BuildState, RunEnv
-from kernel.graphs.build_run.tree import Ledger, read_bytes, status
+from kernel.graphs.workspace_steps.tree import Ledger, read_bytes, status
 
 INDEX = "docs/INDEX.md"
 _CONSEQUENCES = {

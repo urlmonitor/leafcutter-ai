@@ -56,7 +56,7 @@ declared_files:
     state: to_be_created
   - path: kernel/graphs/build_run/finish_steps.py
     state: existing
-  - path: kernel/graphs/build_run/tree.py
+  - path: kernel/graphs/workspace_steps/tree.py
     state: existing
 it_requirements:
   - 'Before the run, by hand: config-before-xv.patch (the allowance of the model step settle_existing_tests and one line in
@@ -109,6 +109,9 @@ amended_by:
   by: orchestrator
 - reason: 'it_requirements: a high finding of the review no longer ends the run, it goes back to its author (DK-900b-1-xviii). Criteria unchanged.'
   date: '2027-01-01'
+  by: claude-code
+- reason: 'Path only: tree.py moved from kernel/graphs/build_run to kernel/graphs/workspace_steps, which the test block shares with the build run (DK-1300a-1). Criteria unchanged.'
+  date: '2027-01-02'
   by: claude-code
 superseded_by: null
 covered_by: []
@@ -209,7 +212,7 @@ test_design_opened_files:
   - kernel/graphs/build_run/gate_steps.py
   - kernel/graphs/build_run/author_steps.py
   - kernel/graphs/build_run/finish_steps.py
-  - kernel/graphs/build_run/tree.py
+  - kernel/graphs/workspace_steps/tree.py
   - kernel/standalone_agent/families/review/reviewer.py
 file_findings:
   - file: kernel/graphs/build_run/gate_steps.py

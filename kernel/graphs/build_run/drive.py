@@ -29,8 +29,8 @@ from kernel.graphs.build_run.state import (
     RED_CHOICES,
     RunEnv,
 )
-from kernel.graphs.build_run.tree import Ledger, read_bytes, status
 from kernel.graphs.model_step import ModelStepRunCancelled, ModelStepStopped
+from kernel.graphs.workspace_steps.tree import Ledger, read_bytes, status
 from kernel.observability import call_record
 from kernel.persistence.base import EndReason, NodeFailure
 from kernel.persistence.recorded_cancel import RunIsCancelled

@@ -22,7 +22,7 @@ def main(argv: list[str]) -> None:
     spec.loader.exec_module(answers)
 
     from kernel.graphs import build_run
-    from kernel.graphs.build_run import tree
+    from kernel.graphs.workspace_steps import tree
     from kernel.standalone_agent import graph_node
 
     answers.install(setattr, [], [], tests="red")

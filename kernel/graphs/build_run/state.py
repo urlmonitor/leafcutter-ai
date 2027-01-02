@@ -1,11 +1,11 @@
 """
 MODULE: kernel.graphs.build_run.state
-GOAL: The checkpointed state of a build run and what every node is handed besides it.
+GOAL: The checkpointed state of a build run.
 BUSINESS CONTEXT: DK-900b-1. A continued run reads its state from the checkpoint.
 ARCHITECTURE: The state holds plain JSON values only. requirement, red_gate_answer,
     code_gate_answer,
     test_files, changed_files and wrong_versions are the keys a model step may name as its
-    context. RunEnv is rebuilt on every drive from the install root and is not checkpointed.
+    context. RunEnv, which every node is handed besides it, is in workspace_steps.env.
     What the run wrote into the workspace is not state: it is the ledger (tree.Ledger), which
     must be on disk before the write it describes.
 """
@@ -15,22 +15,21 @@ ARCHITECTURE: The state holds plain JSON values only. requirement, red_gate_answ
 # criterion: DK-900b-1-xviii
 from __future__ import annotations
 
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, TypedDict
 
-from kernel.persistence.base import RunStorePort
+from kernel.graphs.test_block.state import RED_GATE
+from kernel.graphs.workspace_steps.env import AC_ROOT, CHOICES, DRAFTS, RunEnv
 
-AC_ROOT = "docs/acceptance-criteria"
-#: Where an author may publish, below the workspace; the folder ignores itself in git and is
-#: emptied right after each model step, so no gate or hook ever scans a draft.
-DRAFTS = ".build-runs"
-RED_GATE = "red_gate"
+__all__ = [
+    "AC_ROOT", "DRAFTS", "GREEN_GATE", "MERGE_CHOICES", "MERGE_STAGE", "RED_CHOICES", "RED_GATE",
+    "REVIEW", "WRONG_CHECK", "BuildState", "RunEnv", "drafted_files",
+]
+
 GREEN_GATE = "green_gate"
 WRONG_CHECK = "wrong_version_check"
 #: The stage of a review with serious findings (DK-900b-1-xviii); no gate node has this name.
 REVIEW = "review"
-RED_CHOICES = ("retry", "redraft", "cancel")
+RED_CHOICES = CHOICES
 MERGE_STAGE = "merge"
 MERGE_CHOICES = ("merge", "request_changes", "leave_open")
 
@@ -119,20 +118,6 @@ def drafted_files(state: BuildState) -> list[str]:
     return [name for name in state.get("changed_files", []) if name not in tests]
 
 
-@dataclass(frozen=True)
-class RunEnv:
-    """One drive of one run."""
-
-    run_id: str
-    install_root: Path
-    store: RunStorePort
-    run_dir: Path
-
-    def work(self, name: str) -> Path:
-        """Return a file of the run's own working folder, outside every workspace."""
-        return self.run_dir / "work" / name
-
-
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
@@ -145,4 +130,6 @@ class RunEnv:
 # - 2026-12-30 [python-coder]: What a page run leaves out. (#BO-3500e-3)
 # - 2027-01-01 [python-coder]: State of the re-preparation of a wrong version. (#DK-900b-1-xvi)
 # - 2027-01-01 [python-coder]: State of a return of serious review findings. (#DK-900b-1-xviii)
+# - 2027-01-02 [python-coder]: RunEnv moved to workspace_steps.env, the red gate's name to the test
+#   block. (#DK-1300a-1)
 # ====================================================================

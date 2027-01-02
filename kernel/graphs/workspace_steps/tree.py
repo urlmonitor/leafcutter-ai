@@ -1,5 +1,5 @@
 """
-MODULE: kernel.graphs.build_run.tree
+MODULE: kernel.graphs.workspace_steps.tree
 GOAL: The one owner of what the run does to its workspace: the branch and HEAD it may work
     on, the ledger of the files it wrote, and writing and taking back those files.
 BUSINESS CONTEXT: DK-900b-1. A person's files are never lost and never committed by a build:
@@ -23,7 +23,7 @@ import re
 import subprocess
 from typing import Any
 
-from kernel.graphs.build_run.request import StageStop
+from kernel.graphs.workspace_steps.env import StageStop
 from kernel.persistence.fsutil import atomic_write_bytes
 from kernel.standalone_agent.families.build_paths import is_plain_relative, resolves_as_written
 
@@ -340,4 +340,5 @@ class Ledger:
 #   (#DK-900b-1-ii)
 # - 2026-12-31 [python-coder]: git can run on a private index, and index_with builds one from
 #   HEAD plus new empty files for the folder check of a start. (#DK-900b-1-x)
+# - 2027-01-02 [python-coder]: Moved here from build_run, for the test block. (#DK-1300a-1)
 # ====================================================================

@@ -15,6 +15,7 @@ ARCHITECTURE: GRAPH_RUN_FILES is the whole carried set below kernel/, closed on 
 
 # criterion: DK-900b-1-xvi
 # criterion: DK-900b-1-xviii
+# criterion: DK-1300a-1
 from __future__ import annotations
 
 import ast
@@ -75,7 +76,6 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/build_run/merge_question/__init__.py",
     "kernel/graphs/build_run/merge_question/merge.py",
     "kernel/graphs/build_run/merge_question/question.py",
-    "kernel/graphs/build_run/models.py",
     "kernel/graphs/build_run/pages/__init__.py",
     "kernel/graphs/build_run/pages/admission.py",
     "kernel/graphs/build_run/pages/gate.py",
@@ -86,7 +86,6 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
         "__init__", "findings", "turn")),
     "kernel/graphs/build_run/scripts.py",
     "kernel/graphs/build_run/state.py",
-    "kernel/graphs/build_run/tree.py",
     "kernel/graphs/cli.py",
     "kernel/graphs/following/__init__.py",
     "kernel/graphs/following/look.py",
@@ -146,7 +145,11 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/run_states.json",
     "kernel/graphs/run_workspaces.py",
     "kernel/graphs/runtime.py",
+    *(f"kernel/graphs/test_block/{name}.py" for name in (
+        "__init__", "graph", "state", "steps")),
     "kernel/graphs/worker.py",
+    *(f"kernel/graphs/workspace_steps/{name}.py" for name in (
+        "__init__", "drafts", "env", "gates", "models", "scripts", "tree")),
     "kernel/interaction/__init__.py",
     "kernel/interaction/channel_proof.py",
     "kernel/interaction/core.py",
@@ -391,6 +394,8 @@ def check_graph_run_closure(package_root: Path) -> int:
 
 
 # DECISION HISTORY
+# 2027-01-02 [DK-1300a-1] Carry the test block and what it shares with the build run.
+# (#DK-1300a-1)
 # 2027-01-01 [DK-900b-1-xviii] Carry the return of serious review findings. (#DK-900b-1-xviii)
 # 2027-01-01 [DK-900b-1-xvi] Carry the re-preparation of a wrong version. (#DK-900b-1-xvi)
 # 2026-12-31 [DK-900b-1-xii] Carry the existing-tests run and the file search. (#DK-900b-1-xii)

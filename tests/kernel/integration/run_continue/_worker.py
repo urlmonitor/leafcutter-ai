@@ -93,16 +93,16 @@ def _stops(control: Path) -> None:
     where = hang.read_text(encoding="utf-8") if hang.is_file() else ""
     point, _, node = where.partition(":")
     if point == "before":
-        from kernel.graphs.build_run import gate_steps
+        from kernel.graphs.workspace_steps import gates
 
-        real_gate = gate_steps._gate
+        real_gate = gates.gate
 
         def gate(env, state, stage, *args):
             if stage == node:
                 _hold(control)
             return real_gate(env, state, stage, *args)
 
-        gate_steps._gate = gate
+        gates.gate = gate
     elif point == "saved":
         from kernel.persistence.run_store import FileRunStore
 

@@ -109,7 +109,7 @@ class Waiting(planning.Waiting):
 
 def prepare_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """A plain terminal, the shared run location and the scripted provider only."""
-    from kernel.graphs.build_run import models
+    from kernel.graphs.workspace_steps import models
 
     planning.prepare_environment(monkeypatch)
     monkeypatch.setattr(models, "load_step_settings", scripted_only(models.load_step_settings))
